@@ -1,0 +1,75 @@
+{
+	"$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+	"name": "emu-probe",
+	"post": {
+		"dir": "dist/client",
+		"entrypoints": {
+			"default": {
+				"inline": true,
+				"entry": "index.html",
+				"height": "tall"
+			},
+			"other": {
+				"entry": "other.html"
+			}
+		}
+	},
+	"server": {
+		"dir": "dist/server",
+		"entry": "index.cjs"
+	},
+	"menu": {
+		"items": [
+			{
+				"label": "Launch post",
+				"description": "Make the probe's post, or go to it",
+				"location": "subreddit",
+				"forUserType": "moderator",
+				"endpoint": "/internal/menu/launch"
+			}
+		]
+	},
+	"triggers": {
+		"onAppInstall": "/internal/triggers/install",
+		"onAppUpgrade": "/internal/triggers/upgrade",
+		"onPostSubmit": "/internal/triggers/seen",
+		"onPostCreate": "/internal/triggers/seen",
+		"onPostUpdate": "/internal/triggers/seen",
+		"onPostReport": "/internal/triggers/seen",
+		"onPostDelete": "/internal/triggers/seen",
+		"onPostFlairUpdate": "/internal/triggers/seen",
+		"onPostNsfwUpdate": "/internal/triggers/seen",
+		"onPostSpoilerUpdate": "/internal/triggers/seen",
+		"onCommentSubmit": "/internal/triggers/seen",
+		"onCommentCreate": "/internal/triggers/seen",
+		"onCommentUpdate": "/internal/triggers/seen",
+		"onCommentReport": "/internal/triggers/seen",
+		"onCommentDelete": "/internal/triggers/seen",
+		"onModAction": "/internal/triggers/seen",
+		"onModMail": "/internal/triggers/seen",
+		"onAutomoderatorFilterPost": "/internal/triggers/seen",
+		"onAutomoderatorFilterComment": "/internal/triggers/seen",
+		"onMentionInCommentCreate": "/internal/triggers/seen"
+	},
+	"scheduler": {
+		"tasks": {
+			"probe": {
+				"endpoint": "/internal/cron/probe",
+				"cron": "* * * * *"
+			},
+			"suite": {
+				"endpoint": "/internal/jobs/suite"
+			},
+			"noop": {
+				"endpoint": "/internal/jobs/noop"
+			},
+			"tick": {
+				"endpoint": "/internal/jobs/tick"
+			}
+		}
+	},
+	"scripts": {
+		"dev": "npm run watch",
+		"build": "npm run build"
+	}
+}

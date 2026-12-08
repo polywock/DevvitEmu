@@ -1,0 +1,9 @@
+{
+	"about": "What Reddit answered for each case in test/cases, in the rate suite, run from the probe app in a playtest. `npm run record` writes this file.",
+	"recorded": "2026-12-06",
+	"devvit": "0.15.6",
+	"appVersion": "0.0.1.98",
+	"answers": {
+		"scheduler, how many jobs can be started in a minute": "{\"saying\":\"2 UNKNOWN: grpc invocation failed with status 2; limit exceeded: new action rate\",\"started\":60}"
+	}
+}

@@ -1,0 +1,7 @@
+{
+	"$schema": "https://developers.reddit.com/schema/products.json",
+	"products": [
+		{ "sku": "supporter", "displayName": "Supporter badge", "description": "A badge on the board, and Gatekeeper's thanks.", "price": 50, "accountingType": "DURABLE", "images": { "icon": "supporter.png" } },
+		{ "sku": "coffee", "displayName": "A coffee for the moderators", "price": 5, "accountingType": "CONSUMABLE", "metadata": { "cups": "1" } }
+	]
+}

@@ -1,0 +1,14 @@
+{
+	// The board's page, which runs in a browser. Its server is checked with the emulator's own files.
+	"extends": "../tsconfig.json",
+	"compilerOptions": {
+		"lib": ["es2023", "dom"],
+		"types": [],
+		"module": "esnext",
+		"moduleResolution": "bundler",
+		// Devvit's client entry is its `browser` export; anywhere else it's a stub that refuses to load.
+		"customConditions": ["browser"]
+	},
+	"include": ["src/client/**/*.ts"],
+	"exclude": []
+}

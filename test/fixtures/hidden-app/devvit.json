@@ -1,0 +1,9 @@
+{
+	"$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+	"name": "emu-hidden-fixture",
+	"permissions": { "redis": true, "hideUserFromContext": true },
+	"featureConfig": { "experiments": ["new_onboarding"] },
+	"post": { "dir": "src/client", "entrypoints": { "default": { "entry": "index.html" } } },
+	"server": { "dir": "dist/server", "entry": "index.cjs" },
+	"dev": { "subreddit": "emu_hidden_test" }
+}

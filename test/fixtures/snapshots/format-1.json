@@ -1,0 +1,725 @@
+{
+	"format": 1,
+	"about": "Everything an emulated Reddit held, saved by devvit-emu to be taken up again with `devvit-emu --from <this file>`, or a test platform's `from`.",
+	"savedBy": {"devvitEmu":"0.4.0","devvit":"0.15.6"},
+	"app": "emu-fixture",
+	"savedAt": "2026-12-07T14:06:53.762Z",
+	"at": 1796652413762,
+	"settings": {},
+	"redis": {
+		"$map": [
+			[
+				"t5_emuemu_test",
+				{
+					"data": {
+						"$map": [
+							["triggered:count",{"t":"string","v":"8"}],
+							[
+								"triggered",
+								{
+									"t": "hash",
+									"v": {
+										"$map": [
+											[
+												"000001",
+												"{\"type\":\"PostSubmit\",\"subreddit\":{\"id\":\"t5_emuemu_test\",\"name\":\"emu_test\",\"title\":\"emu_test\",\"description\":\"\",\"nsfw\":false,\"type\":4,\"spam\":false,\"quarantined\":false,\"topics\":[\"Unclassified\"],\"rating\":0,\"subscribersCount\":0,\"permalink\":\"/r/emu_test\"},\"post\":{\"id\":\"t3_emu001\",\"title\":\"A counter\",\"selftext\":\"\",\"nsfw\":false,\"authorId\":\"t2_emufixture\",\"crowdControlLevel\":0,\"numReports\":0,\"isGallery\":false,\"isMeta\":false,\"createdAt\":1796650613730,\"isApproved\":false,\"isArchived\":false,\"distinguished\":0,\"ignoreReports\":false,\"isSelf\":true,\"linkFlair\":{\"text\":\"\",\"cssClass\":\"\",\"templateId\":\"\",\"backgroundColor\":\"\",\"textColor\":\"\"},\"isVideo\":false,\"isLocked\":false,\"isSpoiler\":false,\"subredditId\":\"t5_emuemu_test\",\"upvotes\":1,\"downvotes\":0,\"url\":\"/r/emu_test/comments/emu001/a_counter/\",\"isSticky\":false,\"spam\":false,\"deleted\":false,\"languageCode\":\"en\",\"updatedAt\":0,\"media\":{\"type\":\"\"},\"gildings\":0,\"score\":1,\"numComments\":0,\"thumbnail\":\"\",\"crosspostParentId\":\"\",\"permalink\":\"/r/emu_test/comments/emu001/a_counter/\",\"isPoll\":false,\"isPromoted\":false,\"isMultiMedia\":false,\"type\":\"text\",\"unlisted\":false,\"galleryImages\":[],\"isImage\":false,\"mediaUrls\":[],\"isClubContent\":false},\"author\":{\"id\":\"t2_emufixture\",\"name\":\"emu-fixture\",\"isGold\":false,\"snoovatarImage\":\"\",\"url\":\"https://www.reddit.com/user/emu-fixture\",\"spam\":false,\"banned\":false,\"suspended\":false,\"karma\":0,\"iconImage\":\"\",\"description\":\"\",\"accountType\":3}}"
+											],
+											[
+												"000002",
+												"{\"type\":\"PostCreate\",\"subreddit\":{\"id\":\"t5_emuemu_test\",\"name\":\"emu_test\",\"title\":\"emu_test\",\"description\":\"\",\"nsfw\":false,\"type\":4,\"spam\":false,\"quarantined\":false,\"topics\":[\"Unclassified\"],\"rating\":0,\"subscribersCount\":0,\"permalink\":\"/r/emu_test\"},\"post\":{\"id\":\"t3_emu001\",\"title\":\"A counter\",\"selftext\":\"\",\"nsfw\":false,\"authorId\":\"t2_emufixture\",\"crowdControlLevel\":0,\"numReports\":0,\"isGallery\":false,\"isMeta\":false,\"createdAt\":1796650613730,\"isApproved\":false,\"isArchived\":false,\"distinguished\":0,\"ignoreReports\":false,\"isSelf\":true,\"linkFlair\":{\"text\":\"\",\"cssClass\":\"\",\"templateId\":\"\",\"backgroundColor\":\"\",\"textColor\":\"\"},\"isVideo\":false,\"isLocked\":false,\"isSpoiler\":false,\"subredditId\":\"t5_emuemu_test\",\"upvotes\":1,\"downvotes\":0,\"url\":\"/r/emu_test/comments/emu001/a_counter/\",\"isSticky\":false,\"spam\":false,\"deleted\":false,\"languageCode\":\"en\",\"updatedAt\":0,\"media\":{\"type\":\"\"},\"gildings\":0,\"score\":1,\"numComments\":0,\"thumbnail\":\"\",\"crosspostParentId\":\"\",\"permalink\":\"/r/emu_test/comments/emu001/a_counter/\",\"isPoll\":false,\"isPromoted\":false,\"isMultiMedia\":false,\"type\":\"text\",\"unlisted\":false,\"galleryImages\":[],\"isImage\":false,\"mediaUrls\":[],\"isClubContent\":false},\"author\":{\"id\":\"t2_emufixture\",\"name\":\"emu-fixture\",\"isGold\":false,\"snoovatarImage\":\"\",\"url\":\"https://www.reddit.com/user/emu-fixture\",\"spam\":false,\"banned\":false,\"suspended\":false,\"karma\":0,\"iconImage\":\"\",\"description\":\"\",\"accountType\":3}}"
+											],
+											[
+												"000003",
+												"{\"type\":\"PostSubmit\",\"subreddit\":{\"id\":\"t5_emuemu_test\",\"name\":\"emu_test\",\"title\":\"emu_test\",\"description\":\"\",\"nsfw\":false,\"type\":4,\"spam\":false,\"quarantined\":false,\"topics\":[\"Unclassified\"],\"rating\":0,\"subscribersCount\":0,\"permalink\":\"/r/emu_test\"},\"post\":{\"id\":\"t3_emu002\",\"title\":\"Is anyone there?\",\"selftext\":\"Hello.\",\"nsfw\":false,\"authorId\":\"t2_player_two\",\"crowdControlLevel\":0,\"numReports\":0,\"isGallery\":false,\"isMeta\":false,\"createdAt\":1796650613734,\"isApproved\":false,\"isArchived\":false,\"distinguished\":0,\"ignoreReports\":false,\"isSelf\":true,\"linkFlair\":{\"text\":\"\",\"cssClass\":\"\",\"templateId\":\"\",\"backgroundColor\":\"\",\"textColor\":\"\"},\"isVideo\":false,\"isLocked\":false,\"isSpoiler\":false,\"subredditId\":\"t5_emuemu_test\",\"upvotes\":1,\"downvotes\":0,\"url\":\"/r/emu_test/comments/emu002/is_anyone_there/\",\"isSticky\":false,\"spam\":false,\"deleted\":false,\"languageCode\":\"en\",\"updatedAt\":0,\"media\":{\"type\":\"\"},\"gildings\":0,\"score\":1,\"numComments\":0,\"thumbnail\":\"\",\"crosspostParentId\":\"\",\"permalink\":\"/r/emu_test/comments/emu002/is_anyone_there/\",\"isPoll\":false,\"isPromoted\":false,\"isMultiMedia\":false,\"type\":\"text\",\"unlisted\":false,\"galleryImages\":[],\"isImage\":false,\"mediaUrls\":[],\"isClubContent\":false},\"author\":{\"id\":\"t2_player_two\",\"name\":\"player_two\",\"isGold\":false,\"snoovatarImage\":\"\",\"url\":\"https://www.reddit.com/user/player_two\",\"spam\":false,\"banned\":false,\"suspended\":false,\"karma\":0,\"iconImage\":\"\",\"description\":\"\",\"accountType\":1}}"
+											],
+											[
+												"000004",
+												"{\"type\":\"PostCreate\",\"subreddit\":{\"id\":\"t5_emuemu_test\",\"name\":\"emu_test\",\"title\":\"emu_test\",\"description\":\"\",\"nsfw\":false,\"type\":4,\"spam\":false,\"quarantined\":false,\"topics\":[\"Unclassified\"],\"rating\":0,\"subscribersCount\":0,\"permalink\":\"/r/emu_test\"},\"post\":{\"id\":\"t3_emu002\",\"title\":\"Is anyone there?\",\"selftext\":\"Hello.\",\"nsfw\":false,\"authorId\":\"t2_player_two\",\"crowdControlLevel\":0,\"numReports\":0,\"isGallery\":false,\"isMeta\":false,\"createdAt\":1796650613734,\"isApproved\":false,\"isArchived\":false,\"distinguished\":0,\"ignoreReports\":false,\"isSelf\":true,\"linkFlair\":{\"text\":\"\",\"cssClass\":\"\",\"templateId\":\"\",\"backgroundColor\":\"\",\"textColor\":\"\"},\"isVideo\":false,\"isLocked\":false,\"isSpoiler\":false,\"subredditId\":\"t5_emuemu_test\",\"upvotes\":1,\"downvotes\":0,\"url\":\"/r/emu_test/comments/emu002/is_anyone_there/\",\"isSticky\":false,\"spam\":false,\"deleted\":false,\"languageCode\":\"en\",\"updatedAt\":0,\"media\":{\"type\":\"\"},\"gildings\":0,\"score\":1,\"numComments\":0,\"thumbnail\":\"\",\"crosspostParentId\":\"\",\"permalink\":\"/r/emu_test/comments/emu002/is_anyone_there/\",\"isPoll\":false,\"isPromoted\":false,\"isMultiMedia\":false,\"type\":\"text\",\"unlisted\":false,\"galleryImages\":[],\"isImage\":false,\"mediaUrls\":[],\"isClubContent\":false},\"author\":{\"id\":\"t2_player_two\",\"name\":\"player_two\",\"isGold\":false,\"snoovatarImage\":\"\",\"url\":\"https://www.reddit.com/user/player_two\",\"spam\":false,\"banned\":false,\"suspended\":false,\"karma\":0,\"iconImage\":\"\",\"description\":\"\",\"accountType\":1}}"
+											],
+											[
+												"000005",
+												"{\"type\":\"CommentSubmit\",\"subreddit\":{\"id\":\"t5_emuemu_test\",\"name\":\"emu_test\",\"title\":\"emu_test\",\"description\":\"\",\"nsfw\":false,\"type\":4,\"spam\":false,\"quarantined\":false,\"topics\":[\"Unclassified\"],\"rating\":0,\"subscribersCount\":0,\"permalink\":\"/r/emu_test\"},\"comment\":{\"id\":\"t1_emu001\",\"parentId\":\"t3_emu002\",\"body\":\"Me.\",\"author\":\"t2_player_two\",\"numReports\":0,\"collapsedBecauseCrowdControl\":false,\"spam\":false,\"deleted\":false,\"createdAt\":1796650613748,\"upvotes\":1,\"downvotes\":0,\"languageCode\":\"\",\"lastModifiedAt\":-1,\"gilded\":false,\"score\":1,\"permalink\":\"/r/emu_test/comments/emu002/comment/emu001/\",\"hasMedia\":false,\"postId\":\"t3_emu002\",\"subredditId\":\"t5_emuemu_test\",\"elementTypes\":[\"text\"],\"mediaUrls\":[]},\"author\":{\"id\":\"t2_player_two\",\"name\":\"player_two\",\"isGold\":false,\"snoovatarImage\":\"\",\"url\":\"https://www.reddit.com/user/player_two\",\"spam\":false,\"banned\":false,\"suspended\":false,\"karma\":0,\"iconImage\":\"\",\"description\":\"\",\"accountType\":1},\"post\":{\"id\":\"t3_emu002\",\"title\":\"Is anyone there?\",\"selftext\":\"Hello.\",\"nsfw\":false,\"authorId\":\"t2_player_two\",\"crowdControlLevel\":0,\"numReports\":0,\"isGallery\":false,\"isMeta\":false,\"createdAt\":1796650613734,\"isApproved\":false,\"isArchived\":false,\"distinguished\":0,\"ignoreReports\":false,\"isSelf\":true,\"linkFlair\":{\"text\":\"\",\"cssClass\":\"\",\"templateId\":\"\",\"backgroundColor\":\"\",\"textColor\":\"\"},\"isVideo\":false,\"isLocked\":false,\"isSpoiler\":false,\"subredditId\":\"t5_emuemu_test\",\"upvotes\":1,\"downvotes\":0,\"url\":\"/r/emu_test/comments/emu002/is_anyone_there/\",\"isSticky\":false,\"spam\":false,\"deleted\":false,\"languageCode\":\"en\",\"updatedAt\":0,\"media\":{\"type\":\"\"},\"gildings\":0,\"score\":1,\"numComments\":1,\"thumbnail\":\"\",\"crosspostParentId\":\"\",\"permalink\":\"/r/emu_test/comments/emu002/is_anyone_there/\",\"isPoll\":false,\"isPromoted\":false,\"isMultiMedia\":false,\"type\":\"text\",\"unlisted\":false,\"galleryImages\":[],\"isImage\":false,\"mediaUrls\":[],\"isClubContent\":false}}"
+											],
+											[
+												"000006",
+												"{\"type\":\"CommentCreate\",\"subreddit\":{\"id\":\"t5_emuemu_test\",\"name\":\"emu_test\",\"title\":\"emu_test\",\"description\":\"\",\"nsfw\":false,\"type\":4,\"spam\":false,\"quarantined\":false,\"topics\":[\"Unclassified\"],\"rating\":0,\"subscribersCount\":0,\"permalink\":\"/r/emu_test\"},\"comment\":{\"id\":\"t1_emu001\",\"parentId\":\"t3_emu002\",\"body\":\"Me.\",\"author\":\"t2_player_two\",\"numReports\":0,\"collapsedBecauseCrowdControl\":false,\"spam\":false,\"deleted\":false,\"createdAt\":1796650613748,\"upvotes\":1,\"downvotes\":0,\"languageCode\":\"\",\"lastModifiedAt\":-1,\"gilded\":false,\"score\":1,\"permalink\":\"/r/emu_test/comments/emu002/comment/emu001/\",\"hasMedia\":false,\"postId\":\"t3_emu002\",\"subredditId\":\"t5_emuemu_test\",\"elementTypes\":[\"text\"],\"mediaUrls\":[]},\"author\":{\"id\":\"t2_player_two\",\"name\":\"player_two\",\"isGold\":false,\"snoovatarImage\":\"\",\"url\":\"https://www.reddit.com/user/player_two\",\"spam\":false,\"banned\":false,\"suspended\":false,\"karma\":0,\"iconImage\":\"\",\"description\":\"\",\"accountType\":1},\"post\":{\"id\":\"t3_emu002\",\"title\":\"Is anyone there?\",\"selftext\":\"Hello.\",\"nsfw\":false,\"authorId\":\"t2_player_two\",\"crowdControlLevel\":0,\"numReports\":0,\"isGallery\":false,\"isMeta\":false,\"createdAt\":1796650613734,\"isApproved\":false,\"isArchived\":false,\"distinguished\":0,\"ignoreReports\":false,\"isSelf\":true,\"linkFlair\":{\"text\":\"\",\"cssClass\":\"\",\"templateId\":\"\",\"backgroundColor\":\"\",\"textColor\":\"\"},\"isVideo\":false,\"isLocked\":false,\"isSpoiler\":false,\"subredditId\":\"t5_emuemu_test\",\"upvotes\":1,\"downvotes\":0,\"url\":\"/r/emu_test/comments/emu002/is_anyone_there/\",\"isSticky\":false,\"spam\":false,\"deleted\":false,\"languageCode\":\"en\",\"updatedAt\":0,\"media\":{\"type\":\"\"},\"gildings\":0,\"score\":1,\"numComments\":1,\"thumbnail\":\"\",\"crosspostParentId\":\"\",\"permalink\":\"/r/emu_test/comments/emu002/is_anyone_there/\",\"isPoll\":false,\"isPromoted\":false,\"isMultiMedia\":false,\"type\":\"text\",\"unlisted\":false,\"galleryImages\":[],\"isImage\":false,\"mediaUrls\":[],\"isClubContent\":false}}"
+											],
+											[
+												"000007",
+												"{\"type\":\"ModAction\",\"subreddit\":{\"id\":\"t5_emuemu_test\",\"name\":\"emu_test\",\"title\":\"emu_test\",\"description\":\"\",\"nsfw\":false,\"type\":4,\"spam\":false,\"quarantined\":false,\"topics\":[\"Unclassified\"],\"rating\":0,\"subscribersCount\":0,\"permalink\":\"/r/emu_test\"},\"action\":\"lock\",\"actionedAt\":\"2026-12-07T13:36:53.752Z\",\"moderator\":{\"id\":\"t2_mod_one\",\"name\":\"mod_one\",\"isGold\":false,\"snoovatarImage\":\"\",\"url\":\"https://www.reddit.com/user/mod_one\",\"spam\":false,\"banned\":false,\"suspended\":false,\"karma\":0,\"iconImage\":\"\",\"description\":\"\",\"accountType\":1},\"targetUser\":{\"id\":\"t2_player_two\",\"name\":\"player_two\",\"isGold\":false,\"snoovatarImage\":\"\",\"url\":\"https://www.reddit.com/user/player_two\",\"spam\":false,\"banned\":false,\"suspended\":false,\"karma\":0,\"iconImage\":\"\",\"description\":\"\",\"accountType\":1},\"targetPost\":{\"id\":\"t3_emu002\",\"title\":\"Is anyone there?\",\"selftext\":\"Hello.\",\"nsfw\":false,\"authorId\":\"t2_player_two\",\"crowdControlLevel\":0,\"numReports\":0,\"isGallery\":false,\"isMeta\":false,\"createdAt\":1796650613734,\"isApproved\":false,\"isArchived\":false,\"distinguished\":0,\"ignoreReports\":false,\"isSelf\":true,\"linkFlair\":{\"text\":\"\",\"cssClass\":\"\",\"templateId\":\"\",\"backgroundColor\":\"\",\"textColor\":\"\"},\"isVideo\":false,\"isLocked\":true,\"isSpoiler\":false,\"subredditId\":\"t5_emuemu_test\",\"upvotes\":1,\"downvotes\":0,\"url\":\"/r/emu_test/comments/emu002/is_anyone_there/\",\"isSticky\":false,\"spam\":false,\"deleted\":false,\"languageCode\":\"en\",\"updatedAt\":0,\"media\":{\"type\":\"\"},\"gildings\":0,\"score\":1,\"numComments\":1,\"thumbnail\":\"\",\"crosspostParentId\":\"\",\"permalink\":\"/r/emu_test/comments/emu002/is_anyone_there/\",\"isPoll\":false,\"isPromoted\":false,\"isMultiMedia\":false,\"type\":\"text\",\"unlisted\":false,\"galleryImages\":[],\"isImage\":false,\"mediaUrls\":[],\"isClubContent\":false}}"
+											],
+											[
+												"000008",
+												"{\"type\":\"ModAction\",\"subreddit\":{\"id\":\"t5_emuemu_test\",\"name\":\"emu_test\",\"title\":\"emu_test\",\"description\":\"\",\"nsfw\":false,\"type\":4,\"spam\":false,\"quarantined\":false,\"topics\":[\"Unclassified\"],\"rating\":0,\"subscribersCount\":0,\"permalink\":\"/r/emu_test\"},\"action\":\"wikirevise\",\"actionedAt\":\"2026-12-07T13:36:53.757Z\",\"moderator\":{\"id\":\"t2_emufixture\",\"name\":\"emu-fixture\",\"isGold\":false,\"snoovatarImage\":\"\",\"url\":\"https://www.reddit.com/user/emu-fixture\",\"spam\":false,\"banned\":false,\"suspended\":false,\"karma\":0,\"iconImage\":\"\",\"description\":\"\",\"accountType\":3}}"
+											]
+										]
+									}
+								}
+							],
+							["count:t3_emu001",{"t":"string","v":"3"}],
+							["remembered",{"t":"string","v":"yes"}]
+						]
+					},
+					"expires": {"$map":[["remembered",1796654212755]]}
+				}
+			]
+		]
+	},
+	"installed": [
+		{
+			"name": "emu_test",
+			"settings": {"welcomeMessage":"Hello from before"},
+			"world": {
+				"runId": "mxdbdxvo",
+				"subreddit": {
+					"id": "t5_emuemu_test",
+					"name": "emu_test",
+					"createdAt": 1794058613700,
+					"type": "private",
+					"description": "",
+					"title": "",
+					"icon": "",
+					"banner": "",
+					"mobileBanner": "",
+					"baseColor": "",
+					"keyColor": "",
+					"pinnedColor": "",
+					"bannerBackgroundColor": ""
+				},
+				"settings": {
+					"acceptFollowers": true,
+					"allOriginalContent": false,
+					"allowChatPostCreation": false,
+					"allowDiscovery": true,
+					"allowGalleries": true,
+					"allowImages": true,
+					"allowPolls": true,
+					"allowPredictionContributors": false,
+					"allowPredictions": false,
+					"allowPredictionsTournament": false,
+					"allowTalks": false,
+					"allowVideogifs": true,
+					"allowVideos": false,
+					"isChatPostFeatureEnabled": false,
+					"collectionsEnabled": false,
+					"isCrosspostableSubreddit": true,
+					"emojisEnabled": false,
+					"eventPostsEnabled": false,
+					"linkFlairEnabled": false,
+					"originalContentTagEnabled": false,
+					"restrictCommenting": false,
+					"restrictPosting": true,
+					"shouldArchivePosts": false,
+					"spoilersEnabled": true,
+					"wikiEnabled": true,
+					"submissionType": "any",
+					"allowedMediaInComments": ["giphy","static","animated","expression","video"],
+					"userFlairEnabledInSr": true,
+					"canAssignUserFlair": false,
+					"canAssignLinkFlair": false
+				},
+				"users": {
+					"$map": [
+						[
+							"t2_emufixture",
+							{
+								"id": "t2_emufixture",
+								"name": "emu-fixture",
+								"moderator": true,
+								"createdAt": 1762090613709,
+								"loid": "emuemufixtureloid",
+								"app": true,
+								"listed": false,
+								"profile": {"displayName":"emu-fixture"}
+							}
+						],
+						[
+							"t2_mod_one",
+							{
+								"id": "t2_mod_one",
+								"name": "mod_one",
+								"moderator": true,
+								"createdAt": 1762090613709,
+								"loid": "emumod_oneloid",
+								"app": false,
+								"listed": true
+							}
+						],
+						[
+							"t2_player_two",
+							{
+								"id": "t2_player_two",
+								"name": "player_two",
+								"moderator": false,
+								"createdAt": 1762090613709,
+								"loid": "emuplayer_twoloid",
+								"app": false,
+								"listed": true
+							}
+						]
+					]
+				},
+				"posts": {
+					"$map": [
+						[
+							"t3_emu001",
+							{
+								"id": "t3_emu001",
+								"authorId": "t2_emufixture",
+								"authorName": "emu-fixture",
+								"createdAt": 1796650613730,
+								"kind": "custom",
+								"body": "",
+								"postData": {"kind":"counter"},
+								"entry": "default",
+								"nsfw": false,
+								"spoiler": false,
+								"locked": false,
+								"archived": false,
+								"stickied": false,
+								"approved": false,
+								"removed": false,
+								"spam": false,
+								"deleted": false,
+								"distinguished": "",
+								"score": 1,
+								"reports": [],
+								"edited": false,
+								"filtered": false,
+								"subredditName": "emu_test",
+								"subredditId": "t5_emuemu_test",
+								"title": "A counter"
+							}
+						],
+						[
+							"t3_emu002",
+							{
+								"id": "t3_emu002",
+								"authorId": "t2_player_two",
+								"authorName": "player_two",
+								"createdAt": 1796650613734,
+								"kind": "self",
+								"body": "Hello.",
+								"entry": "default",
+								"nsfw": false,
+								"spoiler": false,
+								"locked": true,
+								"archived": false,
+								"stickied": false,
+								"approved": false,
+								"removed": false,
+								"spam": false,
+								"deleted": false,
+								"distinguished": "",
+								"score": 1,
+								"reports": [],
+								"edited": false,
+								"filtered": false,
+								"subredditName": "emu_test",
+								"subredditId": "t5_emuemu_test",
+								"title": "Is anyone there?"
+							}
+						]
+					]
+				},
+				"comments": {
+					"$map": [
+						[
+							"t1_emu001",
+							{
+								"id": "t1_emu001",
+								"postId": "t3_emu002",
+								"parentId": "t3_emu002",
+								"authorId": "t2_player_two",
+								"authorName": "player_two",
+								"body": "Me.",
+								"createdAt": 1796650613748,
+								"distinguished": "",
+								"stickied": false,
+								"locked": false,
+								"removed": false,
+								"deleted": false,
+								"score": 1,
+								"reports": [],
+								"approved": false,
+								"spam": false,
+								"edited": false,
+								"filtered": false
+							}
+						]
+					]
+				},
+				"media": {"$map":[]},
+				"subscribers": {"$set":[]},
+				"notificationOptIns": {"$set":[]},
+				"notifications": [],
+				"standings": {"$map":[]},
+				"removalReasons": {"$map":[]},
+				"modPermissions": {"$map":[]},
+				"modNotes": [],
+				"modLog": [
+					{
+						"id": "ModAction_9ecfd8bf-2025-48bf-9a51-199d9e606c27",
+						"at": 1796650613752,
+						"action": "lock",
+						"moderator": {"$ref":"/installed/0/world/users/$map/1/1"},
+						"post": {"$ref":"/installed/0/world/posts/$map/1/1"}
+					},
+					{
+						"id": "ModAction_18cad9c3-0dec-4ea2-9e31-ec857da0adfd",
+						"at": 1796650613756,
+						"action": "wikirevise",
+						"moderator": {"$ref":"/installed/0/world/users/$map/0/1"},
+						"details": "Page rules edited"
+					}
+				],
+				"highlights": [],
+				"rules": [],
+				"widgets": [
+					{
+						"id": "widget_rules-emuemu_test",
+						"kind": "subreddit-rules",
+						"shortName": "Rules",
+						"styles": {"backgroundColor":"","headerColor":""}
+					}
+				],
+				"modmail": [],
+				"orders": [],
+				"flairTemplates": {"$map":[]},
+				"userFlair": {"$map":[]},
+				"messages": [],
+				"votes": {"$map":[]},
+				"realtime": []
+			},
+			"jobs": {
+				"jobs": [
+					{"id":"cron:tick","name":"tick","cron":"* * * * *","source":"config"},
+					{
+						"id": "ed05d78f-dc87-46ea-9531-5d07ed112ea5",
+						"name": "a-task",
+						"runAt": 1796657813755,
+						"source": "app",
+						"by": 10
+					}
+				],
+				"created": [1796650613756]
+			},
+			"blob": {"objects":{"$map":[]},"uploads":{"$map":[]}}
+		}
+	],
+	"elsewhere": [],
+	"reddit": {
+		"seq": {"post":2,"comment":1,"media":0,"log":12},
+		"ids": {"$map":[]},
+		"log": [
+			{
+				"id": 1,
+				"at": 1796650613730,
+				"kind": "reddit",
+				"text": "u/emu-fixture posted \"A counter\"",
+				"detail": "{\n  \"id\": \"t3_emu001\",\n  \"postData\": {\n    \"kind\": \"counter\"\n  }\n}"
+			},
+			{
+				"id": 2,
+				"at": 1796650613734,
+				"kind": "reddit",
+				"text": "u/player_two posted \"Is anyone there?\"",
+				"detail": "{\n  \"id\": \"t3_emu002\"\n}"
+			},
+			{
+				"id": 3,
+				"at": 1796650613741,
+				"kind": "trigger",
+				"text": "onPostSubmit → 200",
+				"detail": "{\n  \"status\": \"success\"\n}",
+				"run": 1
+			},
+			{
+				"id": 4,
+				"at": 1796650613745,
+				"kind": "trigger",
+				"text": "onPostCreate → 200",
+				"detail": "{\n  \"status\": \"success\"\n}",
+				"run": 2
+			},
+			{
+				"id": 5,
+				"at": 1796650613747,
+				"kind": "trigger",
+				"text": "onPostSubmit → 200",
+				"detail": "{\n  \"status\": \"success\"\n}",
+				"run": 3
+			},
+			{
+				"id": 6,
+				"at": 1796650613748,
+				"kind": "trigger",
+				"text": "onPostCreate → 200",
+				"detail": "{\n  \"status\": \"success\"\n}",
+				"run": 4
+			},
+			{
+				"id": 7,
+				"at": 1796650613751,
+				"kind": "trigger",
+				"text": "onCommentSubmit → 200",
+				"detail": "{\n  \"status\": \"success\"\n}",
+				"run": 5
+			},
+			{
+				"id": 8,
+				"at": 1796650613752,
+				"kind": "trigger",
+				"text": "onCommentCreate → 200",
+				"detail": "{\n  \"status\": \"success\"\n}",
+				"run": 6
+			},
+			{
+				"id": 9,
+				"at": 1796650613753,
+				"kind": "trigger",
+				"text": "onModAction → 200",
+				"detail": "{\n  \"status\": \"success\"\n}",
+				"run": 7
+			},
+			{
+				"id": 10,
+				"at": 1796650613758,
+				"kind": "trigger",
+				"text": "onModAction → 200",
+				"detail": "{\n  \"status\": \"success\"\n}",
+				"run": 11
+			},
+			{"id":11,"at":1796650613760,"kind":"info","text":"Settings saved: welcomeMessage, openaiApiKey"},
+			{"id":12,"at":1796652413760,"kind":"info","text":"The clock moved on. It's now 12/7/2026, 9:06:53 AM."}
+		],
+		"runs": {
+			"list": [
+				{
+					"id": 1,
+					"at": 1796650613731,
+					"took": 9,
+					"subreddit": "emu_test",
+					"kind": "trigger",
+					"name": "onPostSubmit",
+					"status": 200,
+					"ok": true,
+					"said": [],
+					"did": [],
+					"calls": [],
+					"read": [],
+					"wrote": [
+						{"scope":"emu_test","key":"triggered:count","parts":[]},
+						{"scope":"emu_test","key":"triggered","parts":["000001"]}
+					],
+					"unlisted": 0,
+					"lines": 0,
+					"answer": 3,
+					"led": false
+				},
+				{
+					"id": 2,
+					"at": 1796650613741,
+					"took": 3,
+					"subreddit": "emu_test",
+					"kind": "trigger",
+					"name": "onPostCreate",
+					"status": 200,
+					"ok": true,
+					"said": [],
+					"did": [],
+					"calls": [],
+					"read": [],
+					"wrote": [
+						{"scope":"emu_test","key":"triggered:count","parts":[]},
+						{"scope":"emu_test","key":"triggered","parts":["000002"]}
+					],
+					"unlisted": 0,
+					"lines": 0,
+					"answer": 4,
+					"led": false
+				},
+				{
+					"id": 3,
+					"at": 1796650613745,
+					"took": 1,
+					"subreddit": "emu_test",
+					"kind": "trigger",
+					"name": "onPostSubmit",
+					"status": 200,
+					"ok": true,
+					"said": [],
+					"did": [],
+					"calls": [],
+					"read": [],
+					"wrote": [
+						{"scope":"emu_test","key":"triggered:count","parts":[]},
+						{"scope":"emu_test","key":"triggered","parts":["000003"]}
+					],
+					"unlisted": 0,
+					"lines": 0,
+					"answer": 5,
+					"led": false
+				},
+				{
+					"id": 4,
+					"at": 1796650613747,
+					"took": 1,
+					"subreddit": "emu_test",
+					"kind": "trigger",
+					"name": "onPostCreate",
+					"status": 200,
+					"ok": true,
+					"said": [],
+					"did": [],
+					"calls": [],
+					"read": [],
+					"wrote": [
+						{"scope":"emu_test","key":"triggered:count","parts":[]},
+						{"scope":"emu_test","key":"triggered","parts":["000004"]}
+					],
+					"unlisted": 0,
+					"lines": 0,
+					"answer": 6,
+					"led": false
+				},
+				{
+					"id": 5,
+					"at": 1796650613748,
+					"took": 2,
+					"subreddit": "emu_test",
+					"kind": "trigger",
+					"name": "onCommentSubmit",
+					"status": 200,
+					"ok": true,
+					"said": [],
+					"did": [],
+					"calls": [],
+					"read": [],
+					"wrote": [
+						{"scope":"emu_test","key":"triggered:count","parts":[]},
+						{"scope":"emu_test","key":"triggered","parts":["000005"]}
+					],
+					"unlisted": 0,
+					"lines": 0,
+					"answer": 7,
+					"led": false
+				},
+				{
+					"id": 6,
+					"at": 1796650613751,
+					"took": 1,
+					"subreddit": "emu_test",
+					"kind": "trigger",
+					"name": "onCommentCreate",
+					"status": 200,
+					"ok": true,
+					"said": [],
+					"did": [],
+					"calls": [],
+					"read": [],
+					"wrote": [
+						{"scope":"emu_test","key":"triggered:count","parts":[]},
+						{"scope":"emu_test","key":"triggered","parts":["000006"]}
+					],
+					"unlisted": 0,
+					"lines": 0,
+					"answer": 8,
+					"led": false
+				},
+				{
+					"id": 7,
+					"at": 1796650613752,
+					"took": 1,
+					"subreddit": "emu_test",
+					"kind": "trigger",
+					"name": "onModAction",
+					"status": 200,
+					"ok": true,
+					"said": [],
+					"did": [],
+					"calls": [],
+					"read": [],
+					"wrote": [
+						{"scope":"emu_test","key":"triggered:count","parts":[]},
+						{"scope":"emu_test","key":"triggered","parts":["000007"]}
+					],
+					"unlisted": 0,
+					"lines": 0,
+					"answer": 9,
+					"led": false
+				},
+				{
+					"id": 8,
+					"at": 1796650613753,
+					"took": 1,
+					"subreddit": "emu_test",
+					"kind": "request",
+					"name": "POST /api/count",
+					"status": 200,
+					"ok": true,
+					"said": [],
+					"did": [],
+					"calls": [],
+					"read": [],
+					"wrote": [{"scope":"emu_test","key":"count:t3_emu001","parts":[]}],
+					"unlisted": 0,
+					"lines": 0,
+					"led": false
+				},
+				{
+					"id": 9,
+					"at": 1796650613754,
+					"took": 1,
+					"subreddit": "emu_test",
+					"kind": "request",
+					"name": "POST /api/remember",
+					"status": 200,
+					"ok": true,
+					"said": [],
+					"did": [],
+					"calls": [],
+					"read": [],
+					"wrote": [{"scope":"emu_test","key":"remembered","parts":[]}],
+					"unlisted": 0,
+					"lines": 0,
+					"led": false
+				},
+				{
+					"id": 10,
+					"at": 1796650613755,
+					"took": 1,
+					"subreddit": "emu_test",
+					"kind": "request",
+					"name": "POST /api/later",
+					"status": 200,
+					"ok": true,
+					"said": [],
+					"did": [],
+					"calls": [
+						{
+							"call": "Scheduler.Schedule",
+							"with": "action.type=a-task when=2026-12-07T15:36:53.755Z manager=2",
+							"times": 1,
+							"after": 0
+						}
+					],
+					"read": [],
+					"wrote": [],
+					"unlisted": 0,
+					"lines": 0,
+					"led": true
+				},
+				{
+					"id": 11,
+					"at": 1796650613757,
+					"took": 1,
+					"subreddit": "emu_test",
+					"kind": "trigger",
+					"name": "onModAction",
+					"status": 200,
+					"ok": true,
+					"said": [],
+					"did": [],
+					"calls": [],
+					"read": [],
+					"wrote": [
+						{"scope":"emu_test","key":"triggered:count","parts":[]},
+						{"scope":"emu_test","key":"triggered","parts":["000008"]}
+					],
+					"unlisted": 0,
+					"lines": 0,
+					"answer": 10,
+					"led": false
+				},
+				{
+					"id": 12,
+					"at": 1796650613758,
+					"took": 1,
+					"subreddit": "emu_test",
+					"kind": "validation",
+					"name": "/internal/settings/validate-welcome",
+					"status": 200,
+					"ok": true,
+					"said": [],
+					"did": [],
+					"calls": [],
+					"read": [],
+					"wrote": [],
+					"unlisted": 0,
+					"lines": 0,
+					"led": false
+				}
+			],
+			"byId": {
+				"$map": [
+					[1,{"$ref":"/reddit/runs/list/0"}],
+					[2,{"$ref":"/reddit/runs/list/1"}],
+					[3,{"$ref":"/reddit/runs/list/2"}],
+					[4,{"$ref":"/reddit/runs/list/3"}],
+					[5,{"$ref":"/reddit/runs/list/4"}],
+					[6,{"$ref":"/reddit/runs/list/5"}],
+					[7,{"$ref":"/reddit/runs/list/6"}],
+					[8,{"$ref":"/reddit/runs/list/7"}],
+					[9,{"$ref":"/reddit/runs/list/8"}],
+					[10,{"$ref":"/reddit/runs/list/9"}],
+					[11,{"$ref":"/reddit/runs/list/10"}],
+					[12,{"$ref":"/reddit/runs/list/11"}]
+				]
+			},
+			"writers": {
+				"$map": [
+					["emu_test\ntriggered:count",{"$map":[["",11]]}],
+					[
+						"emu_test\ntriggered",
+						{
+							"$map": [
+								["000001",1],
+								["000002",2],
+								["000003",3],
+								["000004",4],
+								["000005",5],
+								["000006",6],
+								["000007",7],
+								["000008",11]
+							]
+						}
+					],
+					["emu_test\ncount:t3_emu001",{"$map":[["",8]]}],
+					["emu_test\nremembered",{"$map":[["",9]]}]
+				]
+			},
+			"last": {"id":12},
+			"quiet": false
+		},
+		"wikis": {
+			"$map": [
+				[
+					"emu_test",
+					{
+						"$map": [
+							[
+								"v1:rules",
+								{
+									"name": "rules",
+									"revisions": [
+										{
+											"id": "e82005d9-59f8-40b8-a650-51360cc818eb",
+											"at": 1796650613756,
+											"authorId": "t2_emufixture",
+											"content": "Be kind.",
+											"reason": ""
+										}
+									],
+									"listed": true,
+									"permLevel": 0,
+									"editors": {"$set":[]}
+								}
+							]
+						]
+					}
+				]
+			]
+		}
+	}
+}

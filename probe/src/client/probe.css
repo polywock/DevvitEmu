@@ -1,0 +1,115 @@
+:root {
+	color-scheme: light dark;
+	font: 14px/1.4 system-ui, sans-serif;
+}
+html,
+body {
+	height: 100%;
+	margin: 0;
+}
+body {
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 16px;
+}
+#run {
+	padding: 24px;
+	border: 0;
+	border-radius: 16px;
+	background: #d93900;
+	color: #fff;
+	font: 900 30px/1 system-ui, sans-serif;
+	letter-spacing: 0.04em;
+	cursor: pointer;
+}
+#run:disabled {
+	opacity: 0.6;
+	cursor: wait;
+}
+.bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	min-height: 28px;
+}
+#status.failed {
+	color: #d92626;
+}
+.buttons {
+	display: flex;
+	flex: none;
+	gap: 8px;
+}
+#copy,
+#quick,
+#server {
+	flex: none;
+	padding: 4px 14px;
+	border: 1px solid currentColor;
+	border-radius: 999px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}
+#quick,
+#server {
+	border-color: #8886;
+	font-weight: 400;
+}
+#server:disabled {
+	opacity: 0.5;
+}
+#output {
+	flex: 1;
+	min-height: 0;
+	padding: 8px;
+	border: 1px solid #8884;
+	border-radius: 8px;
+	resize: none;
+	font: 12px/1.4 ui-monospace, monospace;
+}
+.strip {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 8px;
+	padding-top: 10px;
+	border-top: 1px solid #8884;
+	font-size: 12px;
+}
+.strip button {
+	flex: none;
+	padding: 3px 10px;
+	border: 1px solid #8886;
+	border-radius: 999px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+.strip #bump {
+	border-color: currentColor;
+	font-weight: 700;
+}
+#kept {
+	flex: 1;
+	min-width: 14em;
+	font-variant-numeric: tabular-nums;
+}
+/* The row of things to buy isn't there at all for an app with nothing to sell. One that's been answered says so. */
+.strip[hidden] {
+	display: none;
+}
+.shop button[data-done] {
+	border-color: currentColor;
+	font-weight: 700;
+}
+.shop button:disabled {
+	opacity: 0.5;
+}

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>devvit-emu probe, its other page</title>
+		<link rel="stylesheet" href="probe.css" />
+	</head>
+	<body data-entry="other">
+		<!-- The same page under another name, for asking the expanded view for an entry that isn't the one showing. -->
+		<button id="run" type="button">RUN TEST</button>
+		<div class="bar">
+			<span id="status">Nothing run yet.</span>
+			<span class="buttons">
+				<button id="quick" type="button" title="The page's checks without the ones that take minutes or megabytes">Quick</button>
+				<button id="server" type="button" title="Runs the server's suites from here. They run by themselves when the app is uploaded.">Server suites</button>
+				<button id="copy" type="button" hidden>Copy all</button>
+			</span>
+		</div>
+		<textarea id="output" readonly placeholder="The answers appear here, selected, ready to copy."></textarea>
+		<div class="strip" title="What the page keeps as Reddit moves it about: from the feed to the post, into the expanded view and back.">
+			<button id="bump" type="button" title="Adds one to a count kept three ways: by the page itself, in sessionStorage and in localStorage">+1</button>
+			<span id="kept"></span>
+			<button id="expand" type="button" title="requestExpandedMode(event)">Expand</button>
+			<button id="expand-entry" type="button" title='requestExpandedMode(event, "default"): the entry that is already showing'>Expand: default</button>
+			<button id="expand-other" type="button" title='requestExpandedMode(event, "other"): another page of the app'>Expand: other</button>
+			<button id="inline" type="button" title="exitExpandedMode(event)" hidden>Back inline</button>
+			<button id="moves" type="button" title="Everything the page was told as it was moved about, ready to copy">Log</button>
+			<button id="forget" type="button" title="Empties the log and the counts kept in storage">Clear</button>
+		</div>
+		<script type="module" src="probe.js"></script>
+	</body>
+</html>

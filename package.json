@@ -1,0 +1,87 @@
+{
+	"name": "devvit-emu",
+	"version": "0.0.0",
+	"description": "A local Reddit for Devvit Web apps: run the real client and server against an emulated platform, in a browser or in unit tests. Unofficial.",
+	"keywords": [
+		"devvit",
+		"reddit",
+		"emulator",
+		"mock",
+		"testing",
+		"devvit-web"
+	],
+	"license": "BSD-3-Clause",
+	"author": "polywock",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/polywock/DevvitEmu.git"
+	},
+	"homepage": "https://github.com/polywock/DevvitEmu#readme",
+	"bugs": {
+		"url": "https://github.com/polywock/DevvitEmu/issues"
+	},
+	"type": "module",
+	"bin": {
+		"devvit-emu": "./bin/devvit-emu.js"
+	},
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./testing": {
+			"types": "./dist/testing.d.ts",
+			"default": "./dist/testing.js"
+		},
+		"./emulator": {
+			"types": "./dist/emulator.d.ts",
+			"default": "./dist/emulator.js"
+		},
+		"./package.json": "./package.json"
+	},
+	"files": [
+		"bin",
+		"dist",
+		"shell",
+		"skills",
+		"CHANGELOG.md"
+	],
+	"scripts": {
+		"build": "node tools/clean.js && tsc -p tsconfig.build.json && npm run build:ui",
+		"build:ui": "npm run build -w ui",
+		"dev": "tsc -p tsconfig.build.json --watch",
+		"dev:ui": "npm run dev -w ui",
+		"check": "tsc -p . && tsc -p test/fixtures/app && tsc -p playground && npm run check -w ui && npm run lint",
+		"lint": "eslint .",
+		"test": "node --test test/*.test.ts",
+		"record": "node tools/record.ts",
+		"emu": "node bin/devvit-emu.js --root probe",
+		"playground": "node bin/devvit-emu.js --root playground",
+		"preversion": "npm run check && npm run build:ui && npm test",
+		"version": "npm run build && git add -A dist shell",
+		"prepublishOnly": "npm run check && npm run build && npm test"
+	},
+	"workspaces": [
+		"ui"
+	],
+	"engines": {
+		"node": ">=22"
+	},
+	"peerDependencies": {
+		"@devvit/web": ">=0.14.0"
+	},
+	"dependencies": {
+		"vite": "^6.0.0 || ^7.0.0 || ^8.0.0"
+	},
+	"devDependencies": {
+		"@aws-sdk/client-s3": "^3.1184.0",
+		"@devvit/blob": "^0.15.6",
+		"@devvit/web": "^0.15.6",
+		"@types/node": "^24.13.3",
+		"eslint": "^10.16.0",
+		"eslint-plugin-react-hooks": "^7.1.1",
+		"playwright-core": "^1.65.2",
+		"typescript": "^6.0.3",
+		"typescript-eslint": "^8.74.0"
+	}
+}

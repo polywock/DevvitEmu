@@ -1,0 +1,10 @@
+{
+	"about": "What the probe's page found on Reddit: each check in probe/src/client/page-cases.js, run by someone pressing a button on the probe's post and copying what it showed. `node tools/record.ts --pasted` writes this file.",
+	"client": "Chrome on Reddit's site, by an account that isn't the app's owner, from an app Reddit has granted notifications and hasn't approved: the probe's sign-up check alone, uploaded as that app",
+	"recorded": "2026-12-08",
+	"devvit": "0.15.6",
+	"appVersion": "0.0.27.6",
+	"answers": {
+		"what somebody signed in can be signed up for": "{\"opted in, before\":false,\"opting in\":{\"success\":true,\"message\":\"User opted in successfully\"},\"opted in, after\":true,\"listed, after\":\"listed\",\"a notification to them, opted in\":{\"successCount\":0,\"failureCount\":1,\"errors\":[{\"userId\":\"<the viewer's id>\",\"message\":\"prerelease apps can only send push notifications to their owner\"}]},\"another to them, at once\":{\"successCount\":0,\"failureCount\":1,\"errors\":[{\"userId\":\"<the viewer's id>\",\"message\":\"prerelease apps can only send push notifications to their owner\"}]},\"opting out\":{\"success\":true,\"message\":\"User opted out successfully\"},\"opted in, at the end\":false,\"joining the subreddit\":\"REFUSED To call this API with 'runAs: \\\"USER\\\"', set 'permissions.reddit.asUser: [ \\\"SUBSCRIBE_TO_SUBREDDIT\\\" ]' in your devvit.json file.\"}"
+	}
+}

@@ -1,0 +1,11 @@
+node_modules
+# Each person's own editor and agent settings, but for the skills and CLAUDE.md, which are the repository's.
+.claude/*
+!.claude/skills/
+!.claude/CLAUDE.md
+.DS_Store
+*.tgz
+# A package one fixture imports, made awkward on purpose.
+!test/fixtures/mod-app/node_modules/
+# What Vite prepares for the emulator that runs it, which is made again whenever it is needed.
+test/fixtures/mod-app/node_modules/.vite/

@@ -1,0 +1,9 @@
+{
+	"about": "What Reddit answered for each case in test/cases, in the ticked suite, run from the probe app in a playtest. `npm run record` writes this file.",
+	"recorded": "2026-12-07",
+	"devvit": "0.15.6",
+	"appVersion": "0.0.1.114",
+	"answers": {
+		"how far apart each one's runs were": "{\"the one every minute\":{\"how far apart\":\"about 60 seconds\",\"in the first minute after it was started\":\"it ran\",\"when in its minute\":\"later in the minute\"},\"the one every minute, started a little later\":{\"how far apart\":\"about 60 seconds\",\"in the first minute after it was started\":\"it ran\",\"when in its minute\":\"later in the minute\"},\"the one every ten seconds\":\"about 10 seconds\"}"
+	}
+}

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Gatekeeper board</title>
+		<link rel="stylesheet" href="./style.css" />
+	</head>
+	<body>
+		<header>
+			<div class="badge" id="badge" aria-hidden="true">✓</div>
+			<div>
+				<h1>Gatekeeper</h1>
+				<p id="where">…</p>
+			</div>
+			<span class="mode" id="mode"></span>
+		</header>
+
+		<section class="stats" aria-label="Counts">
+			<div><b id="screened">0</b><span>screened</span></div>
+			<div><b id="caught">0</b><span>caught</span></div>
+			<div><b id="reports">0</b><span>reports</span></div>
+			<div><b id="actions">0</b><span>mod actions</span></div>
+		</section>
+
+		<h2>Caught lately <span class="live" id="live" title="Realtime">●</span></h2>
+		<p id="shared" class="quiet"></p>
+		<ul id="list" class="list"></ul>
+
+		<div class="buttons">
+			<button id="check">Check a user</button>
+			<button id="newest">Go to the newest catch</button>
+			<button id="recheck">Look again in an hour</button>
+			<button id="export">Export to blob storage</button>
+			<button id="wave">Wave to everyone</button>
+			<button id="share">Share the newest catch</button>
+			<button id="docs">How Devvit apps work</button>
+			<button id="expand" class="only-inline">Expand</button>
+			<button id="collapse" class="only-expanded">Back to the post</button>
+		</div>
+
+		<h2>Supporters</h2>
+		<p id="supporters" class="quiet">Nobody yet.</p>
+		<div class="buttons">
+			<button id="support" class="primary">Become a supporter</button>
+			<button id="coffee">Buy the mods a coffee</button>
+		</div>
+
+		<script type="module" src="./main.ts"></script>
+	</body>
+</html>

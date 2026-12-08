@@ -1,0 +1,12 @@
+{
+	"products": [
+		{ "sku": "probe_yes", "displayName": "A probe's yes", "description": "The app takes the order.", "price": 5, "accountingType": "CONSUMABLE", "metadata": { "says": "yes" } },
+		{ "sku": "probe_no", "displayName": "A probe's no", "description": "The app turns the order away, and says why.", "price": 5, "accountingType": "CONSUMABLE", "metadata": { "says": "no" } },
+		{ "sku": "probe_shrug", "displayName": "A probe's shrug", "description": "The app answers with an empty object.", "price": 5, "accountingType": "DURABLE", "metadata": { "says": "shrug" } },
+		{ "sku": "probe_quiet", "displayName": "A probe's quiet", "description": "The app answers with nothing at all.", "price": 5, "accountingType": "INSTANT", "metadata": { "says": "quiet" } },
+		{ "sku": "probe_broken", "displayName": "A probe's breaking", "description": "The app's endpoint fails.", "price": 5, "accountingType": "CONSUMABLE", "metadata": { "says": "broken" } },
+		{ "sku": "probe_pictured", "displayName": "A probe's picture", "description": "The app takes the order, and the product has a picture.", "price": 5, "accountingType": "DURABLE", "metadata": { "says": "pictured" }, "images": { "icon": "probe-pictured.png" } }
+	],
+	"media": { "dir": "pictures" },
+	"endpoints": { "fulfillOrder": "/internal/payments/fulfill", "refundOrder": "/internal/payments/refund" }
+}

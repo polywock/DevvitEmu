@@ -1,0 +1,9 @@
+{
+	"about": "What Reddit answered for each case in test/cases, in the ticking suite, run from the probe app in a playtest. `npm run record` writes this file.",
+	"recorded": "2026-12-07",
+	"devvit": "0.15.6",
+	"appVersion": "0.0.1.114",
+	"answers": {
+		"a recurring job is started, by a cron line with seconds and by one without": "{\"every minute, in five\":\"ok\",\"every minute, in five, started a little later\":\"ok\",\"every ten seconds, in six fields\":\"ok\"}"
+	}
+}

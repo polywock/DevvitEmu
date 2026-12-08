@@ -1,0 +1,28 @@
+{
+	"about": "What Reddit answered for each case in test/cases, in the limits suite, run from the probe app in a playtest. `npm run record` writes this file.",
+	"recorded": "2026-12-06",
+	"devvit": "0.15.6",
+	"appVersion": "0.0.1.98",
+	"answers": {
+		"post data, the most a post can be given": "{\"passed\":1953,\"refused\":1954,\"saying\":\"3 INVALID_ARGUMENT: grpc invocation failed with status 3; error validating UpdateDevvitPostRequest: rpc error: code = InvalidArgument desc = custom post data size 2001 exceeds the limit of 2000 bytes\"}",
+		"post data, how it's counted": "{\"many short strings\":{\"counted\":2298,\"sent\":2251},\"numbers and lists\":{\"counted\":2181,\"sent\":2134},\"one long string\":{\"counted\":2147,\"sent\":2100},\"things inside things\":{\"counted\":2137,\"sent\":2090},\"two-byte characters\":{\"counted\":2147,\"sent\":2100}}",
+		"post data, what's said when a post is given too much": "\"3 INVALID_ARGUMENT: grpc invocation failed with status 3; error validating UpdateDevvitPostRequest: rpc error: code = InvalidArgument desc = custom post data size 3047 exceeds the limit of 2000 bytes\"",
+		"post data, a new post with too much": "\"3 INVALID_ARGUMENT: grpc invocation failed with status 3; custom post data size 3047 exceeds the limit of 2000 bytes\"",
+		"post data, what a post keeps after a refusal": "{\"kept\":\"yes\"}",
+		"redis, the biggest value one command can set": "{\"passed\":4999973,\"saying\":\"2 UNKNOWN: app <app> exceeded max request size limit on method:/devvit.plugin.redis.RedisAPI/Set\",\"withAKeyOf\":17}",
+		"redis, a big value read back": "3000000",
+		"transactions, how many can be open at once": "{\"opened\":200,\"saying\":\"nothing\"}",
+		"transactions, how long one can be left": "{\"for four seconds\":{\"begun\":\"ok\",\"held\":\"late\",\"ran\":[\"OK\"],\"set\":\"ok\"},\"for six seconds\":{\"begun\":\"5 NOT_FOUND: transaction not found\",\"held\":\"<undefined>\",\"ran\":\"5 NOT_FOUND: transaction not found\",\"set\":\"13 INTERNAL: transaction not found\"}}",
+		"scheduler, how many jobs can recur": "{\"added\":9,\"saying\":\"2 UNKNOWN: grpc invocation failed with status 2; limit exceeded: cron actions\",\"standing\":1}",
+		"scheduler, a job for a task devvit.json doesn't have": "\"ok\"",
+		"fetch, to a site the app never asked for": "\"7 PERMISSION_DENIED: HTTP request to domain: www.rfc-editor.org is not allowed\"",
+		"fetch, by POST to a site the app never asked for": "\"7 PERMISSION_DENIED: HTTP request to domain: www.w3.org is not allowed\"",
+		"fetch, over plain http": "\"7 PERMISSION_DENIED: HTTP request to domain: www.rfc-editor.org is not allowed\"",
+		"fetch, to an address that isn't one": "\"Failed to parse URL from not a url\"",
+		"fetch, plain http to a site open to every app": "\"2 UNKNOWN: Fetch access is only allowed for https URLs: http://example.com/\"",
+		"fetch, plain http to a name under one that's open": "\"2 UNKNOWN: Fetch access is only allowed for https URLs: http://en.wikipedia.org/\"",
+		"fetch, plain http to where Reddit keeps media": "\"2 UNKNOWN: Fetch access is only allowed for https URLs: http://i.redd.it/probe.png\"",
+		"fetch, to Reddit itself": "[\"2 UNKNOWN: HTTP request to domain: www.reddit.com is not allowed\",\"2 UNKNOWN: HTTP request to domain: oauth.reddit.com is not allowed\",\"2 UNKNOWN: HTTP request to domain: reddit.com is not allowed\"]",
+		"fetch, to a part of Reddit that isn't the site": "\"7 PERMISSION_DENIED: HTTP request to domain: developers.reddit.com is not allowed\""
+	}
+}

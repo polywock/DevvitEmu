@@ -1,0 +1,21 @@
+{
+	"compilerOptions": {
+		"target": "es2023",
+		"module": "nodenext",
+		"moduleResolution": "nodenext",
+		"lib": ["es2023"],
+		"types": ["node"],
+		"strict": true,
+		"noEmit": true,
+		"noUncheckedIndexedAccess": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true,
+		"skipLibCheck": true,
+		// Node runs these files as they are, by stripping the types, so only syntax that strips cleanly is allowed.
+		"erasableSyntaxOnly": true,
+		"verbatimModuleSyntax": true,
+		"allowImportingTsExtensions": true
+	},
+	"include": ["src/**/*.ts", "test/**/*.ts", "tools/**/*.ts", "probe/src/server/**/*.ts", "playground/src/server/**/*.ts", "playground/*.ts"],
+	"exclude": ["test/fixtures/app/src/client"]
+}

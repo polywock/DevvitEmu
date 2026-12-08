@@ -1,0 +1,361 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import http from "node:http";
+import { syncBuiltinESMExports } from "node:module";
+import { notEmulated } from "./plugins/reddit.js";
+const IMMERSIVE_MODE = { inline: 1, expanded: 2 };
+const CLIENT_SHREDDIT = 3;
+const CONSENT_GRANTED = 2;
+const CONSENT_NOT_ASKED = 0;
+const base64Json = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+/** JSON with only ASCII in it, which is all a request header may hold. It parses to the same value. */
+const asciiJson = (value) => JSON.stringify(value).replace(/[^\x00-\x7e]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
+export const identityOf = (world, viewer) => ({
+    userId: viewer.user?.id,
+    username: viewer.user?.name,
+    snoovatar: viewer.user?.snoovatar,
+    // The id Reddit gives a visitor who isn't signed in. Someone who is has none, here as there.
+    loid: viewer.user ? undefined : "emuloggedoutloid",
+    moderator: viewer.user?.moderator ?? false,
+    postId: viewer.post?.id,
+    postAuthorId: viewer.post?.authorId,
+    postData: viewer.post?.postData,
+    subredditId: world.subreddit.id,
+    subredditName: world.subreddit.name,
+});
+/**
+ * The token a page sends with every request, as Reddit's is: a JWT whose `devvit` claim says who and where. Nothing
+ * checks its signature here, so it has none.
+ */
+function tokenForIdentity(world, who) {
+    const payload = {
+        devvit: {
+            app: { name: world.appName, slug: world.appName, version: world.appVersion },
+            installation: { id: "emu-installation" },
+            subreddit: { id: who.subredditId, name: who.subredditName },
+            post: who.postId ? { id: who.postId, author: who.postAuthorId } : undefined,
+            user: who.userId ? { id: who.userId, name: who.username, snoovatar: who.snoovatar, devvitLoid: who.loid } : who.loid ? { devvitLoid: who.loid } : undefined,
+        },
+        iat: Math.floor(Date.now() / 1000),
+        exp: Math.floor(Date.now() / 1000) + 30 * 86_400,
+        emu: { u: who.userId ?? null, n: who.username ?? null, p: who.postId ?? null },
+    };
+    return `${base64Json({ alg: "none", typ: "JWT" })}.${base64Json(payload)}.emu`;
+}
+export const tokenFor = (world, viewer) => tokenForIdentity(world, identityOf(world, viewer));
+/** A short-lived stand-in for a user a seed acts as without adding them to the world. */
+const passingUser = (id, name) => ({
+    id: id,
+    name,
+    moderator: false,
+    snoovatar: undefined,
+    createdAt: Date.now(),
+    loid: `emu${id.slice(3)}loid`,
+    app: false,
+    listed: false,
+});
+export function viewerFromClaims(world, claims) {
+    const user = claims?.u ? (world.userById(claims.u) ?? passingUser(claims.u, claims.n ?? claims.u.replace(/^t2_/, ""))) : undefined;
+    return { user, post: world.post(claims?.p ?? undefined) };
+}
+export function viewerFromToken(world, token) {
+    const payload = token?.split(".")[1];
+    if (!payload)
+        return undefined;
+    try {
+        return viewerFromClaims(world, JSON.parse(Buffer.from(payload, "base64url").toString("utf8")).emu);
+    }
+    catch {
+        return undefined;
+    }
+}
+/** The subreddit a page's token says its request is for, by name. */
+export function subredditOfToken(token) {
+    const payload = token?.split(".")[1];
+    if (!payload)
+        return undefined;
+    try {
+        return JSON.parse(Buffer.from(payload, "base64url").toString("utf8")).devvit?.subreddit?.name;
+    }
+    catch {
+        return undefined;
+    }
+}
+export const viewerClaims = (viewer) => base64Json({ u: viewer.user?.id ?? null, n: viewer.user?.name ?? null, p: viewer.post?.id ?? null });
+export const parseViewerClaims = (world, encoded) => viewerFromClaims(world, JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")));
+/** The headers Reddit adds to a request before the app's server sees it. Devvit builds `context` from them. */
+/** The picture Reddit gives an account that hasn't chosen one. */
+const DEFAULT_SNOOVATAR = "https://www.redditstatic.com/avatars/defaults/v2/avatar_default_1.png";
+export function headersFor(world, who) {
+    const headers = {
+        // Where the person asking is, as their browser says. Here that's wherever this machine is.
+        "devvit-accept-timezone": Intl.DateTimeFormat().resolvedOptions().timeZone,
+        "devvit-app": world.appName,
+        "devvit-version": world.appVersion,
+        "devvit-installation": "emu-installation",
+        "devvit-subreddit": who.subredditId,
+        "devvit-subreddit-name": who.subredditName,
+        "devvit-app-user": world.appUser.id,
+        "devvit-context": tokenForIdentity(world, who),
+    };
+    // Which of these come with a request is as read from one on Reddit: a page's, from someone signed in who
+    // moderates the subreddit. Nothing came saying they moderate it, or who wrote the post.
+    if (who.userId) {
+        headers["devvit-user"] = who.userId;
+        if (who.username)
+            headers["devvit-user-name"] = who.username;
+        // Everyone has a picture as far as the server is told, if only the one Reddit gives by default.
+        headers["devvit-user-snoovatar-url"] = who.snoovatar ?? DEFAULT_SNOOVATAR;
+    }
+    if (who.postId) {
+        headers["devvit-post"] = who.postId;
+        // The post's data as it is now, there whether or not the post has any. A page keeps the copy it was opened
+        // with, as it does on Reddit.
+        headers["devvit-post-data"] = asciiJson(who.postData ? { developerData: who.postData } : {});
+    }
+    return headers;
+}
+export const contextHeaders = (world, viewer) => headersFor(world, identityOf(world, viewer));
+/** Puts the context on a request, replacing any `devvit-*` header the sender set itself. */
+export function applyContext(req, headers) {
+    // Reddit's gateway reads the page's token to learn who's asking and doesn't hand it on: the app's server never
+    // sees an Authorization header.
+    const dropped = (name) => name.startsWith("devvit-") || name === "authorization";
+    for (const name of Object.keys(req.headers))
+        if (dropped(name))
+            delete req.headers[name];
+    const raw = [];
+    for (let i = 0; i < req.rawHeaders.length; i += 2) {
+        if (!dropped(req.rawHeaders[i].toLowerCase()))
+            raw.push(req.rawHeaders[i], req.rawHeaders[i + 1]);
+    }
+    for (const [name, value] of Object.entries(headers)) {
+        req.headers[name] = value;
+        raw.push(name, value);
+    }
+    // Frameworks such as Hono read the raw list, so both views of the headers have to agree.
+    req.rawHeaders.length = 0;
+    req.rawHeaders.push(...raw);
+}
+/**
+ * What the host hands a post's page at launch, as the frame's name. Devvit's own page script turns this into
+ * `devvit.context`, the entrypoint URLs and the view mode.
+ */
+export function bridgeContext(world, viewer, options) {
+    const token = tokenFor(world, viewer);
+    return {
+        client: CLIENT_SHREDDIT,
+        signedRequestContext: token,
+        webbitToken: token,
+        postData: viewer.post ? { developerData: viewer.post.postData } : undefined,
+        webViewContext: {
+            appName: world.appName,
+            appVersion: world.appVersion,
+            postId: viewer.post?.id,
+            subredditId: world.subreddit.id,
+            subredditName: world.subreddit.name,
+            userId: viewer.user?.id,
+        },
+        // Which side of each experiment the page is on, by the experiment's name: what `experimentVariant` answers.
+        webViewClientData: { appConfig: { entrypoints: options.entrypoints }, featureConfig: { experiments: options.experiments ?? {} } },
+        // An app that asks to act as its user is taken to have been let. One that doesn't has nothing to consent to,
+        // which Reddit gives as "unknown".
+        appPermissionState: { requestedScopes: options.asUserScopes, grantedScopes: options.asUserScopes, consentStatus: options.asUserScopes.length ? CONSENT_GRANTED : CONSENT_NOT_ASKED },
+        shareParam: options.share ? { userData: options.share } : undefined,
+        viewMode: IMMERSIVE_MODE[options.mode],
+        startTime: Date.now(),
+    };
+}
+/** Reads the metadata of the request Devvit is handling just now, from the SDK's own `context`. None outside a request. */
+export const requestMetadataOf = (sdk) => () => {
+    try {
+        return sdk.context?.metadata;
+    }
+    catch {
+        // `context` throws when read outside a request.
+        return undefined;
+    }
+};
+/**
+ * Sets `globalThis.devvit` up as Devvit's runtime does, with `services` standing in for the platform's plugins.
+ * `services` is asked for each time, so the world behind it can be rebuilt.
+ */
+export function installPlatform(options) {
+    const proxies = new Map();
+    const use = (definition) => {
+        let proxy = proxies.get(definition.name);
+        if (!proxy) {
+            proxy = new Proxy({}, {
+                get(_target, method) {
+                    // Not a promise, whatever `await` thinks of an object that answers to everything.
+                    if (typeof method !== "string" || method === "then")
+                        return undefined;
+                    const service = options.services()[definition.name];
+                    const implementation = service?.[method];
+                    // The SDK leaves the request's metadata off a few calls, `redis.hLen` for one. Reddit knows whose
+                    // request it is all the same, so those calls are told here.
+                    if (typeof implementation === "function")
+                        return (request, metadata) => implementation.call(service, request, metadata ?? options.metadata());
+                    return async () => {
+                        throw notEmulated(definition.name, method);
+                    };
+                },
+            });
+            proxies.set(definition.name, proxy);
+        }
+        return proxy;
+    };
+    const global = globalThis;
+    global.devvit = {
+        ...global.devvit,
+        appConfig: options.appConfig,
+        compute: { platform: "node" },
+        settings: options.settings,
+        config: {
+            assets: {},
+            webviewAssets: {},
+            providedDefinitions: [],
+            use,
+            uses: () => true,
+            provides() { },
+            addPermissions() { },
+            getPermissions: () => [{ asUserScopes: options.asUserScopes }],
+            export: () => ({ hostname: "", provides: [], uses: [], permissions: [] }),
+        },
+    };
+}
+/**
+ * Catches the HTTP server the app makes with Devvit's `createServer`, and keeps it off the network: `listen` does
+ * nothing, and the emulator hands it requests directly. That way the app's entry file runs as it is, with no port to
+ * agree on and none left bound when the file is loaded again after an edit.
+ */
+export function captureAppServer(onServer) {
+    const createServer = http.createServer;
+    http.createServer = function (...args) {
+        const server = Reflect.apply(createServer, this, args);
+        // Only the app's server comes through Devvit's wrapper. Vite's and the emulator's own are left alone.
+        if (!/@devvit[\\/]server[\\/]/.test(new Error().stack ?? ""))
+            return server;
+        server.listen = ((...listenArgs) => {
+            const listening = listenArgs.find((arg) => typeof arg === "function");
+            queueMicrotask(() => {
+                server.emit("listening");
+                listening?.();
+            });
+            return server;
+        });
+        server.address = () => ({ address: "127.0.0.1", family: "IPv4", port: 0 });
+        server.close = ((done) => {
+            done?.();
+            return server;
+        });
+        onServer(server);
+        return server;
+    };
+    // Modules that did `import { createServer } from "node:http"` see the replacement too.
+    syncBuiltinESMExports();
+}
+/** The real `fetch`, for the emulator's own requests. */
+export const nativeFetch = globalThis.fetch;
+/**
+ * Stands between the app's server and the network. `answer` may reply to a request itself, which is how fetching an
+ * emulated upload works. Any other host that `devvit.json` doesn't allow gets a warning: here the request goes
+ * through anyway, but on Reddit it would be refused, which is better learned now.
+ */
+/**
+ * Marks what the app's own code is doing: handling a request, or running in a seed as someone. `fetch` is the whole
+ * process's, the project's build tools included, and only the app's use of it is Reddit's to refuse.
+ */
+export const appWork = new AsyncLocalStorage();
+/** The methods Reddit's documentation says a server's `fetch` may use, and HEAD, which it doesn't list and which works. */
+const FETCH_METHODS = new Set(["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH", "HEAD"]);
+/**
+ * Where an app's server may fetch from without asking, as tried from an app on Reddit that had asked for nothing.
+ * A name here covers the names under it: `en.wikipedia.org` answered as `wikipedia.org` did.
+ *
+ * The first list is Reddit's own, the "global fetch allowlist" in its documentation, as it stood in December 2026.
+ * The documentation says an app has to ask for these too. Reddit answers without being asked.
+ */
+const OPEN_TO_ALL = [
+    "example.com", "site.api.espn.com", "cdn.espn.com", "discord.com", "api.polygon.io", "api.massive.com", "polygon.io", "slack.com", "lichess.org",
+    "api.telegram.org", "commentanalyzer.googleapis.com", "language.googleapis.com", "statsapi.mlb.com", "api.openai.com", "api.scryfall.com",
+    "api.nasa.gov", "api.sportradar.us", "api.sportradar.com", "random.org", "generativelanguage.googleapis.com", "youtube.googleapis.com",
+    "api.weather.gov", "wikipedia.org", "finance.yahoo.com", "api.twitter.com", "api.petfinder.com", "fonts.googleapis.com", "nytimes.com", "npr.org",
+    "propublica.org", "pbs.org", "i.giphy.com", "chessboardjs.com",
+];
+/** Reddit's media hosts, where what an app uploads is kept. Not on the list, and open all the same. */
+const REDDIT_MEDIA = ["redd.it", "redditmedia.com", "redditstatic.com"];
+/** Reddit itself, which is closed to `fetch` whatever an app asks for, and refused in words of its own. The Reddit API is the way in. */
+const REDDIT_ITSELF = new Set(["reddit.com", "www.reddit.com", "old.reddit.com", "api.reddit.com", "oauth.reddit.com", "sh.reddit.com"]);
+const under = (host, names) => names.some((name) => host === name || host.endsWith(`.${name}`));
+/**
+ * Holds the app's `fetch` to Reddit's rules: only https, only the hosts devvit.json names, and not for longer than
+ * Reddit waits. A request it wouldn't make fails here the same way, rather than working until the app is uploaded.
+ */
+export function watchServerFetch(rules) {
+    const allowed = new Set(rules.domains.map((domain) => domain.toLowerCase()));
+    const reported = new Set();
+    /** Refuses in Reddit's own words, with a note of the emulator's after them on what to change. */
+    const refuse = (key, reddit, note) => {
+        const text = `${reddit} (devvit-emu: ${note})`;
+        if (!reported.has(key))
+            rules.report(text);
+        reported.add(key);
+        throw new Error(text);
+    };
+    globalThis.fetch = (async (input, init) => {
+        if (!appWork.getStore())
+            return nativeFetch(input, init);
+        const request = input instanceof Request ? input : undefined;
+        let url;
+        try {
+            url = new URL(request ? request.url : String(input));
+        }
+        catch {
+            // Not a URL fetch can use either; let it say so.
+            return nativeFetch(input, init);
+        }
+        const method = (init?.method ?? request?.method ?? "GET").toUpperCase();
+        const answered = rules.answer(url, method, () => request ?? new Request(input, init));
+        if (answered)
+            return answered;
+        const host = url.hostname.toLowerCase();
+        const local = host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host.endsWith(".localhost");
+        // Reddit refuses these two, and the emulator doesn't: a service on this machine can stand in for a real one
+        // while an app is being written. With no devvit.json to go on, there's no telling what Reddit would allow.
+        if (local || rules.enabled === undefined)
+            return nativeFetch(input, init);
+        // Reddit asks whether the site is one the app may fetch from before it asks how. All of it is in its words.
+        if (REDDIT_ITSELF.has(host))
+            refuse(host, `2 UNKNOWN: HTTP request to domain: ${host} is not allowed`, "Reddit doesn't let an app fetch from reddit.com. The Reddit API in @devvit/web/server is the way to it.");
+        const asked = rules.enabled !== false && allowed.has(host);
+        const open = under(host, OPEN_TO_ALL);
+        if (!asked && !open && !under(host, REDDIT_MEDIA)) {
+            const note = rules.enabled === false ? `This app hasn't asked to make requests. devvit.json needs "permissions": { "http": { "domains": ["${host}"] } }.` : `"${host}" isn't in devvit.json's permissions.http.domains.`;
+            refuse(host, `7 PERMISSION_DENIED: HTTP request to domain: ${host} is not allowed`, note);
+        }
+        if (open && !asked && !reported.has(`${host}:open`)) {
+            reported.add(`${host}:open`);
+            rules.note(`The server fetched from ${host} without devvit.json asking for it. That works: it's on Reddit's list of sites open to every app. Reddit's documentation asks for it in permissions.http.domains all the same.`);
+        }
+        if (url.protocol !== "https:")
+            refuse(`${host}:insecure`, `2 UNKNOWN: Fetch access is only allowed for https URLs: ${url.href}`, "Reddit only lets an app fetch https addresses.");
+        if (!FETCH_METHODS.has(method) && !reported.has(`${host}:${method}`)) {
+            reported.add(`${host}:${method}`);
+            rules.report(`The server sent a ${method} request to ${host}. Reddit's documentation lists GET, POST, PUT, DELETE, OPTIONS and PATCH as the methods fetch supports.`);
+        }
+        if (!Number.isFinite(rules.seconds))
+            return nativeFetch(input, init);
+        const deadline = AbortSignal.timeout(rules.seconds * 1000);
+        const own = init?.signal ?? request?.signal;
+        try {
+            return await nativeFetch(input, { ...init, signal: own ? AbortSignal.any([own, deadline]) : deadline });
+        }
+        catch (error) {
+            if (!deadline.aborted)
+                throw error;
+            const text = `HTTP request to domain: ${host} timed out with error: context deadline exceeded. Reddit ends a fetch after ${rules.seconds} seconds.`;
+            rules.report(text);
+            throw new TypeError(text);
+        }
+    });
+}

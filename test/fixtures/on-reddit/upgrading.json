@@ -1,0 +1,9 @@
+{
+	"about": "What Reddit answered for each case in test/cases, in the upgrading suite, run from the probe app in a playtest. `npm run record` writes this file.",
+	"recorded": "2026-12-07",
+	"devvit": "0.15.6",
+	"appVersion": "0.0.1.110",
+	"answers": {
+		"three jobs left for the next version": "{\"a one-off job, a month off, for a task no version has\":\"ok\",\"a one-off job, a month off, for a task this version has\":\"ok\",\"a recurring job, once a year\":\"ok\",\"devvit.json's cron tasks, listed beside them\":[\"probe\"],\"the job this suite is running in, listed while it runs\":true}"
+	}
+}

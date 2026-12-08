@@ -1,0 +1,169 @@
+:root {
+	color-scheme: light dark;
+	--ink: #1c1c1c;
+	--quiet: #5c6a73;
+	--card: #f3f5f7;
+	--line: #dde3e7;
+	--accent: #4f46e5;
+	--bad: #c2410c;
+	font: 14px/1.4 system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+	:root {
+		--ink: #eef1f3;
+		--quiet: #9aa7b0;
+		--card: #1d2328;
+		--line: #2e363c;
+	}
+}
+* {
+	box-sizing: border-box;
+}
+body {
+	margin: 0;
+	padding: 14px 16px;
+	color: var(--ink);
+	background: transparent;
+}
+header {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+.badge img {
+	width: 100%;
+	height: 100%;
+	border-radius: 50%;
+	object-fit: cover;
+}
+.badge {
+	display: grid;
+	overflow: hidden;
+	place-items: center;
+	width: 34px;
+	height: 34px;
+	border-radius: 50%;
+	background: var(--accent);
+	color: white;
+	font-weight: 700;
+}
+h1 {
+	margin: 0;
+	font-size: 17px;
+}
+h2 {
+	margin: 14px 0 6px;
+	font-size: 12px;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: var(--quiet);
+}
+#where,
+.quiet {
+	margin: 0;
+	color: var(--quiet);
+	font-size: 12px;
+}
+.mode {
+	margin-left: auto;
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: var(--card);
+	color: var(--quiet);
+	font-size: 11px;
+}
+.stats {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: 8px;
+	margin-top: 12px;
+}
+.stats div {
+	padding: 8px;
+	border-radius: 10px;
+	background: var(--card);
+	text-align: center;
+}
+.stats b {
+	display: block;
+	font-size: 20px;
+}
+.stats span {
+	color: var(--quiet);
+	font-size: 11px;
+}
+.list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	max-height: 150px;
+	overflow: auto;
+}
+.list li {
+	display: flex;
+	gap: 8px;
+	padding: 5px 0;
+	border-bottom: 1px solid var(--line);
+	font-size: 13px;
+}
+.list li b {
+	flex: none;
+}
+.list li span {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--bad);
+}
+/* Who the board was shared about, from a link somebody shared. */
+.list li.shared {
+	box-shadow: inset 3px 0 0 var(--accent);
+	padding-left: 8px;
+}
+#shared:empty {
+	display: none;
+}
+.list li.fresh {
+	animation: fresh 1.5s ease-out;
+}
+@keyframes fresh {
+	from {
+		background: color-mix(in srgb, var(--accent) 25%, transparent);
+	}
+}
+.live {
+	color: var(--quiet);
+}
+.live.on {
+	color: #16a34a;
+}
+.buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 10px;
+}
+button {
+	padding: 6px 12px;
+	border: 1px solid var(--line);
+	border-radius: 999px;
+	background: var(--card);
+	color: var(--ink);
+	font: inherit;
+	font-size: 12px;
+	font-weight: 600;
+	cursor: pointer;
+}
+button:hover {
+	border-color: var(--accent);
+}
+button.primary {
+	border-color: var(--accent);
+	background: var(--accent);
+	color: white;
+}
+body.expanded .only-inline,
+body:not(.expanded) .only-expanded {
+	display: none;
+}

@@ -1,0 +1,9 @@
+{
+	"about": "What Reddit answered for each case in test/cases, in the blob suite, run from the probe app in a playtest. `node tools/record.ts --blob` writes this file.",
+	"recorded": "2026-12-08",
+	"devvit": "0.15.6",
+	"answers": {
+		"a client for the app's storage": "\"(not asked: Reddit refused the upload: Your app bundle failed to link: No plugin typed \\\"devvit.plugin.blob.v1alpha.BlobService\\\".)\"",
+		"an object put, read back, listed and taken away": "\"(not asked: Reddit refused the upload: Your app bundle failed to link: No plugin typed \\\"devvit.plugin.blob.v1alpha.BlobService\\\".)\""
+	}
+}

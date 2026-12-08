@@ -1,0 +1,10 @@
+{
+	"about": "What Reddit answered for each case in test/cases, in the upgraded suite, run from the probe app in a playtest. `npm run record` writes this file.",
+	"recorded": "2026-12-07",
+	"devvit": "0.15.6",
+	"appVersion": "0.0.1.110",
+	"answers": {
+		"what the version before left, as this one finds it": "{\"a one-off job, for a task no version has\":{\"data\":\"<undefined>\",\"name\":\"a-task-no-version-has\",\"runAt\":\"as it was asked for\"},\"a one-off job, for a task this version has\":{\"data\":{\"key\":\"upgrade\"},\"name\":\"tick\",\"runAt\":\"as it was asked for\"},\"a recurring job it started\":{\"cron\":\"0 0 1 1 *\",\"data\":{\"key\":\"upgrade\"},\"name\":\"tick\"},\"anything else\":[],\"devvit.json's cron tasks\":[{\"cron\":\"* * * * *\",\"id\":\"the same as before\",\"name\":\"probe\"}]}",
+		"what onAppUpgrade carried": "{\"installer\":{\"accountType\":0,\"banned\":false,\"description\":\"<a string>\",\"iconImage\":\"\",\"id\":\"<the installer's id>\",\"isGold\":false,\"karma\":\"<a number>\",\"name\":\"\",\"snoovatarImage\":\"\",\"spam\":false,\"suspended\":false,\"url\":\"\"},\"subreddit\":{\"description\":\"<a string>\",\"id\":\"<subreddit id>\",\"name\":\"<subreddit>\",\"nsfw\":false,\"permalink\":\"\",\"quarantined\":false,\"rating\":0,\"spam\":false,\"subscribersCount\":\"<a number>\",\"title\":\"\",\"topics\":[],\"type\":0},\"type\":\"AppUpgrade\"}"
+	}
+}

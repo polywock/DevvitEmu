@@ -1,0 +1,12 @@
+{
+	"about": "What Reddit answered for each case in test/cases, in the settings-three suite, run from the probe app in a playtest. `npm run record` writes this file.",
+	"recorded": "2026-12-05",
+	"devvit": "0.15.6",
+	"appVersion": "0.0.1.76",
+	"answers": {
+		"one more setting changed: allowedPostType": "\"<undefined>\"",
+		"one more setting changed: allowImages": "\"<undefined>\"",
+		"one more setting changed: allowVideos": "\"<undefined>\"",
+		"one more setting changed: wikiEnabled": "\"<undefined>\""
+	}
+}

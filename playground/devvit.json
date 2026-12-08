@@ -1,0 +1,118 @@
+{
+	"$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+	"name": "emu-playground",
+	"permissions": {
+		"redis": true,
+		"media": true,
+		"realtime": true,
+		"blob": true,
+		"http": { "enable": true, "domains": ["example.com"] },
+		"reddit": { "enable": true, "asUser": ["SUBMIT_POST", "SUBMIT_COMMENT"] }
+	},
+	"post": {
+		"dir": "dist/client",
+		"entrypoints": {
+			"default": { "inline": true, "entry": "index.html", "height": "tall" }
+		}
+	},
+	"server": { "dir": "dist/server", "entry": "index.cjs" },
+	"dev": { "subreddit": "playground" },
+	"menu": {
+		"items": [
+			{
+				"label": "New Gatekeeper board",
+				"description": "Posts the board, where Gatekeeper shows what it has caught",
+				"location": "subreddit",
+				"forUserType": "moderator",
+				"endpoint": "/internal/menu/new-board"
+			},
+			{
+				"label": "Check a user",
+				"description": "Weighs up anyone by name, as Gatekeeper would",
+				"location": "subreddit",
+				"forUserType": "moderator",
+				"endpoint": "/internal/menu/check-user"
+			},
+			{
+				"label": "Check this author",
+				"description": "Weighs up whoever wrote this post",
+				"location": "post",
+				"forUserType": "moderator",
+				"endpoint": "/internal/menu/check-author"
+			},
+			{
+				"label": "Flag author as a bot",
+				"description": "Bans them, notes why, and takes this comment down",
+				"location": "comment",
+				"forUserType": "moderator",
+				"endpoint": "/internal/menu/flag-bot"
+			},
+			{
+				"label": "Thank the author",
+				"description": "Sends whoever wrote this a thank-you message",
+				"location": "comment",
+				"endpoint": "/internal/menu/thank"
+			}
+		]
+	},
+	"forms": {
+		"checkUser": "/internal/form/check-user",
+		"flagBot": "/internal/form/flag-bot"
+	},
+	"triggers": {
+		"onAppInstall": "/internal/triggers/install",
+		"onAppUpgrade": "/internal/triggers/upgrade",
+		"onPostSubmit": "/internal/triggers/post",
+		"onCommentSubmit": "/internal/triggers/comment",
+		"onPostUpdate": "/internal/triggers/count",
+		"onCommentUpdate": "/internal/triggers/count",
+		"onPostReport": "/internal/triggers/count",
+		"onCommentReport": "/internal/triggers/count",
+		"onModAction": "/internal/triggers/mod-action",
+		"onModMail": "/internal/triggers/modmail",
+		"onAutomoderatorFilterPost": "/internal/triggers/held",
+		"onAutomoderatorFilterComment": "/internal/triggers/held",
+		"onMentionInCommentCreate": "/internal/triggers/mention"
+	},
+	"scheduler": {
+		"tasks": {
+			"tally": { "endpoint": "/internal/tasks/tally", "cron": "0 * * * *" },
+			"recheck": { "endpoint": "/internal/tasks/recheck" }
+		}
+	},
+	"settings": {
+		"global": {
+			"alertWebhook": { "type": "string", "label": "Alert webhook", "helpText": "Where Gatekeeper would post what it catches", "isSecret": true }
+		},
+		"subreddit": {
+			"screening": {
+				"type": "group",
+				"label": "Screening",
+				"fields": {
+					"minAgeDays": {
+						"type": "number",
+						"label": "Youngest account let past, in days",
+						"defaultValue": 7,
+						"validationEndpoint": "/internal/settings/validate-age"
+					},
+					"minKarma": { "type": "number", "label": "Least karma let past", "defaultValue": 10 },
+					"action": {
+						"type": "select",
+						"label": "What to do with what's caught",
+						"options": [
+							{ "label": "Report it for a moderator", "value": "report" },
+							{ "label": "Remove it", "value": "remove" }
+						],
+						"defaultValue": "report"
+					}
+				}
+			},
+			"autoReply": { "type": "boolean", "label": "Answer new modmail", "defaultValue": true },
+			"replyText": { "type": "string", "label": "What to answer", "defaultValue": "Thanks for writing. A moderator will look at this soon." }
+		}
+	},
+	"payments": {
+		"productsFile": "products.json",
+		"endpoints": { "fulfillOrder": "/internal/payments/fulfill", "refundOrder": "/internal/payments/refund" }
+	}
+}

@@ -1,0 +1,11 @@
+{
+	"about": "What Reddit answered for each case in test/cases, in the external suite, run from the probe app in a playtest. `node tools/record.ts --external` writes this file.",
+	"recorded": "2026-12-08",
+	"devvit": "0.15.6",
+	"appVersion": "0.0.1.122",
+	"answers": {
+		"a callback URL for the endpoint": "\"REFUSED 7 PERMISSION_DENIED: external endpoints are not enabled for this app\"",
+		"a callback URL for an endpoint devvit.json doesn't name": "\"REFUSED 7 PERMISSION_DENIED: external endpoints are not enabled for this app\"",
+		"the installation's address": "\"REFUSED 7 PERMISSION_DENIED: external endpoints are not enabled for this app\""
+	}
+}

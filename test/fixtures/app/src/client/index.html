@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Counter</title>
+		<style>
+			body { font: 16px system-ui, sans-serif; margin: 16px; background: #fff; color: #111 }
+			button { font: inherit; margin: 4px 4px 4px 0; padding: 6px 10px }
+		</style>
+	</head>
+	<body>
+		<p id="who">…</p>
+		<p id="mode"></p>
+		<p>Count: <output id="count">…</output></p>
+		<button id="count-up" type="button">Count up</button>
+		<button id="expand" type="button">Expand</button>
+		<button id="expand-plain" type="button">Expand, naming no entry</button>
+		<button id="collapse" type="button">Collapse</button>
+		<button id="toast" type="button">Toast</button>
+		<button id="form" type="button">Ask</button>
+		<button id="visit" type="button">Visit the subreddit</button>
+		<button id="elsewhere" type="button">Fetch from elsewhere</button>
+		<button id="clock" type="button">What time is it?</button>
+		<output id="now"></output>
+		<button id="mark" type="button">Mark the session</button>
+		<p>In sessionStorage: <output id="session"></output></p>
+		<p>Given focus: <output id="focused">0</output></p>
+		<button id="shout" type="button">Shout</button>
+		<button id="deafen" type="button">Stop listening</button>
+		<p>Realtime: <output id="live">off</output></p>
+		<p id="heard"></p>
+		<p id="answer"></p>
+		<button id="share" type="button">Share</button>
+		<button id="deep" type="button">Open this post expanded</button>
+		<button id="leave" type="button">Leave Reddit</button>
+		<p>Shared: <output id="shared"></output></p>
+		<script type="module" src="./main.ts"></script>
+	</body>
+</html>

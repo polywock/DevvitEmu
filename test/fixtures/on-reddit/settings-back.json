@@ -1,0 +1,9 @@
+{
+	"about": "What Reddit answered for each case in test/cases, in the settings-back suite, run from the probe app in a playtest. `npm run record` writes this file.",
+	"recorded": "2026-12-05",
+	"devvit": "0.15.6",
+	"appVersion": "0.0.1.76",
+	"answers": {
+		"the settings, a minute after they were put back": "{\"what isn't as it was found\":{}}"
+	}
+}

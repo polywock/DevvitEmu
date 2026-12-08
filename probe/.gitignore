@@ -1,0 +1,10 @@
+node_modules
+dist
+.env
+playtest.log
+.recorded
+playtest-other.log
+devvit.payments.json
+payments-pasted.json
+devvit.blob.json
+devvit.external.json

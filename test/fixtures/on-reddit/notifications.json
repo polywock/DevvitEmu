@@ -1,0 +1,12 @@
+{
+	"about": "What Reddit answered for each case in test/cases, in the notifications suite, run from the probe app in a playtest. `npm run record` writes this file.",
+	"recorded": "2026-12-07",
+	"devvit": "0.15.6",
+	"appVersion": "0.0.1.104",
+	"answers": {
+		"who's opted in, and whether a moderator is": "{\"an id nobody has\":false,\"listed\":{\"next\":\"<undefined>\",\"userIds\":[]},\"the moderator\":false}",
+		"a notification to somebody who hasn't opted in, to an id nobody has, and to nobody": "{\"to an id nobody has\":{\"errors\":[{\"message\":\"user has not opted in to receive push notifications\",\"userId\":\"<nobody's id>\"}],\"failureCount\":1,\"successCount\":0},\"to nobody\":\"REFUSED 3 INVALID_ARGUMENT: grpc invocation failed with status 3; recipients list cannot be empty\",\"to the moderator\":{\"errors\":[{\"message\":\"user has not opted in to receive push notifications\",\"userId\":\"<a moderator's id>\"}],\"failureCount\":1,\"successCount\":0},\"to them both\":{\"errors\":[{\"message\":\"user has not opted in to receive push notifications\",\"userId\":\"<nobody's id>\"},{\"message\":\"user has not opted in to receive push notifications\",\"userId\":\"<a moderator's id>\"}],\"failureCount\":2,\"successCount\":0}}",
+		"the games drawer's badge, on a post and taken away": "{\"after\":{\"expiresAt\":\"<undefined>\",\"hasActiveBadge\":false,\"post\":\"<undefined>\"},\"after that\":{\"expiresAt\":\"<undefined>\",\"hasActiveBadge\":false,\"post\":\"<undefined>\"},\"before\":{\"expiresAt\":\"<undefined>\",\"hasActiveBadge\":false,\"post\":\"<undefined>\"},\"its time, as asked\":\"none given back\",\"shown, for an hour\":\"REFUSED 7 PERMISSION_DENIED: grpc invocation failed with status 7; app is not authorized to show game badges\",\"taken away\":{\"success\":true}}",
+		"the games drawer's badge on a post that isn't there, and with no time": "{\"a post that isn't there\":\"REFUSED 7 PERMISSION_DENIED: grpc invocation failed with status 7; app is not authorized to show game badges\",\"then\":{\"expiresAt\":\"<undefined>\",\"hasActiveBadge\":false,\"post\":\"<undefined>\"}}"
+	}
+}

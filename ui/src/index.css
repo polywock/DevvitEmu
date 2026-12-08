@@ -1,0 +1,161 @@
+/*
+ * The shell's styles, all of them. Tailwind and shadcn's components for what's the emulator's own (the bar, the dock,
+ * menus, dialogs, forms), and stage.css, in Tailwind's components layer, for what's made to look like Reddit. A
+ * utility on an element wins over stage.css's rule for it, being in a later layer.
+ */
+@import "tailwindcss" source(none);
+/* What shadcn's components lean on: its variants (data-open and the like) and the animations its overlays use. */
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "./stage.css" layer(components);
+
+/* Utilities are made from the shell's own source and nothing else in the repository. */
+@source "./";
+
+/* shadcn's components say `dark:` for what's different in the dark, which here is the shell's own dark theme. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * The shell's colors, which everything is drawn in, and the sizes that stand in for Reddit's own, gathered here so
+ * they're easy to correct. The colors are Reddit's own design tokens (its "RPL" set, as its stylesheets name them
+ * on reddit.com), dark and light, so what's made to look like Reddit is in Reddit's colors. Each says which.
+ */
+:root {
+	/* Reddit's main column and sidebar, side by side with a gap between, as its subreddit page lays them out. */
+	--feed-width: 756px;
+	--feed-width-mobile: 375px;
+	--sidebar-width: 316px;
+	--page-gap: 24px;
+	/* The expanded view's title bar, and the strips a Custom size is dragged by. */
+	--expanded-bar: 48px;
+	--grip: 14px;
+
+	/* neutral-background, and what's raised on it: neutral-background-container, and its hover. */
+	--bg: #0e1113;
+	--surface: #181c1f;
+	--surface-hover: #21272a;
+	/* secondary-background: Reddit's grey pills and buttons. */
+	--surface-2: #2a3236;
+	--surface-2-hover: #333d42;
+	/* neutral-border-divider, and neutral-border-weak, the faint line around a post's media. */
+	--line: #2a3236;
+	--line-weak: #ffffff19;
+	/* neutral-background-weak: the sidebar's panel, a shade darker than the page. */
+	--sidebar: #000000;
+	/* neutral-content-strong for titles and what's read first, neutral-content for what's written, -weak for the rest. */
+	--text: #eef1f3;
+	--body: #b7cad4;
+	--muted: #8ba2ad;
+	/* brand-background, Reddit's orange, and its upvote and downvote. */
+	--accent: #d93900;
+	--upvote: #d93900;
+	--downvote: #6a5cff;
+	/* primary-background as Reddit's filled buttons have it on its new pages, and the blue of the Mod Tools button. */
+	--button: #eef1f3;
+	--button-text: #000000;
+	--button-blue: #0045ac;
+	--button-blue-hover: #115bca;
+	--link: #648efc;
+	--focus: #02b9fb;
+	/* global-moderator-content, and danger-content. */
+	--good: #00c61c;
+	--bad: #ff4f40;
+	/* The emulator's own bar and dock, which aren't Reddit's, and say so by being a shade apart. */
+	--chrome: #0b1416;
+	--shadow: 0 12px 40px rgb(0 0 0 / 0.5);
+	--radius: 0.625rem;
+	color-scheme: dark;
+}
+:root[data-theme="light"] {
+	--bg: #ffffff;
+	--surface: #f6f8f9;
+	--surface-hover: #eef1f3;
+	--surface-2: #e5ebee;
+	--surface-2-hover: #dbe4e9;
+	--line: #dbe4e9;
+	--line-weak: #00000019;
+	--sidebar: #f6f8f9;
+	--text: #181c1f;
+	--body: #333d42;
+	--muted: #5c6c74;
+	--button: #000000;
+	--button-text: #ffffff;
+	--link: #115bca;
+	--focus: #01668d;
+	--good: #016e0b;
+	--bad: #bc0117;
+	--chrome: #ffffff;
+	--shadow: 0 12px 40px rgb(0 0 0 / 0.18);
+	color-scheme: light;
+}
+
+/* shadcn's names for colors, as the shell's own, so its components follow the shell between light and dark. */
+@theme inline {
+	/* The shell's own face, Open Sans, where it goes its own way from Reddit's system fonts. Then those, while it loads. */
+	--font-sans: "Open Sans Variable", -apple-system, "system-ui", "Segoe UI", Roboto, "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", sans-serif;
+	--color-background: var(--surface);
+	--color-foreground: var(--text);
+	--color-card: var(--surface);
+	--color-card-foreground: var(--text);
+	--color-popover: var(--surface);
+	--color-popover-foreground: var(--text);
+	/* A filled button, as Reddit's are: white in the dark and black in the light. */
+	--color-primary: var(--button);
+	--color-primary-foreground: var(--button-text);
+	--color-secondary: var(--surface-2);
+	--color-secondary-foreground: var(--text);
+	--color-muted: var(--surface-2);
+	--color-muted-foreground: var(--muted);
+	--color-accent: var(--surface-2);
+	--color-accent-foreground: var(--text);
+	--color-destructive: var(--bad);
+	--color-border: var(--line);
+	--color-input: var(--line);
+	--color-ring: var(--focus);
+	/* The shell's own, for what shadcn has no name for. */
+	--color-chrome: var(--chrome);
+	--color-page: var(--bg);
+	--color-good: var(--good);
+	--color-link: var(--link);
+	--color-body: var(--body);
+	/* shadcn's corners, each from one radius. */
+	--radius-sm: calc(var(--radius) * 0.6);
+	--radius-md: calc(var(--radius) * 0.8);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) * 1.4);
+	--radius-2xl: calc(var(--radius) * 1.8);
+	--radius-3xl: calc(var(--radius) * 2.2);
+	--radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@layer base {
+	* {
+		@apply border-border outline-ring/50;
+	}
+	html,
+	body,
+	#root {
+		height: 100%;
+	}
+	html {
+		background: var(--bg);
+	}
+	/* The size is the body's, not the page's root, which stays the browser's 16px: Tailwind's sizes are counted from the root's. */
+	body {
+		background: var(--bg);
+		color: var(--text);
+		font: 14px/1.45 var(--font-sans);
+	}
+	/* The window is the bar, and under it a stage and a dock that each scroll for themselves. The page never does.
+	   What's put over the page (menus, dialogs) goes after this in the body, and so is drawn over all of it. */
+	#root {
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+		isolation: isolate;
+	}
+	button:not(:disabled),
+	[role="button"]:not(:disabled) {
+		cursor: pointer;
+	}
+}

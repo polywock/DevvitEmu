@@ -1,0 +1,12 @@
+{
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"noEmit": false,
+		"rootDir": "src",
+		"outDir": "dist",
+		"declaration": true,
+		// The sources import each other as `./file.ts`, which is what Node runs. The build needs `./file.js`.
+		"rewriteRelativeImportExtensions": true
+	},
+	"include": ["src/**/*.ts"]
+}

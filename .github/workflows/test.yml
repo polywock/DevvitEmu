@@ -1,0 +1,80 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Every night, against the newest Devvit and the one that's coming, so a release that breaks the emulator is heard
+  # about here first. Nothing is published from this; a failure is the whole message.
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+# Nothing here writes to the repository or publishes anything.
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Types, build and tests
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      # The browser tests drive the Chrome the runner already has.
+      - run: npm test
+
+  devvit:
+    name: Devvit ${{ matrix.devvit }}, Node ${{ matrix.node }}
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The first and last release of each minor the emulator supports, and whatever is newest. When "latest"
+        # moves to a new minor and passes, add that minor here and raise `through` in TESTED_DEVVIT (src/emulator.ts).
+        # Dropping an old minor means raising `from` there and the peer range in package.json.
+        devvit: ["0.14.0", "0.14.8", "0.15.0", "0.15.6", "latest"]
+        node: [24]
+        include:
+          - devvit: latest
+            node: 22
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      # The tests borrow Devvit from node_modules, so swapping it there is all a matrix entry takes. Blob storage is a
+      # package of its own, and has to be the same release or it brings a second copy of Devvit's server with it.
+      - run: npm install --no-save @devvit/web@${{ matrix.devvit }} @devvit/blob@${{ matrix.devvit }}
+      - run: npm test
+
+  upstream:
+    name: Devvit ${{ matrix.devvit }} (nightly)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # "latest" is what a project gets today. "next" is Devvit's build of what it will release, which is where a
+        # new minor shows up before anyone depends on it.
+        devvit: [latest, next]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save @devvit/web@${{ matrix.devvit }} @devvit/blob@${{ matrix.devvit }}
+      - run: node -p "'Testing against @devvit/web ' + require('@devvit/web/package.json').version"
+      - run: npm test

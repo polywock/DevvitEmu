@@ -1,0 +1,61 @@
+{
+	"$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+	"name": "emu-mod-fixture",
+	"permissions": { "reddit": true },
+	"server": {
+		"dir": "dist/server",
+		"entry": "index.cjs",
+		"externalEndpoints": {
+			"lookup": { "endpoint": "/external/lookup", "scopes": ["global"] },
+			"echo": { "endpoint": "/external/echo", "scopes": ["global"] },
+			"done": { "endpoint": "/external/done" }
+		}
+	},
+	"triggers": { "onAppInstall": "/internal/triggers/install" },
+	"scheduler": {
+		"tasks": {
+			"sweep": { "endpoint": "/internal/tasks/sweep", "cron": "* * * * *" },
+			"settle": { "endpoint": "/internal/tasks/settle" }
+		}
+	},
+	"dev": { "subreddit": "emu_mod_test" },
+	"menu": {
+		"items": [
+			{
+				"label": "Remove thread",
+				"description": "Removes this comment and every reply under it",
+				"location": "comment",
+				"forUserType": "moderator",
+				"endpoint": "/internal/menu/remove-thread"
+			},
+			{
+				"label": "Ask for a callback",
+				"description": "Makes a callback URL for somebody outside Reddit to say they're done with this comment",
+				"location": "comment",
+				"forUserType": "moderator",
+				"endpoint": "/internal/menu/callback"
+			},
+			{
+				"label": "Report author",
+				"description": "Asks why, then says what would be done to whoever wrote this comment",
+				"location": "comment",
+				"forUserType": "moderator",
+				"endpoint": "/internal/menu/report-author"
+			}
+		]
+	},
+	"forms": { "reportAuthor": "/internal/form/report-author" },
+	"settings": {
+		"subreddit": {
+			"action": {
+				"type": "select",
+				"label": "What to do to a reported author",
+				"options": [
+					{ "label": "Ban them", "value": "ban" },
+					{ "label": "Report their comment", "value": "report" }
+				],
+				"defaultValue": "ban"
+			}
+		}
+	}
+}

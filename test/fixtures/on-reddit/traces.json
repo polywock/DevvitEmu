@@ -1,0 +1,16 @@
+{
+	"about": "What Reddit answered for each case in test/cases, in the traces suite, run from the probe app in a playtest. `npm run record` writes this file.",
+	"recorded": "2026-12-06",
+	"devvit": "0.15.6",
+	"appVersion": "0.0.1.98",
+	"answers": {
+		"an account that's been deleted": "{\"by name\":\"<undefined>\",\"their comment\":{\"authorId\":\"<undefined>\",\"authorName\":\"[deleted]\",\"body\":\"A little more\",\"removed\":false,\"spam\":false},\"their comments\":\"REFUSED 5 NOT_FOUND: 404 Not Found\",\"their post\":{\"authorId\":\"<undefined>\",\"authorName\":\"[deleted]\",\"body\":\"\",\"removed\":false,\"spam\":false},\"their posts\":\"REFUSED 5 NOT_FOUND: 404 Not Found\"}",
+		"an account Reddit has banned": "{\"asked of Reddit itself\":\"REFUSED 5 NOT_FOUND: 404 Not Found\",\"by name\":\"<undefined>\",\"their comments\":\"REFUSED 5 NOT_FOUND: 404 Not Found\",\"their posts\":\"REFUSED 5 NOT_FOUND: 404 Not Found\"}",
+		"an account said to be shadowbanned": "{\"asked of Reddit itself\":\"REFUSED 5 NOT_FOUND: 404 Not Found\",\"by name\":\"<undefined>\",\"their comments\":\"REFUSED 5 NOT_FOUND: 404 Not Found\",\"their post\":{\"authorId\":\"<their id>\",\"authorName\":\"<somebody>\",\"body\":\"Pls help\",\"removed\":false,\"spam\":false},\"their posts\":\"REFUSED 5 NOT_FOUND: 404 Not Found\"}",
+		"the app's profile": "{\"about\":\"\",\"displayName\":\"its profile's title\",\"its profile marked NSFW\":false,\"its profile's description\":\"\",\"its profile's title\":\"written\",\"nsfw\":false}",
+		"a post the app reports, twice": "{\"before\":{\"moderators' reasons\":[],\"number\":0,\"users' reasons\":[]},\"once\":{\"in the mod queue\":true,\"reports\":{\"moderators' reasons\":[\"A probe's report\"],\"number\":1,\"users' reasons\":[]}},\"reported\":{\"json\":{\"errors\":[]}},\"reported again\":{\"json\":{\"errors\":[]}},\"twice\":{\"moderators' reasons\":[\"A probe's report\"],\"number\":1,\"users' reasons\":[]}}",
+		"a comment the app reports, twice": "{\"before\":{\"moderators' reasons\":[],\"number\":\"<undefined>\",\"users' reasons\":[]},\"once\":{\"in the mod queue\":true,\"reports\":{\"moderators' reasons\":[\"A probe's report\"],\"number\":\"<undefined>\",\"users' reasons\":[]}},\"reported\":{\"json\":{\"errors\":[]}},\"reported again\":{\"json\":{\"errors\":[]}},\"twice\":{\"moderators' reasons\":[\"A probe's report\"],\"number\":\"<undefined>\",\"users' reasons\":[]}}",
+		"a link's text, edited": "{\"edited\":\"<undefined>\",\"read back\":{\"authorId\":\"<app's user id>\",\"authorName\":\"<app>\",\"body\":\"A link has no text to edit.\",\"removed\":false,\"spam\":false}}",
+		"the app's history, by timeframe": "{\"all, newest first\":{\"has older than the timeframe\":false,\"has the new post\":true},\"hour, newest first\":{\"has older than the timeframe\":true,\"has the new post\":true},\"hour, top\":{\"has older than the timeframe\":true,\"has the new post\":true},\"week, newest first\":{\"has older than the timeframe\":false,\"has the new post\":true}}"
+	}
+}

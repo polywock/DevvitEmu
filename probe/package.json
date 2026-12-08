@@ -1,0 +1,25 @@
+{
+	"private": true,
+	"name": "devvit-emu-probe",
+	"version": "0.0.0",
+	"description": "Asks Reddit what it answers, so devvit-emu's tests can hold the emulator to it.",
+	"license": "BSD-3-Clause",
+	"type": "module",
+	"scripts": {
+		"build": "npm run build:client && npm run build:server",
+		"build:server": "esbuild src/server/index.ts --bundle --platform=node --format=cjs --target=es2023 --log-level=warning --outfile=dist/server/index.cjs --define:QUIET=${PROBE_QUIET:-false} \"--define:GRANTED=${PROBE_GRANTED:-undefined}\" \"--define:ACROSS=${PROBE_ACROSS:-undefined}\" \"--define:DELETED=${PROBE_DELETED:-undefined}\" \"--define:DELETED_ACCOUNT=${PROBE_DELETED_ACCOUNT:-undefined}\" \"--define:BANNED_ACCOUNT=${PROBE_BANNED_ACCOUNT:-undefined}\" \"--define:SHADOWBANNED_ACCOUNT=${PROBE_SHADOWBANNED_ACCOUNT:-undefined}\" \"--define:SETUP=${PROBE_SETUP:-undefined}\"",
+		"build:client": "esbuild src/client/probe.js src/client/index.html src/client/other.html src/client/probe.css --bundle --format=esm --target=es2022 --loader:.html=copy --loader:.css=copy --log-level=warning --outdir=dist/client",
+		"watch": "npm run build:client && npm run build:server -- --watch=forever",
+		"playtest": "devvit playtest"
+	},
+	"devDependencies": {
+		"@aws-sdk/client-s3": "3.1184.0",
+		"@devvit/blob": "0.15.6",
+		"@devvit/web": "0.15.6",
+		"devvit": "0.15.6",
+		"esbuild": "0.28.2"
+	},
+	"engines": {
+		"node": ">=22"
+	}
+}

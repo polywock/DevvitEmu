@@ -1,0 +1,4 @@
+# Compiled from src by `npm run build`; committed so installing needs no build step.
+dist/** linguist-generated=true
+# Built from ui/ by `npm run build:ui`; committed so a checkout runs, and installing needs no build step.
+shell/** linguist-generated=true

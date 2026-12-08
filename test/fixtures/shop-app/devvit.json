@@ -1,0 +1,12 @@
+{
+	"$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+	"name": "emu-shop-fixture",
+	"permissions": { "redis": true },
+	"post": { "dir": "src/client", "entrypoints": { "default": { "entry": "index.html" } } },
+	"server": { "dir": "dist/server", "entry": "index.cjs" },
+	"payments": {
+		"productsFile": "products.json",
+		"endpoints": { "fulfillOrder": "/internal/payments/fulfill", "refundOrder": "/internal/payments/refund" }
+	},
+	"dev": { "subreddit": "emu_shop_test" }
+}

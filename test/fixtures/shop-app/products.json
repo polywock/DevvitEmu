@@ -1,0 +1,9 @@
+{
+	"$schema": "https://developers.reddit.com/schema/products.json",
+	"products": [
+		{ "sku": "gems_100", "displayName": "100 gems", "description": "A hundred gems, to spend in the shop.", "price": 50, "accountingType": "CONSUMABLE", "metadata": { "gems": "100" } },
+		{ "sku": "no_ads", "displayName": "No ads", "price": 250, "accountingType": "DURABLE", "images": { "icon": "no-ads.png" } },
+		{ "sku": "cursed", "displayName": "A cursed thing", "description": "The shop won't part with it.", "price": 5, "accountingType": "INSTANT" },
+		{ "sku": "shrug", "displayName": "A shrug", "price": 5, "accountingType": "INSTANT" }
+	]
+}

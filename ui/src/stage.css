@@ -1,0 +1,2452 @@
+/*
+ * What's made to look like Reddit: posts, comments, the expanded view and the sheet for buying something. And what utilities don't reach or say
+ * badly: the boxes the app's pages go in and what frames.ts puts in them by hand, the expanded view's sizes, which
+ * are one formula from two numbers, and the bar that's dragged to resize the dock, which is mostly pseudo-elements.
+ *
+ * Plain classes, named for what they are, which the tests find things by too. It's brought in under Tailwind's
+ * components layer (index.css), over the preflight and under utilities. The shell's own parts, the top bar, the
+ * layout and the dock, are utilities where they're drawn, and aren't here.
+ */
+
+/* The bar between the stage and the dock, to drag. */
+/* Thin scrollbars, in the page's colours, where the feed and the tools scroll. */
+#stage,
+#pane {
+	/* What's placed by hand inside one, a label only a screen reader has say, is placed in it and scrolls with it.
+	   Left to the window, something far down the feed would have the window itself scroll. */
+	position: relative;
+	scrollbar-width: thin;
+	scrollbar-color: var(--surface-2-hover) transparent;
+}
+
+.splitter {
+	flex: none;
+	position: relative;
+	z-index: 5;
+	width: 1px;
+	background: var(--line);
+	cursor: col-resize;
+	touch-action: none;
+	outline: none;
+}
+/* More to take hold of than there is to see, and a grip that says where. */
+.splitter::before {
+	content: "";
+	position: absolute;
+	inset: 0 -5px;
+}
+.splitter::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 4px;
+	height: 32px;
+	border-radius: 2px;
+	background: var(--muted);
+	opacity: 0.45;
+	transform: translate(-50%, -50%);
+}
+.splitter:hover::after,
+.splitter:focus-visible::after,
+body.is-sizing .splitter::after {
+	background: var(--accent);
+	opacity: 1;
+}
+/* A page under the pointer would take the drag for itself. */
+body.is-sizing iframe {
+	pointer-events: none;
+}
+body.is-sizing {
+	user-select: none;
+}
+/* In a narrow window the dock goes under the stage, and the bar between them lies flat. */
+@media (max-width: 860px) {
+	.splitter {
+		width: auto;
+		height: 1px;
+		cursor: row-resize;
+	}
+	.splitter::before {
+		inset: -5px 0;
+	}
+	.splitter::after {
+		width: 32px;
+		height: 4px;
+	}
+}
+
+/* The stage's page, as Reddit lays a subreddit out: its header across the top, and under it the feed's column with
+   the sidebar beside it. The sidebar is there only where both fit, so the feed is always as wide as it should be. */
+.page {
+	width: 100%;
+	max-width: calc(var(--feed-width) + var(--page-gap) + var(--sidebar-width));
+	margin: 0 auto;
+}
+.page.is-mobile {
+	max-width: var(--feed-width-mobile);
+}
+.page-body {
+	display: flex;
+	align-items: flex-start;
+	justify-content: center;
+	gap: var(--page-gap);
+}
+.column {
+	flex: 0 1 var(--feed-width);
+	min-width: 0;
+}
+.page.is-mobile .column {
+	flex-basis: var(--feed-width-mobile);
+}
+.sidebar {
+	flex: none;
+	width: var(--sidebar-width);
+	position: sticky;
+	top: 0;
+}
+@container (max-width: 1095px) {
+	.page:not(.is-mobile) {
+		max-width: var(--feed-width);
+	}
+	.sidebar {
+		display: none;
+	}
+}
+
+/* Reddit's buttons: pills, 40px tall, in a label's 14px semibold, 8px either side of the words, and 10px with an icon. */
+.rd-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	height: 40px;
+	padding: 0 8px;
+	border-radius: 999px;
+	font-size: 14px;
+	font-weight: 600;
+	white-space: nowrap;
+}
+.rd-button svg {
+	width: 20px;
+	height: 20px;
+}
+.rd-button:has(svg) {
+	padding: 0 10px;
+}
+.rd-button.is-bordered {
+	border: 1px solid var(--muted);
+	color: var(--text);
+}
+.rd-button.is-bordered:hover {
+	border-color: var(--text);
+	background: var(--surface-hover);
+}
+.rd-button.is-blue {
+	background: var(--button-blue);
+	color: var(--button-blue-text, #fff);
+}
+.rd-button.is-blue:hover {
+	background: var(--button-blue-hover);
+}
+.rd-button.is-round,
+.rd-button.is-round:has(svg) {
+	width: 40px;
+	padding: 0;
+}
+.rd-button.is-wide {
+	width: 100%;
+	height: 32px;
+	font-size: 12px;
+}
+
+/* A subreddit's header: its banner, which is a plain band where moderators haven't put a picture, and over its
+   edge the subreddit's icon, its name, and its buttons. */
+.sub-header {
+	margin-bottom: 8px;
+}
+.sub-banner {
+	height: 128px;
+	border-radius: 8px;
+	background: var(--surface-2) center / cover no-repeat;
+}
+.sub-banner.is-plain {
+	height: 64px;
+}
+img.sub-icon {
+	object-fit: cover;
+	background: var(--bg);
+}
+.sub-identity {
+	position: relative;
+	top: -36px;
+	margin-bottom: -36px;
+	display: flex;
+	align-items: flex-end;
+	gap: 8px;
+	padding: 0 16px;
+}
+.sub-icon {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 88px;
+	height: 88px;
+	border: 4px solid var(--bg);
+	border-radius: 50%;
+	background: hsl(var(--sub-hue) 70% 45%);
+	color: #fff;
+	font-size: 50px;
+	font-weight: 800;
+	text-transform: lowercase;
+	letter-spacing: -0.06em;
+}
+.sub-icon.is-plain {
+	background: var(--text);
+	color: var(--bg);
+}
+.sub-icon.is-small {
+	width: 32px;
+	height: 32px;
+	border-width: 0;
+	font-size: 18px;
+}
+.sub-name {
+	min-width: 0;
+	flex: 1;
+	overflow: hidden;
+	color: var(--text);
+	font-size: 32px;
+	font-weight: 700;
+	/* Room under the line for a y or a g, which overflow hidden, there for a long name, would otherwise cut. */
+	line-height: 40px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.sub-buttons {
+	display: flex;
+	flex: none;
+	gap: 12px;
+	margin-bottom: 4px;
+}
+/* On a phone the banner is smaller, the icon sits beside a smaller name, and the buttons go under them. */
+.page.is-mobile .sub-banner {
+	height: 64px;
+}
+.page.is-mobile .sub-identity {
+	top: 0;
+	margin: 8px 0 0;
+	flex-wrap: wrap;
+	align-items: center;
+}
+.page.is-mobile .sub-icon {
+	width: 40px;
+	height: 40px;
+	border: 0;
+	font-size: 18px;
+}
+.page.is-mobile .sub-name {
+	margin: 0;
+	font-size: 18px;
+	line-height: 24px;
+}
+.page.is-mobile .sub-buttons {
+	width: 100%;
+	margin: 4px 0 0;
+}
+
+/* Beside the feed, in Reddit's darker panel: what the subreddit is, its rules, and its moderators. */
+.sidebar {
+	padding: 4px 16px 16px;
+	border-radius: 16px;
+	background: var(--sidebar);
+	color: var(--body);
+	font-size: 14px;
+}
+.sidebar section {
+	padding: 12px 0;
+}
+.sidebar section + section {
+	border-top: 1px solid var(--line);
+}
+.sidebar-title {
+	margin-bottom: 8px;
+	color: var(--text);
+	font-size: 16px;
+	font-weight: 700;
+}
+.sidebar-text {
+	margin-bottom: 8px;
+	line-height: 20px;
+	overflow-wrap: anywhere;
+}
+.sidebar-fact {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	color: var(--muted);
+	font-size: 12px;
+	line-height: 20px;
+}
+.sidebar-fact svg {
+	width: 16px;
+	height: 16px;
+}
+.sidebar-count {
+	display: flex;
+	flex-direction: column;
+	margin-top: 12px;
+	font-size: 12px;
+	color: var(--muted);
+}
+.sidebar-count strong {
+	color: var(--text);
+	font-size: 16px;
+}
+.sidebar-heading {
+	margin-bottom: 8px;
+	color: var(--muted);
+	font-size: 12px;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	text-transform: uppercase;
+}
+.sidebar-rules summary {
+	display: flex;
+	gap: 16px;
+	padding: 8px 4px;
+	border-radius: 8px;
+	cursor: pointer;
+	list-style: none;
+}
+.sidebar-rules summary::-webkit-details-marker {
+	display: none;
+}
+.sidebar-rules summary:hover {
+	background: var(--surface-hover);
+}
+.sidebar-rule-number {
+	flex: none;
+	width: 12px;
+	text-align: center;
+}
+.sidebar-rules p {
+	padding: 0 4px 8px 32px;
+	color: var(--muted);
+	font-size: 12px;
+}
+.sidebar-text.is-written {
+	white-space: pre-wrap;
+}
+.sidebar-buttons {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+.sidebar-image {
+	display: block;
+	width: 100%;
+	margin-bottom: 8px;
+	border-radius: 8px;
+}
+.sidebar-flair {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 6px;
+}
+.sidebar-flair.is-cloud {
+	flex-direction: row;
+	flex-wrap: wrap;
+}
+.sidebar-aside {
+	margin-left: auto;
+	color: var(--muted);
+}
+.sub-icon.is-tiny {
+	width: 20px;
+	height: 20px;
+	border: 0;
+	font-size: 12px;
+}
+.sidebar-mods {
+	margin-top: 12px;
+}
+.sidebar-mods li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 4px 0;
+	font-size: 12px;
+	color: var(--body);
+}
+
+/* Feed and About, under the subreddit's header, only where the sidebar has no room: there, About is a page. */
+.sub-tabs {
+	display: none;
+	gap: 4px;
+	margin-top: 12px;
+}
+.sub-tabs a {
+	padding: 4px 8px;
+	border-radius: 999px;
+	color: var(--muted);
+	font-size: 14px;
+}
+.sub-tabs a:hover {
+	background: var(--surface-hover);
+}
+.sub-tabs a[aria-current="page"] {
+	background: var(--surface-2-selected, var(--surface-2));
+	color: var(--text);
+}
+.page.is-mobile .sub-tabs {
+	display: flex;
+}
+@container (max-width: 1095px) {
+	.sub-tabs {
+		display: flex;
+	}
+	.sidebar.is-page {
+		display: block;
+	}
+}
+.sidebar.is-page {
+	width: auto;
+	position: static;
+	margin-top: 8px;
+}
+.rd-button.is-small {
+	height: 32px;
+	padding: 0 12px;
+	font-size: 12px;
+}
+.rd-button.is-small svg {
+	width: 16px;
+	height: 16px;
+}
+.rd-button.is-grey {
+	background: var(--surface-2);
+	color: var(--text);
+}
+.rd-button.is-grey:hover {
+	background: var(--surface-2-hover);
+}
+
+/* Create Post, a page of its own as on Reddit. */
+.submit {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 8px 0;
+}
+.submit-title {
+	color: var(--text);
+	font-size: 24px;
+	font-weight: 700;
+}
+.submit-where {
+	display: inline-flex;
+	align-self: flex-start;
+	align-items: center;
+	gap: 8px;
+	padding: 4px 16px 4px 4px;
+	border: 1px solid var(--line);
+	border-radius: 999px;
+	color: var(--text);
+	font-weight: 600;
+}
+.submit-field {
+	position: relative;
+	display: block;
+}
+.submit-field input,
+.submit-body {
+	display: block;
+	width: 100%;
+	padding: 12px 16px;
+	border: 1px solid var(--line);
+	border-radius: 16px;
+	background: none;
+	color: var(--text);
+	font-size: 14px;
+	outline: 0;
+}
+.submit-field input {
+	padding-right: 64px;
+}
+.submit-field input:focus,
+.submit-body:focus {
+	border-color: var(--muted);
+}
+.submit-count,
+.submit-clear {
+	position: absolute;
+	top: 50%;
+	right: 16px;
+	transform: translateY(-50%);
+	color: var(--muted);
+	font-size: 12px;
+}
+.submit-clear svg {
+	width: 16px;
+	height: 16px;
+}
+.submit-flair {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+.submit-flair .chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+.submit-flair .chip svg {
+	width: 12px;
+	height: 12px;
+}
+.submit-media {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+	padding: 24px;
+	border: 1px dashed var(--line);
+	border-radius: 16px;
+	color: var(--muted);
+	font-size: 12px;
+}
+.submit-body {
+	min-height: 140px;
+	resize: vertical;
+}
+.submit-buttons {
+	display: flex;
+	justify-content: flex-end;
+}
+.rd-button.is-blue:disabled {
+	background: var(--surface-2);
+	color: var(--muted);
+}
+
+/* Mod Tools, a place of its own as on Reddit: wider than the feed, with its nav on the left and the page beside it. */
+.page.is-wide {
+	max-width: 1200px;
+}
+.page.is-wide .column {
+	flex-basis: 100%;
+}
+.mod-tools {
+	display: flex;
+	gap: 24px;
+	align-items: flex-start;
+}
+.mod-nav {
+	flex: none;
+	width: 240px;
+	position: sticky;
+	top: 0;
+	padding-right: 16px;
+	border-right: 1px solid var(--line);
+	font-size: 14px;
+}
+.mod-mail-page .mod-nav-exit {
+	width: fit-content;
+	margin-bottom: 8px;
+}
+.mod-nav-exit {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 4px;
+	color: var(--muted);
+	font-size: 14px;
+}
+.mod-nav-exit:hover {
+	color: var(--text);
+}
+.mod-nav-exit svg {
+	width: 16px;
+	height: 16px;
+}
+.mod-nav-sub {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 8px 0 12px;
+	padding: 0 4px;
+	color: var(--text);
+	font-weight: 700;
+}
+.mod-nav-heading {
+	margin: 16px 0 4px;
+	padding: 0 4px;
+	color: var(--muted);
+	font-size: 12px;
+	font-weight: 500;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+.mod-nav-item {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	width: 100%;
+	height: 40px;
+	padding: 0 12px;
+	border-radius: 8px;
+	color: var(--text);
+	text-align: left;
+}
+.mod-nav-item svg {
+	width: 18px;
+	height: 18px;
+}
+.mod-nav-item:hover {
+	background: var(--surface-hover);
+}
+.mod-nav-item[aria-current="page"] {
+	background: var(--surface-2);
+}
+.mod-page {
+	flex: 1;
+	min-width: 0;
+}
+.mod-title {
+	margin: 4px 0 16px;
+	color: var(--text);
+	font-size: 32px;
+	font-weight: 700;
+	line-height: 36px;
+}
+.mod-title-row {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 16px;
+}
+.mod-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	padding-bottom: 12px;
+	border-bottom: 1px solid var(--line);
+}
+.mod-tab {
+	height: 40px;
+	padding: 0 16px;
+	border-radius: 999px;
+	color: var(--text);
+	font-size: 14px;
+	font-weight: 600;
+}
+.mod-tab:hover {
+	background: var(--surface-hover);
+}
+.mod-tab[aria-selected="true"] {
+	background: var(--surface-2);
+}
+.mod-empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+	padding: 64px 0;
+	color: var(--muted);
+}
+.mod-empty strong {
+	color: var(--text);
+	font-size: 20px;
+}
+/* A queue: a row for each thing in it, with what a moderator does to it as a row of buttons under it. */
+.queue-item {
+	padding: 12px 8px;
+	border-bottom: 1px solid var(--line);
+}
+.queue-title {
+	display: block;
+	margin: 2px 0;
+	color: var(--text);
+	font-size: 16px;
+	font-weight: 600;
+}
+.queue-text {
+	display: -webkit-box;
+	overflow: hidden;
+	color: var(--body);
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+.queue-why {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	margin: 6px 0;
+	color: var(--muted);
+	font-size: 12px;
+}
+.queue-why .is-removed {
+	color: var(--bad);
+	font-weight: 600;
+}
+.queue-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+}
+.mod-button {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 28px;
+	padding: 0 10px;
+	border-radius: 999px;
+	color: var(--text);
+	font-size: 12px;
+	font-weight: 600;
+}
+.mod-button svg {
+	width: 16px;
+	height: 16px;
+}
+.mod-button:hover,
+.mod-button[aria-expanded="true"] {
+	background: var(--surface-2-hover);
+}
+.mod-button.is-filled {
+	background: var(--surface-2);
+}
+.mod-button.is-icon {
+	width: 28px;
+	padding: 0;
+	justify-content: center;
+}
+.rd-button.is-white {
+	background: var(--button);
+	color: var(--button-text);
+}
+.rd-button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+.queue-flair {
+	display: flex;
+	margin: 2px 0 4px;
+}
+/* Reddit's dialog for a post's flair: a search, a choice of one, and Apply. */
+.flair-picker {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	min-width: 320px;
+}
+.flair-search {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	height: 40px;
+	padding: 0 14px;
+	border: 1px solid var(--line);
+	border-radius: 999px;
+}
+.flair-search:focus-within {
+	border-color: var(--focus);
+}
+.flair-search svg {
+	width: 18px;
+	height: 18px;
+	color: var(--muted);
+}
+.flair-search input {
+	flex: 1;
+	background: none;
+	outline: 0;
+}
+.flair-choices {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-height: 160px;
+	max-height: 320px;
+	overflow: auto;
+}
+.flair-choice {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 8px;
+	border-radius: 8px;
+	cursor: pointer;
+}
+.flair-choice:hover {
+	background: var(--surface-hover);
+}
+.flair-choice input {
+	width: 18px;
+	height: 18px;
+	accent-color: var(--text);
+}
+.flair-none {
+	padding: 8px;
+	color: var(--muted);
+	font-size: 12px;
+}
+.mod-rules {
+	display: flex;
+	flex-direction: column;
+}
+.mod-rules li {
+	display: flex;
+	gap: 16px;
+	padding: 14px 8px;
+	border-bottom: 1px solid var(--line);
+}
+.mod-rules-number {
+	width: 16px;
+	color: var(--muted);
+}
+.mod-rules strong {
+	color: var(--text);
+}
+.mod-rules p {
+	margin-top: 4px;
+	color: var(--body);
+	font-size: 13px;
+}
+/* Mod Tools' lists of people and of what's been done, as Reddit draws its tables. */
+.mod-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 14px;
+}
+.mod-table th {
+	padding: 16px 8px;
+	border-bottom: 1px solid var(--line);
+	color: var(--text);
+	font-size: 12px;
+	font-weight: 600;
+	text-align: left;
+	text-transform: uppercase;
+}
+.mod-table td {
+	padding: 12px 8px;
+	border-bottom: 1px solid var(--line);
+	color: var(--body);
+	vertical-align: middle;
+}
+.mod-table td:first-child {
+	color: var(--text);
+	font-weight: 600;
+}
+.mod-table td .avatar {
+	display: inline-grid;
+	margin-right: 8px;
+	vertical-align: middle;
+}
+.mod-table td .badge-app {
+	margin-left: 6px;
+}
+/* The wiki: a line to a page, which opens under itself to what it holds and its history, to read. */
+.mod-wiki {
+	border-top: 1px solid var(--line);
+}
+.mod-wiki-group {
+	border-bottom: 1px solid var(--line);
+}
+.mod-wiki-line {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	min-height: 48px;
+	padding: 8px;
+	border-radius: 8px;
+	text-align: left;
+}
+.mod-wiki-line:hover {
+	background: var(--surface-hover);
+}
+.mod-wiki-line svg {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	color: var(--muted);
+	transition: transform 0.15s;
+}
+.mod-wiki-line[aria-expanded="true"] svg {
+	transform: rotate(90deg);
+}
+.mod-wiki-name {
+	min-width: 0;
+	color: var(--text);
+	font-family: ui-monospace, monospace;
+	font-size: 14px;
+	overflow-wrap: anywhere;
+}
+.mod-wiki-folder {
+	color: var(--muted);
+}
+.mod-wiki-line .mod-wiki-where {
+	margin-left: auto;
+	flex: none;
+}
+.mod-wiki-where {
+	color: var(--muted);
+	font-size: 13px;
+}
+.mod-wiki-under {
+	margin: 0 8px 16px 32px;
+}
+.mod-wiki-content {
+	margin: 0;
+	max-height: 480px;
+	overflow: auto;
+	padding: 12px 14px;
+	/* A line only, and no fill: a filled box reads as part of the line over it when that's hovered. */
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	color: var(--body);
+	font-size: 13px;
+	line-height: 1.5;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.mod-wiki-history {
+	margin-top: 8px;
+}
+.mod-wiki-history li {
+	display: flex;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 6px 0;
+	color: var(--body);
+	font-size: 13px;
+}
+.mod-table .is-end {
+	text-align: right;
+}
+.mod-table .is-mono {
+	font-family: ui-monospace, monospace;
+	font-size: 12px;
+}
+.mod-table a {
+	color: var(--link);
+}
+.mod-table-aside {
+	display: block;
+	color: var(--muted);
+	font-size: 12px;
+}
+/* Someone's card, at the top of what their name opens, as Reddit's card has them. */
+.user-card {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 10px 8px 8px;
+	font-size: 12px;
+	color: var(--muted);
+}
+.user-card-who {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+.user-card-who > div {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+.user-card-who strong {
+	color: var(--text);
+	font-size: 16px;
+	overflow-wrap: anywhere;
+}
+.user-card-who span {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+.user-card-who svg {
+	width: 13px;
+	height: 13px;
+}
+.user-card-karma {
+	display: flex;
+	gap: 24px;
+}
+.user-card-karma span {
+	display: flex;
+	flex-direction: column;
+}
+.user-card-karma strong {
+	color: var(--text);
+	font-size: 14px;
+}
+.user-card-standing {
+	color: var(--bad);
+	font-weight: 600;
+}
+
+/* Mod Mail, as Reddit lays it out: its folders, the conversations in one, and the one that's open. */
+/* It makes room for itself: with less, the folders are a row across the top, and what's known of whoever wrote in
+   goes under the messages. */
+.modmail-room {
+	container-type: inline-size;
+}
+.modmail {
+	display: grid;
+	grid-template-columns: 170px 260px minmax(0, 1fr);
+	min-height: 520px;
+	border: 1px solid var(--line);
+	border-radius: 16px;
+	overflow: hidden;
+}
+@container (max-width: 900px) {
+	.modmail {
+		grid-template-columns: 220px minmax(0, 1fr);
+		grid-template-rows: auto 1fr;
+	}
+	.modmail-folders {
+		display: flex;
+		flex-wrap: wrap;
+		grid-column: 1 / -1;
+		border-right: 0;
+		border-bottom: 1px solid var(--line);
+	}
+	.modmail-folders .mod-nav-item {
+		width: auto;
+	}
+	.modmail-count:empty {
+		display: none;
+	}
+}
+.modmail-open {
+	container-type: inline-size;
+	min-width: 0;
+}
+@container (max-width: 560px) {
+	.modmail-body {
+		flex-direction: column;
+	}
+	.modmail-who {
+		width: auto;
+		padding-top: 12px;
+		border-top: 1px solid var(--line);
+	}
+}
+.modmail-folders {
+	padding: 8px;
+	border-right: 1px solid var(--line);
+}
+.modmail-folders .mod-nav-item {
+	height: 36px;
+	font-size: 13px;
+}
+.modmail-count {
+	margin-left: auto;
+	color: var(--muted);
+	font-size: 12px;
+}
+.modmail-list {
+	border-right: 1px solid var(--line);
+	overflow: auto;
+}
+.modmail-item {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	width: 100%;
+	padding: 10px 12px;
+	border-bottom: 1px solid var(--line);
+	text-align: left;
+}
+.modmail-item:hover {
+	background: var(--surface-hover);
+}
+.modmail-item[aria-current="true"] {
+	background: var(--surface-2);
+}
+.modmail-item strong {
+	color: var(--text);
+	font-size: 13px;
+}
+.modmail-item-who {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	color: var(--muted);
+	font-size: 12px;
+}
+.modmail-item-last {
+	overflow: hidden;
+	color: var(--muted);
+	font-size: 12px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.modmail-empty {
+	padding: 24px 16px;
+	color: var(--muted);
+	font-size: 13px;
+	text-align: center;
+}
+.modmail-thread {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+.modmail-head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 12px 16px;
+	border-bottom: 1px solid var(--line);
+}
+.modmail-head h2 {
+	color: var(--text);
+	font-size: 16px;
+	font-weight: 700;
+	overflow-wrap: anywhere;
+}
+.modmail-state {
+	color: var(--muted);
+	font-size: 12px;
+}
+.modmail-body {
+	display: flex;
+	gap: 16px;
+	padding: 12px 16px;
+}
+.modmail-messages {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 10px;
+	min-width: 0;
+}
+.modmail-message {
+	padding: 10px 12px;
+	border-radius: 12px;
+	background: var(--surface);
+}
+.modmail-message.is-note {
+	border: 1px dashed var(--muted);
+	background: none;
+}
+.modmail-message-head {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-bottom: 4px;
+	color: var(--muted);
+	font-size: 12px;
+}
+.modmail-message-head strong {
+	color: var(--text);
+}
+.modmail-message p {
+	color: var(--body);
+	font-size: 14px;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+.modmail-answer textarea {
+	display: block;
+	width: 100%;
+	padding: 10px 14px;
+	border: 1px solid var(--line);
+	border-radius: 16px;
+	background: none;
+	color: var(--text);
+	resize: vertical;
+	outline: 0;
+}
+.modmail-answer textarea:focus {
+	border-color: var(--muted);
+}
+.modmail-answer-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-top: 8px;
+	font-size: 12px;
+}
+.modmail-answer-row label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.modmail-who {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: 6px;
+	width: 200px;
+	color: var(--muted);
+	font-size: 12px;
+}
+.modmail-who strong {
+	color: var(--text);
+	font-size: 14px;
+}
+.modmail-who > span:not(.avatar) {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+.modmail-who svg {
+	width: 14px;
+	height: 14px;
+}
+.modmail-who .is-removed {
+	color: var(--bad);
+	font-weight: 600;
+}
+.modmail-who-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+.avatar.is-large {
+	width: 48px;
+	height: 48px;
+}
+
+/*
+ * A subreddit's own colours, as Reddit gives its page them: Base for the page, its panels, pills and words; Key for
+ * the main buttons and the sidebar's figures; Pinned for a pinned post. Each is worked out in `lib/tone.ts` and set
+ * on #stage, for the theme that's showing, and a pinned post's are the same with `--pinned` before them.
+ */
+#stage {
+	background: var(--bg);
+}
+#stage[data-base] .sidebar-title {
+	color: var(--sub-strong);
+}
+#stage[data-key] .sidebar-count strong {
+	color: var(--link);
+}
+#stage .posts > .post.is-pinned {
+	--bg: var(--pinned-bg);
+	--surface: var(--pinned-surface);
+	--surface-hover: var(--pinned-surface-hover);
+	--surface-2: var(--pinned-surface-2);
+	--surface-2-hover: var(--pinned-surface-2-hover);
+	--surface-2-selected: var(--pinned-surface-2-selected);
+	--muted: var(--pinned-muted);
+	--text: var(--pinned-text);
+	--body: var(--pinned-body);
+	background: var(--bg);
+}
+#stage .posts > .post.is-pinned:hover {
+	background: var(--surface-hover);
+}
+
+/* Posts, as Reddit's feed has them: no box, but a card that lightens under the pointer, with a faint line between. */
+.post {
+	position: relative;
+	margin: 4px 0;
+	padding: 4px 16px 8px;
+	border-radius: 16px;
+}
+/* On a phone, as in Reddit's apps, what's posted goes from edge to edge: an app's page is as wide as the phone. */
+.page.is-mobile .post {
+	padding-inline: 12px;
+	border-radius: 0;
+}
+.page.is-mobile .post .frame {
+	margin-inline: -12px;
+	border-inline: 0;
+	border-radius: 0;
+}
+.posts > .post:hover,
+.posts > .post:focus-within {
+	background: var(--surface);
+}
+/* A card in the feed opens its post from anywhere on it. */
+.post.is-card {
+	cursor: pointer;
+}
+.posts > .post + .post::before {
+	content: "";
+	position: absolute;
+	top: -5px;
+	right: 0;
+	left: 0;
+	border-top: 1px solid var(--line);
+}
+/* Who wrote it and when, at 12px: Reddit's credit bar. */
+.post-meta {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-height: 32px;
+	color: var(--muted);
+	font-size: 12px;
+	line-height: 16px;
+}
+/* Over the feed: how it's ordered, small and quiet, as Reddit's is. */
+.sort-row {
+	display: flex;
+	margin: 4px 0;
+	padding: 0 8px;
+}
+.sort-button {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	height: 32px;
+	padding: 0 10px;
+	border-radius: 999px;
+	color: var(--muted);
+	font-size: 12px;
+	font-weight: 600;
+}
+.sort-button svg {
+	width: 16px;
+	height: 16px;
+}
+.sort-button:hover,
+.sort-button[aria-expanded="true"] {
+	background: var(--surface-2-hover);
+	color: var(--text);
+}
+/* What moderators have pinned, over the feed, as Reddit's Community highlights. */
+.highlights {
+	margin: 4px 0 8px;
+	padding-bottom: 8px;
+	border-bottom: 1px solid var(--line);
+}
+.highlights-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	padding: 8px 16px;
+	border-radius: 8px;
+	color: var(--text);
+	font-size: 14px;
+}
+.highlights-head svg {
+	width: 16px;
+	height: 16px;
+}
+.highlights-head:hover {
+	background: var(--surface-hover);
+}
+/* One pinned post is the first in the feed, under the heading: folded, it's hidden, its page kept alive. */
+.highlights[data-one] {
+	margin-bottom: 0;
+	padding-bottom: 0;
+	border-bottom: 0;
+}
+.posts[data-highlight="folded"] > .post:first-child {
+	display: none;
+}
+.posts[data-highlight="shown"] > .post:first-child + .post::before {
+	border-top-width: 8px;
+	border-top-color: var(--line);
+}
+.highlight-cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+	gap: 12px;
+	padding: 4px 16px;
+}
+.highlight-card {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 12px 14px;
+	border: 1px solid var(--line);
+	border-radius: 16px;
+	color: var(--muted);
+	font-size: 12px;
+}
+.highlight-card:hover {
+	background: var(--surface-hover);
+}
+.highlight-card strong {
+	display: -webkit-box;
+	overflow: hidden;
+	color: var(--text);
+	font-size: 16px;
+	font-weight: 600;
+	line-height: 20px;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+/* Who and when, which wraps where it has to, before what's marked on it and the dots, which stay on the right. */
+.post-credit {
+	display: flex;
+	flex: 1;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+}
+.avatar {
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+	background: var(--surface-2);
+	display: grid;
+	place-items: center;
+	flex: none;
+}
+/* Overflow is kept for what goes over the picture, a moderator's mark, so the picture and figure are clipped themselves. */
+.avatar > img {
+	grid-area: 1 / 1;
+	width: 100%;
+	height: 100%;
+	border-radius: 50%;
+	object-fit: cover;
+}
+.avatar-figure {
+	grid-area: 1 / 1;
+	width: 100%;
+	height: 100%;
+	border-radius: 50%;
+	overflow: hidden;
+	fill: rgb(255 255 255 / 0.9);
+}
+.post-meta strong {
+	color: var(--body);
+	font-weight: 700;
+}
+.chip {
+	padding: 0 8px;
+	border-radius: 999px;
+	background: var(--surface-2);
+	color: var(--text);
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 20px;
+}
+/* How something is distinguished, right after its author's name: a moderator's, and Reddit's own. */
+.badge-mod,
+.badge-admin {
+	font-size: 12px;
+	font-weight: 700;
+}
+.badge-mod {
+	color: var(--good);
+}
+.badge-admin {
+	color: #ff4500;
+}
+.chip.is-removed {
+	background: none;
+	padding: 0;
+	color: var(--bad);
+	font-weight: 600;
+}
+/* Whoever wrote it. Their name opens what can be done about them. */
+.author {
+	color: var(--body);
+	font-weight: 700;
+}
+.author:hover,
+.author[aria-expanded="true"] {
+	color: var(--link);
+}
+/* A round button with only an icon in it: a post's dots, and a moderator's approve, remove and shield. */
+.icon-button {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 32px;
+	height: 32px;
+	border-radius: 50%;
+	color: var(--body);
+}
+.icon-button svg {
+	width: 16px;
+	height: 16px;
+}
+.icon-button.is-small {
+	width: 24px;
+	height: 24px;
+}
+.icon-button.is-small svg {
+	width: 16px;
+	height: 16px;
+}
+.icon-button:hover,
+.icon-button[aria-expanded="true"] {
+	background: var(--surface-2-hover);
+	color: var(--text);
+}
+/* Approve and remove sit on a disc, as Reddit has them, and the shield beside them doesn't. */
+.icon-button.is-filled {
+	background: var(--surface-2);
+	color: var(--text);
+}
+/* A post on its own page: a way back, the subreddit's icon, and the subreddit over its author, as Reddit has them. */
+.post-meta.is-single {
+	gap: 8px;
+	margin-bottom: 8px;
+}
+.post-meta.is-single .post-credit {
+	row-gap: 0;
+}
+.post-where {
+	flex-basis: 100%;
+	color: var(--muted);
+}
+.post-where strong {
+	color: var(--text);
+}
+.post-meta.is-single .author {
+	color: var(--muted);
+	font-weight: 500;
+}
+.posts:has(+ .comments) .post-title {
+	font-size: 24px;
+	line-height: 28px;
+}
+
+/* What's said of a post under its title: its flair, NSFW and spoiler. */
+.post-tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin: -4px 0 8px;
+}
+.chip.is-nsfw {
+	background: none;
+	padding: 0;
+	color: var(--text);
+	font-weight: 700;
+}
+/* Under a post, Reddit's action row: the vote, its comments, sharing, and on the right what a moderator does. */
+.post-footer {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin-top: 8px;
+}
+.pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 32px;
+	padding: 0 12px;
+	border-radius: 999px;
+	background: var(--surface-2);
+	color: var(--text);
+	font-size: 12px;
+	font-weight: 600;
+}
+.pill svg {
+	width: 16px;
+	height: 16px;
+}
+.pill:hover,
+.pill[aria-expanded="true"] {
+	background: var(--surface-2-hover);
+}
+/* The vote: up, the score, down, in one pill, which takes the vote's color while there is one. */
+.vote {
+	display: inline-flex;
+	align-items: center;
+	height: 32px;
+	border-radius: 999px;
+	background: var(--surface-2);
+	color: var(--text);
+	font-size: 12px;
+	font-weight: 600;
+}
+.vote button {
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	border-radius: 50%;
+}
+.vote button svg {
+	width: 16px;
+	height: 16px;
+}
+.vote button:hover {
+	background: var(--surface-2-hover);
+}
+.vote button[aria-pressed="true"] svg {
+	fill: currentColor;
+}
+.vote[data-vote="up"] {
+	background: var(--upvote);
+	color: #fff;
+}
+.vote[data-vote="down"] {
+	background: var(--downvote);
+	color: #fff;
+}
+.vote[data-vote] button:hover {
+	background: rgb(0 0 0 / 0.15);
+}
+.mod-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+/* The app's own account, marked as Reddit marks one. */
+/* An app's own account, written as OP, MOD and ADMIN are, in a colour of its own. */
+.badge-app {
+	color: #8a6dff;
+	font-size: 12px;
+	font-weight: 700;
+	text-transform: uppercase;
+}
+/* A small mark beside the time: pinned, locked. */
+.meta-mark {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+.meta-mark svg {
+	width: 14px;
+	height: 14px;
+}
+/* A post by itself, with its comments under it, has its title as large as Reddit has it there. */
+.posts:has(+ .comments) .post-title {
+	font-weight: 700;
+}
+.posts:has(+ .comments) > .post:hover,
+.posts:has(+ .comments) > .post:focus-within {
+	background: none;
+}
+/* What a moderator decided: who did, with Reddit's red or green mark on them, and what, or a way to say why. */
+.avatar.decided-by {
+	position: relative;
+	width: 28px;
+	height: 28px;
+}
+.decided-mark {
+	position: absolute;
+	right: -3px;
+	bottom: -3px;
+	width: 14px !important;
+	height: 14px !important;
+	padding: 2px;
+	border-radius: 50%;
+	stroke-width: 3;
+}
+.is-removed .decided-mark {
+	background: #f0a9a9;
+	color: #a11;
+}
+.is-approved .decided-mark {
+	background: #01a816;
+	color: #fff;
+}
+.decided-said {
+	display: flex;
+	flex-direction: column;
+	color: var(--body);
+	font-size: 12px;
+	line-height: 16px;
+}
+/* With little room, only who: what and when are in the tooltip, and saying why is behind the shield. */
+.page.is-mobile .decided-said,
+.page.is-mobile .removed-add {
+	display: none;
+}
+.removed-add {
+	height: 32px;
+	padding: 0 12px;
+	border-radius: 999px;
+	background: var(--surface-2);
+	color: var(--text);
+	font-size: 12px;
+	font-weight: 600;
+	white-space: nowrap;
+}
+.removed-add:hover {
+	background: var(--surface-2-hover);
+}
+/* The removal reason dialog's rows of pills, each under what it's for. */
+.removal-pills legend {
+	margin-bottom: 6px;
+	font-size: 14px;
+}
+.removal-pills [role="group"] {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.comment-actions .mod-actions .icon-button {
+	width: 26px;
+	height: 26px;
+}
+.comment-actions .mod-actions svg {
+	width: 16px;
+	height: 16px;
+}
+/* JSON, coloured by what each part is. */
+.json-key {
+	color: var(--text);
+	font-weight: 600;
+}
+.json-string {
+	color: var(--good);
+}
+.json-number {
+	color: #f0a020;
+}
+.json-word {
+	color: #8a8cff;
+}
+/* Its title, 18px and semibold in the feed, as Reddit's is. */
+.post-title {
+	display: block;
+	margin: 0 0 8px;
+	font-size: 18px;
+	font-weight: 600;
+	line-height: 24px;
+	color: var(--text);
+	overflow-wrap: anywhere;
+}
+.post-body {
+	color: var(--body);
+	margin-bottom: 8px;
+}
+.post-body a {
+	color: var(--link);
+}
+/* What someone wrote, as Reddit draws Markdown: its paragraphs, lists, quotes, tables and pictures. */
+.md {
+	overflow-wrap: anywhere;
+	line-height: 1.5;
+}
+.md > :first-child {
+	margin-top: 0;
+}
+.md > :last-child {
+	margin-bottom: 0;
+}
+.md p,
+.md ul,
+.md ol,
+.md blockquote,
+.md pre,
+.md figure,
+.md .md-table {
+	margin: 0 0 8px;
+}
+.md h1,
+.md h2,
+.md h3,
+.md h4,
+.md h5,
+.md h6 {
+	margin: 12px 0 6px;
+	font-weight: 700;
+	line-height: 1.25;
+}
+.md h1 {
+	font-size: 20px;
+}
+.md h2 {
+	font-size: 18px;
+}
+.md h3 {
+	font-size: 16px;
+}
+.md h4,
+.md h5,
+.md h6 {
+	font-size: 14px;
+}
+.md a {
+	color: var(--link);
+}
+.md a:hover {
+	text-decoration: underline;
+}
+.md ul,
+.md ol {
+	padding-left: 24px;
+}
+.md ul {
+	list-style: disc;
+}
+.md ol {
+	list-style: decimal;
+}
+.md li > p {
+	margin-bottom: 2px;
+}
+.md blockquote {
+	padding-left: 10px;
+	border-left: 3px solid var(--line);
+	color: var(--muted);
+}
+.md code {
+	padding: 1px 4px;
+	border-radius: 4px;
+	background: var(--surface-2);
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 0.9em;
+}
+.md pre {
+	padding: 8px 10px;
+	border-radius: 8px;
+	background: var(--surface-2);
+	overflow-x: auto;
+}
+.md pre code {
+	padding: 0;
+	background: none;
+	white-space: pre;
+}
+.md hr {
+	margin: 10px 0;
+	border: 0;
+	border-top: 1px solid var(--line);
+}
+.md sup,
+.md sub {
+	font-size: 0.75em;
+	line-height: 0;
+}
+.md .md-table {
+	overflow-x: auto;
+}
+.md table {
+	border-collapse: collapse;
+}
+.md th,
+.md td {
+	padding: 4px 10px;
+	border: 1px solid var(--line);
+}
+.md th {
+	font-weight: 600;
+}
+/* A picture or a video that was uploaded, at the size Reddit gives one in a comment. */
+.md figure img,
+.md figure video {
+	display: block;
+	max-width: min(100%, 320px);
+	max-height: 320px;
+	border-radius: 8px;
+}
+.md figcaption {
+	margin-top: 4px;
+	color: var(--muted);
+	font-size: 12px;
+}
+.md-spoiler {
+	border-radius: 4px;
+	background: var(--muted);
+	color: transparent;
+	cursor: pointer;
+}
+.md-spoiler * {
+	visibility: hidden;
+}
+.md-spoiler[data-shown="true"] {
+	background: var(--surface-2);
+	color: inherit;
+	cursor: text;
+}
+.md-spoiler[data-shown="true"] * {
+	visibility: visible;
+}
+.frame {
+	position: relative;
+	/* The post's height is the page's own, as on Reddit, so the line around it is outside that. */
+	box-sizing: content-box;
+	border: 1px solid var(--line-weak);
+	border-radius: 16px;
+	overflow: hidden;
+	background: var(--bg);
+}
+.frame iframe {
+	display: block;
+	width: 100%;
+	height: 100%;
+	border: 0;
+}
+/* The expanded view with nothing in it, as Reddit's app on Android opens it when no entry was named. */
+.frame-blank {
+	width: 100%;
+	height: 100%;
+	background: #fff;
+}
+.frame-wait {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	color: var(--muted);
+	font-size: 12px;
+}
+.empty {
+	margin: 14px 0;
+	padding: 48px 0;
+	text-align: center;
+	color: var(--muted);
+}
+
+/* Comments */
+/* One line until it's written in, as Reddit's is, and then room to write and a button to send it with. */
+.composer {
+	margin: 14px 0;
+	border: 1px solid var(--line);
+	border-radius: 20px;
+	padding: 9px 14px;
+}
+.composer textarea {
+	display: block;
+	width: 100%;
+	height: 20px;
+	resize: none;
+	outline: 0;
+}
+.composer:focus-within,
+.composer:has(textarea:not(:placeholder-shown)) {
+	border-color: var(--muted);
+}
+.composer:focus-within textarea,
+.composer textarea:not(:placeholder-shown) {
+	height: 64px;
+	resize: vertical;
+}
+.composer-row {
+	display: none;
+	justify-content: flex-end;
+	gap: 8px;
+}
+.composer:focus-within .composer-row,
+.composer:has(textarea:not(:placeholder-shown)) .composer-row {
+	display: flex;
+}
+/* Over the comments: how they're ordered. */
+.comment-sort {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin: -4px 0 8px;
+	color: var(--muted);
+	font-size: 12px;
+}
+/*
+ * A comment in a thread, as Reddit draws one: its avatar, and from under it a line down to its replies, each reply
+ * hung off that line by a curve. A comment with replies has a button on its line that folds it away.
+ */
+.comment {
+	position: relative;
+	margin-top: 16px;
+}
+.comment-head {
+	min-height: 28px;
+}
+.avatar.is-comment {
+	width: 28px;
+	height: 28px;
+	margin-right: 4px;
+}
+.comment-head .author {
+	color: var(--text);
+}
+.badge-op {
+	color: var(--good);
+	font-size: 12px;
+	font-weight: 700;
+}
+.comment-fold {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 28px;
+	height: 28px;
+	margin-right: 4px;
+	color: var(--body);
+}
+.comment-fold svg {
+	width: 18px;
+	height: 18px;
+}
+.comment-fold:hover {
+	color: var(--text);
+}
+.comment-flair {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin: 0 0 2px 36px;
+	min-width: 0;
+}
+/* What's been said of something for moderators: a report, or AutoModerator holding it, as Reddit marks each. */
+.flag {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	max-width: 100%;
+	padding: 2px 8px;
+	border-radius: 8px;
+	background: rgb(255 191 0 / 0.14);
+	color: var(--text);
+	font-size: 12px;
+	line-height: 18px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.flag svg {
+	flex: none;
+	width: 14px;
+	height: 14px;
+	color: #e5a800;
+}
+.avatar.is-flag {
+	width: 16px;
+	height: 16px;
+}
+/* The notes moderators keep about someone: a mark beside their name, which opens them. */
+.note-mark {
+	display: inline-grid;
+	place-items: center;
+	width: 18px;
+	height: 18px;
+	border-radius: 50%;
+	color: var(--muted);
+}
+.note-mark:hover {
+	background: var(--surface-hover);
+	color: var(--text);
+}
+.note-mark svg {
+	width: 14px;
+	height: 14px;
+}
+.note-card {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	max-width: 280px;
+	padding: 4px 4px 8px;
+}
+.note-card p {
+	margin: 6px 0 4px;
+	color: var(--text);
+	font-size: 14px;
+	overflow-wrap: anywhere;
+}
+.note-label {
+	color: var(--text);
+	font-size: 14px;
+	font-weight: 600;
+}
+.note-by {
+	color: var(--muted);
+	font-size: 12px;
+}
+.flag-count {
+	color: var(--muted);
+	font-weight: 700;
+}
+.queue-flags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin: 4px 0;
+}
+.comment-flair .chip {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.comment-main {
+	position: relative;
+	padding-left: 36px;
+}
+/* The line down from the avatar, to where its replies begin. */
+.comment-main[data-thread]::before {
+	content: "";
+	position: absolute;
+	top: -4px;
+	bottom: 0;
+	left: 13.5px;
+	border-left: 1px solid var(--line);
+}
+.comment-body {
+	margin: 2px 0 4px;
+	color: var(--body);
+}
+.comment-actions {
+	position: relative;
+	display: flex;
+	align-items: center;
+	min-height: 32px;
+	gap: 4px;
+	font-size: 12px;
+	color: var(--muted);
+}
+/* The fold button sits on the line, over it. */
+.comment-fold.is-on-line {
+	position: absolute;
+	left: -36px;
+	width: 28px;
+	height: 28px;
+	margin: 0;
+	background: var(--bg);
+	border-radius: 50%;
+}
+.comment-actions button {
+	font-weight: 600;
+}
+.comment-actions .reply {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 32px;
+	padding: 0 10px;
+	border-radius: 999px;
+}
+.comment-actions .reply svg {
+	width: 16px;
+	height: 16px;
+}
+.comment-actions .reply:hover,
+.comment-actions .icon-button:hover,
+.comment-actions .icon-button[aria-expanded="true"] {
+	background: var(--surface-2-hover);
+	color: var(--text);
+}
+/* A comment's vote: Reddit's pill without the pill. */
+.vote.is-plain {
+	background: none;
+	color: var(--muted);
+}
+.vote.is-plain[data-vote="up"] {
+	color: var(--upvote);
+}
+.vote.is-plain[data-vote="down"] {
+	color: var(--downvote);
+}
+/* Replies hang off the line of the comment they answer. */
+.replies {
+	position: relative;
+	padding-left: 36px;
+}
+.replies > .comment::before {
+	content: "";
+	position: absolute;
+	top: -16px;
+	left: -22.5px;
+	width: 20px;
+	height: 30px;
+	border-bottom: 1px solid var(--line);
+	border-left: 1px solid var(--line);
+	border-bottom-left-radius: 14px;
+}
+.replies > .comment:not(:last-child)::after {
+	content: "";
+	position: absolute;
+	top: 0;
+	bottom: -16px;
+	left: -22.5px;
+	border-left: 1px solid var(--line);
+}
+.comment[data-folded] {
+	margin-top: 12px;
+}
+
+/*
+ * The expanded view, as Reddit shows it: a title bar with a close button, and the size picker app owners get. The sizes
+ * are the page's own, under the bar, and they're Reddit's: it doesn't go larger on a big screen. In a window too small
+ * for one, the page shrinks and keeps its shape.
+ */
+.scrim {
+	position: fixed;
+	inset: 0;
+	z-index: 50;
+	display: grid;
+	place-items: center;
+	background: rgb(0 0 0 / 0.6);
+}
+.expanded {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	border-radius: 16px;
+	background: var(--chrome);
+	box-shadow: var(--shadow);
+}
+.expanded[data-device="mobile"] {
+	--w: 375;
+	--h: 596;
+}
+.expanded[data-device="desktop"] {
+	--w: 724;
+	--h: 496;
+}
+.expanded[data-device="mobile"] .expanded-frame,
+.expanded[data-device="desktop"] .expanded-frame {
+	width: min(calc(var(--w) * 1px), calc(100vw - 32px), calc((100vh - 32px - var(--expanded-bar)) * var(--w) / var(--h)));
+	aspect-ratio: var(--w) / var(--h);
+}
+/* Fullscreen is as big as what it's drawn over, and isn't measured by the window: a window that has a scrollbar of
+   its own counts it in 100vw, and the page would run under it. */
+.expanded[data-device="fullscreen"] {
+	place-self: stretch;
+	border-radius: 0;
+}
+.expanded[data-device="fullscreen"] .expanded-body {
+	flex: 1;
+	min-height: 0;
+	grid-template: 1fr / 1fr;
+}
+/* Custom is whatever size it's dragged to. Its width and height are set on the frame. */
+.expanded[data-device="custom"] .expanded-body {
+	grid-template: auto var(--grip) / auto var(--grip);
+}
+.expanded[data-device="custom"] .expanded-frame {
+	max-width: calc(100vw - 32px - var(--grip));
+	max-height: calc(100vh - 32px - var(--expanded-bar) - var(--grip));
+}
+.expanded-bar {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	height: var(--expanded-bar);
+	padding: 0 8px 0 16px;
+	/* The page sets the view's width. The bar takes that width and never asks for more: its title gives way. */
+	width: 0;
+	min-width: 100%;
+}
+.expanded-title {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 17px;
+	font-weight: 700;
+}
+.expanded-size {
+	flex: none;
+	color: var(--muted);
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+.expanded-bar select {
+	font-weight: 600;
+	padding: 5px 4px;
+}
+.expanded-body {
+	display: grid;
+	min-width: 0;
+}
+.expanded-frame {
+	min-width: 0;
+	min-height: 0;
+	background: var(--surface);
+}
+.expanded-frame iframe {
+	display: block;
+	width: 100%;
+	height: 100%;
+	border: 0;
+}
+/* While a size is being dragged the pointer must stay the shell's, even over the page. */
+.expanded.is-resizing iframe {
+	pointer-events: none;
+}
+.grip {
+	display: none;
+	place-items: center;
+	background: var(--surface-2);
+	color: var(--muted);
+	font-size: 11px;
+	line-height: 1;
+	user-select: none;
+	touch-action: none;
+}
+.expanded[data-device="custom"] .grip {
+	display: grid;
+}
+.grip:hover,
+.expanded.is-resizing .grip {
+	color: var(--text);
+	filter: brightness(1.15);
+}
+.grip-x {
+	cursor: ew-resize;
+}
+.grip-y {
+	cursor: ns-resize;
+}
+.grip-xy {
+	cursor: nwse-resize;
+}
+
+/*
+ * Reddit's sheet for buying something, as a playtest shows it. The gold is Reddit's and the same in light and dark.
+ * The rest is the shell's own colors.
+ */
+.buy-sheet {
+	--gold: #d4a526;
+	--on-gold: #1a1a1b;
+	gap: 16px;
+	padding: 16px;
+	border-radius: 16px;
+}
+.buy-banner {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 40px;
+	padding: 0 4px 0 12px;
+	border-radius: 8px;
+	background: var(--gold);
+	color: var(--on-gold);
+	font-size: 13px;
+}
+.buy-banner > svg {
+	flex: none;
+	width: 16px;
+	height: 16px;
+}
+.buy-banner > span {
+	flex: 1;
+	min-width: 0;
+}
+.buy-close {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	border-radius: 50%;
+	background: var(--surface-2);
+	color: var(--text);
+}
+.buy-close:hover {
+	filter: brightness(1.15);
+}
+.buy-close svg {
+	width: 16px;
+	height: 16px;
+}
+/* With no banner to sit in, it's in the sheet's corner. */
+.buy-sheet > .buy-close {
+	position: absolute;
+	top: 12px;
+	right: 12px;
+}
+.buy-title {
+	text-align: center;
+	font-size: 18px;
+	font-weight: 600;
+	line-height: 1.3;
+}
+.buy-product {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	padding: 16px;
+	border: 1px solid var(--line);
+	border-radius: 16px;
+}
+.buy-picture {
+	flex: none;
+	width: 112px;
+	height: 112px;
+	border-radius: 12px;
+	object-fit: cover;
+}
+.buy-about {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+.buy-about strong {
+	font-size: 16px;
+	font-weight: 700;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+}
+.buy-sku {
+	margin-top: 10px;
+	color: var(--link);
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 12px;
+	overflow-wrap: anywhere;
+}
+.buy-price {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 6px;
+	font-size: 18px;
+	font-weight: 700;
+}
+.buy-price svg {
+	width: 20px;
+	height: 20px;
+	color: var(--muted);
+}
+.buy-ways {
+	display: flex;
+	gap: 12px;
+}
+.buy-ways button {
+	flex: 1;
+	min-width: 0;
+	height: 48px;
+	border-radius: 24px;
+	background: var(--gold);
+	color: var(--on-gold);
+	font-size: 14px;
+	font-weight: 700;
+}
+.buy-ways button:hover {
+	filter: brightness(1.08);
+}
+.buy-ways button:active {
+	filter: brightness(0.94);
+}
+.buy-sheet button:focus-visible {
+	outline: 2px solid var(--text);
+	outline-offset: 2px;
+}
+.buy-note {
+	color: var(--muted);
+	font-size: 11px;
+	line-height: 1.4;
+	text-align: center;
+	text-wrap: pretty;
+}
+.buy-error {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+	padding: 40px 16px 24px;
+	text-align: center;
+}
+.buy-error > svg {
+	width: 32px;
+	height: 32px;
+	margin-bottom: 8px;
+}
+/* On a narrow screen the picture gives way first. */
+@media (max-width: 480px) {
+	.buy-picture {
+		width: 72px;
+		height: 72px;
+	}
+}

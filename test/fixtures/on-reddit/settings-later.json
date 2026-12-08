@@ -1,0 +1,12 @@
+{
+	"about": "What Reddit answered for each case in test/cases, in the settings-later suite, run from the probe app in a playtest. `npm run record` writes this file.",
+	"recorded": "2026-12-05",
+	"devvit": "0.15.6",
+	"appVersion": "0.0.1.76",
+	"answers": {
+		"everything changed, a minute on: what reads as changed": "[\"description\",\"allowPolls\",\"allowGalleries\",\"spoilersEnabled\",\"allowedPostType\"]",
+		"the wiki, switched over: what the app reads and writes": "{\"a page read\":\"Written by a probe.\",\"a page written\":\"<undefined>\",\"it's on\":true,\"its pages listed\":\"a list\"}",
+		"one kind of post allowed: the app's own posts and comments": "{\"a comment\":\"commented\",\"a link\":\"posted\",\"a post of the app's own kind\":\"posted\",\"a text post\":\"posted\",\"the kind allowed\":\"link\",\"the kind of subreddit\":\"private\"}",
+		"everything put back": "\"<undefined>\""
+	}
+}

@@ -1,0 +1,150 @@
+{
+	"$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+	"name": "emu-fixture",
+	"permissions": {
+		"http": {
+			"enable": true,
+			"domains": [
+				"example.com"
+			]
+		},
+		"media": true,
+		"reddit": {
+			"enable": true,
+			"asUser": [
+				"SUBMIT_POST",
+				"SUBMIT_COMMENT",
+				"SUBSCRIBE_TO_SUBREDDIT"
+			]
+		},
+		"redis": true,
+		"realtime": true,
+		"blob": true
+	},
+	"marketingAssets": {
+		"icon": "assets/icon.png"
+	},
+	"post": {
+		"dir": "dist/client",
+		"entrypoints": {
+			"default": {
+				"inline": true,
+				"entry": "index.html"
+			}
+		}
+	},
+	"server": {
+		"dir": "dist/server",
+		"entry": "index.cjs"
+	},
+	"dev": {
+		"subreddit": "emu_test"
+	},
+	"menu": {
+		"items": [
+			{
+				"label": "Make a counter",
+				"description": "Posts a new counter",
+				"location": "subreddit",
+				"forUserType": "moderator",
+				"endpoint": "/internal/menu/new-counter"
+			}
+		]
+	},
+	"triggers": {
+		"onAppInstall": "/internal/triggers/install",
+		"onAppUpgrade": "/internal/triggers/any",
+		"onPostSubmit": "/internal/triggers/any",
+		"onPostCreate": "/internal/triggers/any",
+		"onPostUpdate": "/internal/triggers/any",
+		"onPostReport": "/internal/triggers/any",
+		"onPostDelete": "/internal/triggers/any",
+		"onPostFlairUpdate": "/internal/triggers/any",
+		"onPostNsfwUpdate": "/internal/triggers/any",
+		"onPostSpoilerUpdate": "/internal/triggers/any",
+		"onCommentSubmit": "/internal/triggers/any",
+		"onCommentCreate": "/internal/triggers/any",
+		"onCommentUpdate": "/internal/triggers/any",
+		"onCommentReport": "/internal/triggers/any",
+		"onCommentDelete": "/internal/triggers/any",
+		"onModAction": "/internal/triggers/any",
+		"onModMail": "/internal/triggers/any",
+		"onAutomoderatorFilterPost": "/internal/triggers/any",
+		"onAutomoderatorFilterComment": "/internal/triggers/any",
+		"onMentionInCommentCreate": "/internal/triggers/any"
+	},
+	"scheduler": {
+		"tasks": {
+			"tick": {
+				"endpoint": "/internal/tasks/tick",
+				"cron": "* * * * *"
+			},
+			"a-task": {
+				"endpoint": "/internal/tasks/tick"
+			},
+			"sweep": {
+				"endpoint": "/internal/tasks/sweep"
+			},
+			"badly": {
+				"endpoint": "/internal/tasks/badly"
+			},
+			"unhandled": {
+				"endpoint": "/internal/tasks/nobody-home"
+			}
+		}
+	},
+	"settings": {
+		"global": {
+			"openaiApiKey": {
+				"type": "string",
+				"label": "OpenAI key",
+				"isSecret": true
+			}
+		},
+		"subreddit": {
+			"welcomeMessage": {
+				"type": "string",
+				"label": "Welcome message",
+				"helpText": "Shown to new players",
+				"validationEndpoint": "/internal/settings/validate-welcome",
+				"defaultValue": "Welcome!"
+			},
+			"maxPlayers": {
+				"type": "number",
+				"label": "Most players in a game",
+				"defaultValue": 4
+			},
+			"chatty": {
+				"type": "boolean",
+				"label": "Say hello in the comments",
+				"defaultValue": false
+			},
+			"mode": {
+				"type": "select",
+				"label": "Mode",
+				"options": [
+					{
+						"label": "Easy",
+						"value": "easy"
+					},
+					{
+						"label": "Hard",
+						"value": "hard"
+					}
+				],
+				"defaultValue": "easy"
+			},
+			"limits": {
+				"type": "group",
+				"label": "Limits",
+				"fields": {
+					"dailyGames": {
+						"type": "number",
+						"label": "Games a day",
+						"defaultValue": 10
+					}
+				}
+			}
+		}
+	}
+}

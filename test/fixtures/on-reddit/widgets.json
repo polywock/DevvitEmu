@@ -1,0 +1,19 @@
+{
+	"about": "What Reddit answered for each case in test/cases, in the widgets suite, run from the probe app in a playtest. `npm run record` writes this file.",
+	"recorded": "2026-12-05",
+	"devvit": "0.15.6",
+	"appVersion": "0.0.1.76",
+	"answers": {
+		"the widgets, as they're found": "[\"SubredditRulesWidget\"]",
+		"a widget of text, added and listed": "{\"listed\":{\"id\":\"<widget>\",\"kind\":\"TextAreaWidget\",\"name\":\"Probe <key>\",\"styles\":{\"backgroundColor\":\"\",\"headerColor\":\"\"},\"subredditName\":\"<subreddit>\",\"text\":\"A **probe's** text.\"},\"made\":{\"id\":\"<widget>\",\"kind\":\"TextAreaWidget\",\"name\":\"Probe <key>\",\"styles\":{\"backgroundColor\":\"\",\"headerColor\":\"\"},\"subredditName\":\"<subreddit>\",\"text\":\"A **probe's** text.\"}}",
+		"a widget of buttons": "{\"buttons\":[{\"color\":\"#ff4500\",\"fillColor\":\"<undefined>\",\"height\":\"<undefined>\",\"hoverState\":\"<undefined>\",\"imageUrl\":\"<undefined>\",\"kind\":\"text\",\"linkUrl\":\"<undefined>\",\"text\":\"Go\",\"textColor\":\"<undefined>\",\"url\":\"https://example.com/probe\",\"width\":\"<undefined>\"}],\"description\":\"<a string>\",\"id\":\"<widget>\",\"kind\":\"ButtonWidget\",\"name\":\"Probe <key>\",\"styles\":{\"backgroundColor\":\"\",\"headerColor\":\"\"},\"subredditName\":\"<subreddit>\"}",
+		"a widget listing communities": "\"REFUSED 3 INVALID_ARGUMENT: Bad request: Subreddit is unavailable / Error in field: subreddit\"",
+		"a widget of a calendar": "{\"configuration\":{\"numEvents\":3,\"showDate\":true,\"showDescription\":false,\"showLocation\":false,\"showTime\":true,\"showTitle\":true},\"googleCalendarId\":\"probe@example.com\",\"id\":\"<widget>\",\"kind\":\"CalendarWidget\",\"name\":\"Probe <key>\",\"styles\":{\"backgroundColor\":\"\",\"headerColor\":\"\"},\"subredditName\":\"<subreddit>\"}",
+		"a widget of the app's own making": "\"REFUSED 3 INVALID_ARGUMENT: Bad request: unexpected JSON structure / Error in field: imageData\"",
+		"a widget of post flairs": "{\"display\":\"list\",\"id\":\"<widget>\",\"kind\":\"PostFlairWidget\",\"name\":\"Probe flairs\",\"styles\":{\"backgroundColor\":\"\",\"headerColor\":\"\"},\"subredditName\":\"<subreddit>\",\"templates\":[\"<undefined>\"]}",
+		"a widget changed": "{\"changed\":{\"id\":\"<widget>\",\"kind\":\"TextAreaWidget\",\"name\":\"Probe, changed\",\"styles\":{\"backgroundColor\":\"\",\"headerColor\":\"\"},\"subredditName\":\"<subreddit>\",\"text\":\"Changed.\"},\"listed\":{\"id\":\"<widget>\",\"kind\":\"TextAreaWidget\",\"name\":\"Probe, changed\",\"styles\":{\"backgroundColor\":\"\",\"headerColor\":\"\"},\"subredditName\":\"<subreddit>\",\"text\":\"Changed.\"}}",
+		"two widgets, put the other way round": "{\"after\":[\"the second\",\"the first\"],\"among the rest\":[\"SubredditRulesWidget\",\"the first\",\"the second\"],\"and then\":[\"the second\",\"the first\"],\"before\":[\"the first\",\"the second\"],\"reordered\":\"<undefined>\",\"with only one named\":\"REFUSED 3 INVALID_ARGUMENT: Bad request: this is too short (min: 2)\"}",
+		"a widget taken away, and one that was never there": "{\"one that was never there\":\"REFUSED 3 INVALID_ARGUMENT: Bad request: That widget doesn't exist / Error in field: widget_id\",\"still listed\":false,\"taken\":\"<undefined>\",\"taken away again\":\"REFUSED 3 INVALID_ARGUMENT: Bad request: That widget doesn't exist / Error in field: widget_id\"}",
+		"a widget with no name, and one with too long a name": "{\"no name\":\"REFUSED 3 INVALID_ARGUMENT: Bad request: we need something here / Error in field: shortName\",\"no text\":\"REFUSED 3 INVALID_ARGUMENT: Bad request: we need something here / Error in field: text\",\"thirty-one letters\":\"REFUSED 3 INVALID_ARGUMENT: Bad request: This field must be under 30 characters / Error in field: shortName\"}"
+	}
+}
