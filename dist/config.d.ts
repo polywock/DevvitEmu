@@ -574,3 +574,15 @@ export type EmuConfig = {
 };
 /** Types an emulator config. Put it in `devvit-emu.config.ts` at the project's root, as the default export. */
 export declare function defineConfig(config: EmuConfig): EmuConfig;
+/**
+ * What Reddit is like for the app, which the emulator's config and the tests' platform both start from: who there is,
+ * the subreddits it's on and the ones it isn't, its settings and experiments, Reddit's limits, and what Reddit has
+ * let it have. Nothing that's the emulator's alone, like its port or its seed, so that tests take none of it.
+ */
+export type EmuBase = Pick<EmuConfig, "subreddit" | "subreddits" | "subredditType" | "elsewhere" | "users" | "settings" | "experiments" | "limits" | "approved" | "granted" | "appUserId">;
+/**
+ * Types a base. Put it in `devvit-emu.base.ts` beside the config, as the default export, and spread it into both:
+ * `defineConfig({ ...base, seed })` and `setupTestPlatform(vitest, { ...base })`. It's kept in git and read by tests, so
+ * keep secrets out of it: the config reads them from the environment.
+ */
+export declare function defineBase(base: EmuBase): EmuBase;
