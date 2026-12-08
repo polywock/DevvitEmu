@@ -155,6 +155,18 @@ It needn't name a user or post the platform holds, though an id Reddit would nev
 refuses it. Another `subredditName` has its own Redis, and where it's one of `subreddits`, everything else is that
 subreddit's too.
 
+Each test has a context of its own. So a helper file that keeps `platform.context` as it loads keeps the context of
+the platform every test starts from, which no test runs in, and what a test sets on it never reaches the code under
+test. Import `context` instead: it's always the running test's, to set, delete, read or spread.
+
+```ts
+import { context } from "devvit-emu/testing"
+
+export function viewAs(userId: string, postId: string) {
+	Object.assign(context, { userId, postId })
+}
+```
+
 `platform.world.realtime` is every message the code under test sent with `realtime.send`, and
 `platform.world.notifications` every notification. Private messages, flair, the moderation log, mod notes, the
 wiki, the sidebar's `widgets`, the `modmail`, the `orders` and the subreddit's `settings` are on `platform.world` too, and

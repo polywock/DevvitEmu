@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import path from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
-import { platform, setupTestPlatform, type TestRunner } from "../src/testing.ts"
+import { context, platform, setupTestPlatform, type TestRunner } from "../src/testing.ts"
 
 /**
  * The platform as a project's setup file makes it, in one line. It has a file to itself because a platform is the
@@ -44,6 +44,34 @@ test("one line sets the platform up from the project: its SDK, its devvit.json, 
 		assert.equal(await sdk.redis.get("kept"), undefined)
 		assert.equal(platform.world.feed().length, 0)
 	})
+})
+
+test("the context a test imports is the running test's, however early it was kept", async () => {
+	const sdk = await import(path.join(root, "node_modules/@devvit/web/server/index.js")).catch(() => import("@devvit/web/server"))
+	const hooks: ((runTest: () => Promise<unknown>) => Promise<unknown>)[] = []
+	await setupTestPlatform({ aroundEach: (fn) => hooks.push(fn) }, { root, granted: { blob: true }, users: [{ name: "alice" }, { name: "bob" }] })
+	// Kept as a helper file would keep it, before any test runs.
+	const kept = context
+	await hooks[0]!(async () => {
+		assert.equal(kept.userId, platform.context.userId)
+		kept.userId = "t2_bob"
+		assert.equal(platform.context.userId, "t2_bob")
+		assert.equal(sdk.context.username, "bob")
+		Object.assign(kept, { postId: "t3_abc" })
+		assert.equal(sdk.context.postId, "t3_abc")
+		assert.equal({ ...kept }.postId, "t3_abc")
+		assert.ok("subredditName" in kept)
+		// Logged out, as a test does by taking the user away.
+		Reflect.deleteProperty(kept, "userId")
+		assert.equal(sdk.context.userId, undefined)
+	})
+	// The next test is as it began, and so is the platform every test starts from.
+	await hooks[0]!(async () => {
+		assert.equal(sdk.context.username, "alice")
+		assert.equal(kept.postId, "")
+	})
+	assert.equal(kept.userId, platform.context.userId)
+	assert.notEqual(platform.context.userId, "t2_bob")
 })
 
 test("devvit.json is read as Devvit reads it: a setting inside a group is a setting", async () => {

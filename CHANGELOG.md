@@ -5,6 +5,15 @@ additions, a minor for anything a project has to change for.
 
 ## Unreleased
 
+### Added
+
+- **`context` from `devvit-emu/testing`**: who the code under test is and what it's looking at, in whichever test is
+  running. Each test has a context of its own, so a helper file that kept `platform.context` as it loaded kept the
+  one no test runs in, and what a test set on it never reached the code under test. `context` is the running test's,
+  to set, delete, read or spread.
+
+## 0.1.0
+
 The first release.
 
 - `devvit-emu` runs a Devvit Web app's client and server unchanged on the real `@devvit/web`, with Reddit emulated in

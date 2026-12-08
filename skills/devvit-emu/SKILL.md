@@ -242,8 +242,9 @@ it("keeps drafts private", async () => {
 
 The code under test imports the real `@devvit/web/server`. Don't `vi.mock` it. Each test starts from an empty
 Reddit, or a copy of what `seed` made once, so tests can run side by side. `platform` is the seed's own `emu`, so
-`setupTestPlatform(vitest, { config })` runs the emulator config's seed for the tests too. See
-[references/testing.md](references/testing.md).
+`setupTestPlatform(vitest, { config })` runs the emulator config's seed for the tests too. A helper file that sets
+who a test is imports `context` from `devvit-emu/testing`, which is always the running test's, and doesn't keep
+`platform.context` as it loads, which is no test's. See [references/testing.md](references/testing.md).
 
 ## Beside `@devvit/test`
 
