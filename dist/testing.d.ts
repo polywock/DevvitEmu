@@ -543,6 +543,13 @@ export declare function setupTestPlatform(runner: TestRunner, options?: TestPlat
  * any test, the one every test starts from.
  */
 export declare const platform: TestPlatform;
+/**
+ * `platform.context`, for a test to import: who the code under test is and what it's looking at, in whichever test is
+ * running. Each test has a context of its own, so one kept from `platform.context` as a file loads is the starting
+ * platform's, which no test runs in. This one is never out of step: setting, deleting, reading and spreading it are
+ * all done to the running test's.
+ */
+export declare const context: LiveContext;
 export type { Emu, EmuActor, EmuAnswer, EmuElsewhere, EmuPerson, EmuUser, EmuUserConfig, ModmailInput, NewCommentInput, NewPostInput, PostInfo, SubredditDress, PostRef, UserChanges, UserRef, When } from "./config.ts";
 export type { Limits } from "./limits.ts";
 export type { Comment, FlairTemplate, JsonObject, NewFlairTemplate, Post, User, UserProfile, World } from "./world.ts";

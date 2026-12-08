@@ -843,3 +843,21 @@ export const platform = new Proxy({}, {
         return typeof value === "function" ? value.bind(now) : value;
     },
 });
+/**
+ * `platform.context`, for a test to import: who the code under test is and what it's looking at, in whichever test is
+ * running. Each test has a context of its own, so one kept from `platform.context` as a file loads is the starting
+ * platform's, which no test runs in. This one is never out of step: setting, deleting, reading and spreading it are
+ * all done to the running test's.
+ */
+export const context = new Proxy({}, {
+    get: (_target, key) => Reflect.get(platform.context, key),
+    set: (_target, key, value) => Reflect.set(platform.context, key, value),
+    deleteProperty: (_target, key) => Reflect.deleteProperty(platform.context, key),
+    has: (_target, key) => Reflect.has(platform.context, key),
+    ownKeys: () => Reflect.ownKeys(platform.context),
+    getOwnPropertyDescriptor: (_target, key) => {
+        const found = Reflect.getOwnPropertyDescriptor(platform.context, key);
+        // A proxy may only say a property can't be reconfigured if its own target agrees, and the target here is empty.
+        return found && { ...found, configurable: true };
+    },
+});
