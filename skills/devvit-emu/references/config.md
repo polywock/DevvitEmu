@@ -70,6 +70,58 @@ export default defineConfig({
 Opting in to notifications needs nothing from Reddit, and nor does a notification to the owner. A notification
 that isn't delivered is in its recipient's inbox in the shell all the same, saying why.
 
+## A base for the shell and the tests
+
+What Reddit is like for the app is the same in the shell and in the unit tests: who's there, the subreddits it's on,
+what Reddit has approved and granted. Write it once, in `devvit-emu.base.ts` beside the config, and spread it into
+both:
+
+```ts
+// devvit-emu.base.ts
+import { defineBase } from "devvit-emu"
+
+export default defineBase({
+	users: [{ name: "dev_dana", id: "t2_abc123", moderator: true }, { name: "alice" }],
+	subreddits: ["my_game_dev", "MyGame"],
+	granted: { notifications: true },
+})
+```
+
+```ts
+// devvit-emu.config.ts
+import { defineConfig } from "devvit-emu"
+import base from "./devvit-emu.base"
+import { seed } from "./src/server/emuSeed"
+
+export default defineConfig({
+	...base,
+	port: 5183,
+	settings: { openaiApiKey: process.env.OPENAI_API_KEY },
+	seed,
+})
+```
+
+```ts
+// tests/setup.ts
+import { setupTestPlatform } from "devvit-emu/testing"
+import * as vitest from "vitest"
+import base from "../devvit-emu.base"
+
+await setupTestPlatform(vitest, { ...base })
+```
+
+A base takes `users`, `subreddit`, `subreddits`, `subredditType`, `elsewhere`, `settings`, `experiments`, `limits`,
+`approved`, `granted` and `appUserId`. What's the emulator's alone, its port, its seed, what runs alongside it, isn't
+a base's, and `defineBase` says so, so that the tests never take the shell's seed by mistake. In TypeScript the type is
+`EmuBase`, for `export default { ... } satisfies EmuBase`.
+
+- **Keep secrets out of it.** It's kept in git and read by tests. The config reads them from the environment.
+- **A spread is shallow.** A config that adds settings to the base's writes `settings: { ...base.settings, openaiApiKey }`.
+- **It imports nothing heavy.** It's facts, not code, so a test that imports it doesn't load the seed or the app's server.
+- **A test setup can leave it out**, for a world of its own, or write a key after it for what those tests do differently.
+
+The CLI doesn't look for it: the config brings it in. A project that doesn't share needs no base.
+
 ## People
 
 What a user's profile says, for an app that weighs up who it's dealing with, like a mod tool looking for bots. Each

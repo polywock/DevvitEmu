@@ -7,7 +7,7 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { createActing, type Acting, type MenuItem } from "./acting.ts"
 import { clock } from "./clock.ts"
-import type { Emu, EmuConfig, EmuUserConfig, Granted, SubredditDress, UserRef } from "./config.ts"
+import type { Emu, EmuUserConfig, Granted, SubredditDress, UserRef } from "./config.ts"
 import { hidesUser, installApp, lookOf, ownerIn, refusedInstall, readAppConfig, refund as refundOrder, secretSettings, seenBy, sell, settingNames, settingsAsHeld, worldsElsewhere, type Installed } from "./installation.ts"
 import { complain, describe, say } from "./io.ts"
 import { resolveLimits, type Limits } from "./limits.ts"
@@ -62,16 +62,6 @@ type DevvitServer = {
 type DeclaredSetting = { type?: string; defaultValue?: unknown; [key: string]: unknown }
 
 export type TestPlatformOptions = {
-	/**
-	 * The emulator's config, for the world it describes, so that it's written once: who there is, the subreddits the
-	 * app is on and the ones it isn't, its settings and experiments, Reddit's limits, `approved`, `granted`, `appUserId` and
-	 * `quiet`. Whatever's given here beside it wins. `setupTestPlatform` runs its `beforeInstall` and its `seed` too,
-	 * with the platform as their `emu`, and sends `onAppInstall` between them where there's a `server` to send it to.
-	 *
-	 *     import config from "../devvit-emu.config"
-	 *     await setupTestPlatform(vitest, { config })
-	 */
-	config?: EmuConfig
 	appName?: string
 	subreddit?: string
 	/**
@@ -124,7 +114,7 @@ export type TestPlatformOptions = {
 	 * A snapshot to start from: a file the emulator or a test platform saved, with `--save`, "Save snapshot" in the
 	 * shell, or `platform.save`. Reddit is as it was then, the time included, where it would otherwise start empty,
 	 * and `reset()` puts it back. `setupTestPlatform` sends the app `onAppUpgrade` on each subreddit, in place of
-	 * `onAppInstall` and the config's seed, as Reddit does when a new version is installed. With `createTestPlatform`,
+	 * `beforeInstall` and `onAppInstall`, as Reddit does when a new version is installed. With `createTestPlatform`,
 	 * send it yourself: `await platform.trigger("onAppUpgrade")`.
 	 */
 	from?: string
@@ -294,13 +284,7 @@ const servedOn = (): Promise<number> =>
 		made.unref()
 	}))
 
-/** What of the emulator's config describes the world, which the test platform is made with too. */
-const SHARED = ["users", "subreddit", "subreddits", "subredditType", "elsewhere", "settings", "experiments", "limits", "approved", "granted", "appUserId", "quiet"] as const
-
-export function createTestPlatform(devvit: DevvitServer, given: TestPlatformOptions = {}) {
-	// The config's world, under whatever the options say for themselves.
-	const shared: TestPlatformOptions = Object.fromEntries(SHARED.filter((key) => given.config?.[key] !== undefined).map((key) => [key, given.config![key]]))
-	const options: TestPlatformOptions = { ...shared, ...given }
+export function createTestPlatform(devvit: DevvitServer, options: TestPlatformOptions = {}) {
 	const json = options.devvitJson
 	// Reddit wouldn't install it, so there's nothing to test it on.
 	const refused = refusedInstall(json, options.granted ?? {})
@@ -932,8 +916,9 @@ const testsOwn = new AsyncLocalStorage<TestPlatform>()
  * await setupTestPlatform(vitest, { users: [{ name: "alice", moderator: true }, { name: "bob" }] })
  * ```
  *
- * It finds the project's own `@devvit/web/server` and its `devvit.json`, makes the platform, runs `seed` on it if
- * it's given one, and runs each test in a copy of its own, inside a request, so the app's code can be called directly
+ * It finds the project's own `@devvit/web/server` and its `devvit.json`, makes the platform, starts it as the emulator
+ * starts (`beforeInstall`, then `onAppInstall` where there's a `server` to send it to, then `seed`), and runs each
+ * test in a copy of its own, inside a request, so the app's code can be called directly
  * and `context`, `redis` and `reddit` are the real SDK's. Each test starts from what the seed left, and none sees
  * another's, so tests may run side by side. A test reaches its copy with `import { platform } from "devvit-emu/testing"`.
  *
@@ -947,15 +932,20 @@ export async function setupTestPlatform(
 		/** The project's `@devvit/web/server`, when it isn't to be found from `root`. */
 		devvit?: DevvitServer
 		/**
-		 * What every test starts from, made once, inside a request as the first user: posts, people, what's in Redis,
-		 * through the app's own code if it likes. Each test has a copy of what it left. Given, it's run in place of the
-		 * config's `seed`; `null` runs neither.
+		 * What was there before the app, made once, before the app is sent `onAppInstall`: flair templates, wiki pages,
+		 * what one subreddit keeps for the others. As the emulator config's `beforeInstall`, which can be handed here.
 		 */
-		seed?: ((platform: TestPlatform) => unknown) | null
+		beforeInstall?: (platform: TestPlatform) => unknown
+		/**
+		 * What every test starts from, made once, inside a request as the first user: posts, people, what's in Redis,
+		 * through the app's own code if it likes. Each test has a copy of what it left. The emulator config's `seed` can
+		 * be handed here, to run the tests on the world the shell shows.
+		 */
+		seed?: (platform: TestPlatform) => unknown
 	} = {},
 ): Promise<TestPlatform> {
 	if (!runner.aroundEach) throw new Error("setupTestPlatform needs a test runner with aroundEach, which Vitest has from 4.1. On an older one, make the platform with createTestPlatform and wrap each test in platform.run().")
-	const { root: given, devvit: handed, seed, ...rest } = options
+	const { root: given, devvit: handed, beforeInstall: before, seed: seeding, ...rest } = options
 	const root = path.resolve(given ?? process.cwd())
 	const fromProject = async (specifier: string) => import(pathToFileURL(createRequire(path.join(root, "package.json")).resolve(specifier)).href)
 	const devvit: DevvitServer = handed ?? (await fromProject("@devvit/web/server"))
@@ -969,13 +959,11 @@ export async function setupTestPlatform(
 		devvitJson = appConfig
 	}
 	const made = createTestPlatform(devvit, { ...rest, ...(devvitJson ? { devvitJson } : {}) })
-	const { config } = rest
-	// From a snapshot, Reddit isn't empty, and what the config does to fill an empty one isn't done.
+	// From a snapshot, Reddit isn't empty and the app was installed long ago: it's told it's been upgraded instead.
 	const resuming = Boolean(rest.from)
 	const triggers = (devvitJson?.json ?? devvitJson)?.triggers
-	const seeding = seed === undefined ? (resuming ? undefined : config?.seed) : seed
-	const beforeInstall = resuming ? undefined : config?.beforeInstall
-	const installing = !resuming && Boolean(rest.server && config && config.installTrigger !== false && triggers?.onAppInstall)
+	const beforeInstall = resuming ? undefined : before
+	const installing = !resuming && Boolean(rest.server && triggers?.onAppInstall)
 	const upgrading = resuming && Boolean(rest.server && triggers?.onAppUpgrade)
 	if (beforeInstall || installing || upgrading || seeding) {
 		const startsAs = { ...made.context }

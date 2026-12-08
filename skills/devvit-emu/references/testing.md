@@ -28,9 +28,10 @@ it("keeps drafts private", async () => {
 })
 ```
 
-`setupTestPlatform` takes the options below, and three of its own: `seed` (below), `root`, when the project isn't
-where the tests are run from, and `devvit`, the project's `@devvit/web/server` itself, for a Vitest config that
-bundles the SDK into the tests (`server.deps.inline`). Vitest is handed in so that the project's own copy is used.
+`setupTestPlatform` takes the options below, and four of its own: `seed` and `beforeInstall` (below), `root`, when the
+project isn't where the tests are run from, and `devvit`, the project's `@devvit/web/server` itself, for a Vitest
+config that bundles the SDK into the tests (`server.deps.inline`). Vitest is handed in so that the project's own copy
+is used.
 
 To do the same by hand, or with another runner:
 
@@ -54,24 +55,30 @@ Make the platform before the code under test is imported: in a setup file, as ab
 config as it loads fails there with "Devvit config is not available". It's what a project's own mock worked around
 with `vi.hoisted(() => { globalThis.devvit = { config: {} } })`, which goes with the mock.
 
-## Starting from a seed
+## A base, shared with the emulator
 
-Every test starts from a copy of one platform, empty unless a seed fills it. The platform is the same `emu` the
-emulator's seed is given, so the emulator config's own `seed` runs here as it is:
+What Reddit is like for the app, who's there, the subreddits it's on, what Reddit has approved and granted, is the
+same in the shell and in the tests. Write it once, in a base beside the emulator's config, and spread it into both:
+see "A base for the shell and the tests" in [config.md](config.md).
 
 ```ts
-import config from "../devvit-emu.config"
+import base from "../devvit-emu.base"
 
-await setupTestPlatform(vitest, { config })
+await setupTestPlatform(vitest, { ...base })
 ```
 
-That runs the config's `beforeInstall`, then sends `onAppInstall` to each subreddit where there's a `server` to send
-it to, then runs its `seed`, as the emulator starts. A `seed` of the test's own is run in place of the config's, and
-`seed: null` runs neither:
+A key written after it wins, for what one set of tests does differently: `{ ...base, granted: { ...base.granted, blob: true } }`.
+A test setup that wants a world of its own leaves the base out.
+
+## Starting from a seed
+
+Every test starts from a copy of one platform, empty unless a seed fills it. It starts as the emulator does:
+`beforeInstall`, what was there before the app, then `onAppInstall` sent to each subreddit where there's a `server` to
+send it to, then `seed`.
 
 ```ts
 await setupTestPlatform(vitest, {
-	users: [{ name: "alice" }, { name: "bob" }],
+	...base,
 	async seed(platform) {
 		await createGame({ players: 4 }) // the app's own code, on the real SDK
 		platform.createPost({ title: "Someone else's post", author: "bob" })
@@ -79,7 +86,11 @@ await setupTestPlatform(vitest, {
 })
 ```
 
-Either runs once, inside a request as the first user, and can go through the app's own code. Each test has its own
+The platform is the same `emu` the emulator's seed is given, so the emulator's own `seed` and `beforeInstall` can be
+handed here as they are, to test on the world the shell shows. Import them from where the config does, and not from
+the config, which brings in the shell's settings and whatever else it imports.
+
+Each runs once, inside a request as the first user, and can go through the app's own code. Each test has its own
 copy of everything it left, so tests can run side by side with `test.concurrent`. A test starts as the first user
 looking at nothing, whoever the seed ended as.
 
@@ -106,8 +117,7 @@ test.concurrent("two", () => base.clone().run(async () => { ... }))
 | `limits` | As in the emulator's config: the ones to change, or `false` for none. |
 | `approved` | `true` once Reddit has approved this version of the app. Until then its notifications reach only its owner, the first user unless another says `owner: true`, and it can't badge a post in the games drawer. |
 | `granted` | What Reddit has let the app have: `{ notifications?, blob?, externalEndpoints?, globalRedis? }`. An app whose `devvit.json` asks for blob storage without `blob` throws as the platform is made, as Reddit refuses to install it. See "What Reddit has to let an app have" in [config.md](config.md). |
-| `config` | The emulator's config, for the world it describes, so it's written once: `users`, `subreddits`, `elsewhere`, `settings`, `experiments`, `limits`, `approved`, `granted`, `appUserId`. `import config from "../devvit-emu.config"`, then `setupTestPlatform(vitest, { config })`. Whatever's given beside it wins. `setupTestPlatform` runs its `beforeInstall` and `seed` too: see "Starting from a seed". |
-| `from` | A snapshot to start from, in place of an empty Reddit: see [snapshots.md](snapshots.md). `setupTestPlatform` sends `onAppUpgrade` in place of `onAppInstall` and the config's seed, then runs a `seed` given beside it. `reset()` takes the snapshot up again. |
+| `from` | A snapshot to start from, in place of an empty Reddit: see [snapshots.md](snapshots.md). `setupTestPlatform` sends `onAppUpgrade` in place of `beforeInstall` and `onAppInstall`, then runs `seed`. `reset()` takes the snapshot up again. |
 | `quiet` | `true` keeps what the `server` writes to the console, in a trigger or a task it's sent, out of the test's output. It's in `platform.runs()`, and printed for a run that fails. |
 | `appName`, `subreddit` | Default to `devvit.json`'s `name` and `dev.subreddit`. |
 | `subredditType` | What `subreddit.type` says: `"private"` unless given, as a playtest's is. A test changes it with `platform.world.subreddit.type`. |

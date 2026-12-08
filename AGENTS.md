@@ -120,7 +120,7 @@ any devvit-emu has to be read by every later one:
 | `src/emulator.ts` | The emulator: servers, the app's server and pages, triggers, and what the seed's API needs of it. |
 | `src/shell.ts` | The shell's side of it: how things stand as one snapshot, what the page can ask to have done, and the page's files. |
 | `src/acting.ts` | What anybody on Reddit can do: post, comment, vote, write to the moderators, a moderator's buttons, a menu item and its form. The shell's buttons are these, and so is a seed's `submit` and the rest, so both are held to the same rules. |
-| `src/seed.ts` | The seed's API, `emu`, over a `Stage`: the emulator and the test platform each say how to reach the app's server and move the clock, and the rest is written once. The test platform is an `emu`, so a config's seed runs in tests. |
+| `src/seed.ts` | The seed's API, `emu`, over a `Stage`: the emulator and the test platform each say how to reach the app's server and move the clock, and the rest is written once. The test platform is an `emu`, so the emulator's seed can be handed to the tests. What the two share of a project's world is its base (`defineBase` in `src/config.ts`). |
 | `src/shell-api.ts` | What passes between the emulator and the page, written down once. Types only. See "The shell" below. |
 | `src/io.ts` | The small things every part needs: saying something in the terminal, reading a request, answering in JSON. |
 | `src/runtime.ts` | Catching the app's server, context headers, the rules for the server's `fetch`. |

@@ -7,6 +7,26 @@ additions, a minor for anything a project has to change for.
 
 ### Added
 
+- **A base, for the shell and the tests.** What Reddit is like for the app, who's there, the subreddits it's on, what
+  Reddit has approved and granted, is written once in `devvit-emu.base.ts` with `defineBase`, and spread into both
+  `defineConfig` and `setupTestPlatform`. A base takes only what's shared: a seed, a port or anything else that's the
+  emulator's alone is a type error there, so tests can't take the shell's seed by mistake. TypeScript users have its
+  type, `EmuBase`. See "A base for the shell and the tests" in `references/config.md`.
+- **`setupTestPlatform` takes `beforeInstall`**, beside `seed`, as the emulator's config does.
+
+### Changed
+
+- **The test platform no longer takes `config`.** It brought in everything the config imports, the seed and through
+  it the app's whole server, before the platform was made, and the shell's settings with it. A base does its job.
+  **To change**: move what the config and the tests share into a base, spread it into both, and hand the tests the
+  config's `seed` or `beforeInstall` themselves where they want them.
+- **`setupTestPlatform` sends `onAppInstall` wherever it's given a `server`**, between `beforeInstall` and `seed`, as
+  the emulator and Reddit do. It was sent only with a `config`. `seed: null` is gone with it: leave `seed` out.
+
+## 0.1.1
+
+### Added
+
 - **`context` from `devvit-emu/testing`**: who the code under test is and what it's looking at, in whichever test is
   running. Each test has a context of its own, so a helper file that kept `platform.context` as it loaded kept the
   one no test runs in, and what a test set on it never reached the code under test. `context` is the running test's,

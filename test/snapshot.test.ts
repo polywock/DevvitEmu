@@ -199,7 +199,7 @@ test("a snapshot saved by each format there's been is taken up whole, and holds 
 	}
 })
 
-test("setupTestPlatform from a snapshot sends onAppUpgrade in place of the config's install and seed, and then a seed it's given", async () => {
+test("setupTestPlatform from a snapshot sends onAppUpgrade in place of beforeInstall and onAppInstall, and then a seed it's given", async () => {
 	const { platform, setupTestPlatform } = await import("../src/testing.ts")
 	const sent: string[] = []
 	const server = { fetch: async (request: Request) => (sent.push(new URL(request.url).pathname), Response.json({ status: "success" })) }
@@ -212,10 +212,7 @@ test("setupTestPlatform from a snapshot sends onAppUpgrade in place of the confi
 			server,
 			from: upgraded,
 			granted,
-			config: {
-				beforeInstall: () => assert.fail("beforeInstall is for a Reddit that starts empty"),
-				seed: () => assert.fail("the config's seed is for a Reddit that starts empty"),
-			},
+			beforeInstall: () => assert.fail("beforeInstall is for a Reddit that starts empty"),
 			seed: async (made) => void (await made.run(() => sdk.redis.set("seeded after", "yes"))),
 		},
 	)

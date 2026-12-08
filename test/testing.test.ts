@@ -5,9 +5,11 @@ import path from "node:path"
 import { beforeEach, test } from "node:test"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { clock } from "../src/clock.ts"
+import { defineBase } from "../src/config.ts"
 import { createTestPlatform } from "../src/testing.ts"
 import { triggersOf } from "../src/triggers.ts"
 import { World } from "../src/world.ts"
+import subredditsBase from "./fixtures/subreddits.base.ts"
 
 /** The platform on its own, as a project's unit tests would use it. Borrows the SDK from a project, like sdk.test.ts. */
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -648,22 +650,23 @@ test("a trigger still on its way when the platform is emptied is no part of what
 	assert.deepEqual(p.world.log, [])
 })
 
-test("the emulator's config says the world once, for the emulator and for tests", { skip }, async () => {
-	// As a project's devvit-emu.config.ts has it. What's the emulator's alone is left be: nothing here runs its seed.
-	const config = {
+test("a base says what Reddit is like once, for the emulator's config and for tests", { skip }, async () => {
+	// As a project's devvit-emu.base.ts has it, which its devvit-emu.config.ts spreads too.
+	const base = defineBase({
 		subreddits: [{ name: "control", moderators: ["carol"] }, "client"],
 		elsewhere: ["elsewhere_sub"],
 		users: [{ name: "carol" }, { name: "dave", linkKarma: 7 }],
 		settings: { greeting: "hello" },
 		granted: { globalRedis: true },
 		appUserId: "t2_theapp",
-		built: true,
-		port: 5999,
-		seed() {
-			throw new Error("the emulator's seed isn't a test's")
-		},
-	}
-	const shared = createTestPlatform(devvit, { appName: "demo", config })
+	})
+	// What's the emulator's alone isn't a base's, so a test can't take it by mistake: the shell's seed least of all.
+	// @ts-expect-error a base has no seed
+	defineBase({ seed() {} })
+	// @ts-expect-error nor a port
+	defineBase({ port: 5999 })
+
+	const shared = createTestPlatform(devvit, { appName: "demo", ...base })
 	assert.deepEqual(shared.subreddits.map((one) => one.name), ["control", "client"])
 	await shared.run(async () => {
 		assert.deepEqual([devvit.context.subredditName, devvit.context.username], ["control", "carol"])
@@ -673,14 +676,25 @@ test("the emulator's config says the world once, for the emulator and for tests"
 		await devvit.redis.global.set("shared", "yes")
 		assert.equal((await devvit.reddit.getSubredditInfoByName("elsewhere_sub")).name, "elsewhere_sub")
 	})
-	// What's said beside the config wins over it.
-	const own = createTestPlatform(devvit, { appName: "demo", config, users: [{ name: "erin" }], granted: {} })
+	// What's said after it wins over it.
+	const own = createTestPlatform(devvit, { appName: "demo", ...base, users: [{ name: "erin" }], granted: {} })
 	await own.run(async () => {
 		assert.equal(devvit.context.username, "erin")
 		await assert.rejects(() => devvit.redis.global.set("shared", "yes"), /global redis is not supported on this app/)
 	})
 	// And a copy is of the same world.
 	assert.deepEqual(shared.clone().subreddits.map((one) => one.name), ["control", "client"])
+
+	// The base the two-subreddit emulator is made with (subreddits.config.ts, in subreddits.test.ts) makes the same
+	// world here: the same subreddits, each with its own moderators, and the one the app isn't on.
+	const fixture = createTestPlatform(devvit, { appName: "demo", ...subredditsBase })
+	assert.deepEqual(fixture.subreddits.map((one) => one.name), ["emu_home", "emu_away"])
+	await fixture.run(async () => {
+		assert.deepEqual([devvit.context.subredditName, devvit.context.username], ["emu_home", "mod_one"])
+		// The app's own account moderates too, as on Reddit.
+		assert.deepEqual((await devvit.reddit.getModerators({ subredditName: "emu_away" }).all()).map((one: { username: string }) => one.username), ["demo", "player_two"])
+		assert.equal((await devvit.reddit.getSubredditInfoByName("emu_elsewhere")).name, "emu_elsewhere")
+	})
 })
 
 test("the games drawer's badge is refused, as Reddit refuses it, unless the app is approved", { skip }, async () => {
@@ -1137,30 +1151,42 @@ test("the platform is a seed's `emu`: what somebody does is held to Reddit's rul
 	assert.equal(clock.offset, 0)
 })
 
-test("setupTestPlatform runs the emulator config's beforeInstall and seed, and every test starts from what they left", { skip }, async () => {
+test("setupTestPlatform starts as the emulator does, from a base: beforeInstall, onAppInstall, then the seed, and every test from what they left", { skip }, async () => {
 	const { platform, setupTestPlatform } = await import("../src/testing.ts")
+	const installAt = JSON.parse(fs.readFileSync(path.join(root, "devvit.json"), "utf8")).triggers?.onAppInstall
+	const order: string[] = []
+	const server = { fetch: async (request: Request) => (order.push(new URL(request.url).pathname), Response.json({ status: "success" })) }
+	const base = defineBase({
+		subreddits: ["control", "client"],
+		users: [{ name: "alice", moderator: true }, { name: "bob" }],
+		// The fixture app asks for blob storage.
+		granted: { blob: true },
+	})
 	let around: ((runTest: () => Promise<unknown>) => Promise<unknown>) | undefined
 	await setupTestPlatform(
 		{ aroundEach: (fn) => void (around = fn) },
 		{
+			...base,
 			root,
 			devvit,
-			config: {
-				subreddits: ["control", "client"],
-				users: [{ name: "alice", moderator: true }, { name: "bob" }],
-				// The fixture app asks for blob storage.
-				granted: { blob: true },
-				beforeInstall: (emu) => void emu.in("control").createFlairTemplate({ text: "banned", modOnly: true }),
-				async seed(emu) {
-					const post = await emu.in("client").user("bob").submit({ title: "From the config's seed" })
-					await emu.in("client").as("alice").run(() => devvit.redis.set("seeded", post.id))
-				},
+			server,
+			// As the emulator config's own would be, handed here.
+			beforeInstall: (emu) => {
+				order.push("beforeInstall")
+				emu.in("control").createFlairTemplate({ text: "banned", modOnly: true })
+			},
+			async seed(emu) {
+				order.push("seed")
+				const post = await emu.in("client").user("bob").submit({ title: "From the seed" })
+				await emu.in("client").as("alice").run(() => devvit.redis.set("seeded", post.id))
 			},
 		},
 	)
+	// The app is told it's installed on each subreddit, between what was there before it and the seed.
+	if (installAt) assert.deepEqual(order.slice(0, 4), ["beforeInstall", installAt, installAt, "seed"])
 	await around!(async () => {
 		const client = platform.in("client")
-		assert.equal(client.posts()[0]!.title, "From the config's seed")
+		assert.equal(client.posts()[0]!.title, "From the seed")
 		assert.equal(await client.as("alice").run(() => devvit.redis.get("seeded")), client.posts()[0]!.id)
 		assert.deepEqual([...platform.in("control").world.flairTemplates.values()].map((one) => one.text), ["banned"])
 	})
