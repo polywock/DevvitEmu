@@ -1,5 +1,7 @@
 # Devvit Emu
 
+[![npm](https://img.shields.io/npm/v/devvit-emu)](https://www.npmjs.com/package/devvit-emu)
+
 A local Reddit for prototyping and testing Devvit games and mod tools. Your app is up in your browser in under a
 second, with no upload or playtest, and reloads as you edit.
 
