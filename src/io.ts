@@ -13,6 +13,9 @@ export const paint = (code: number, text: string) => (tty ? `\x1b[${code}m${text
 export const say = (text: string) => outside(() => console.log(`${paint(36, "emu")} ${text}`))
 export const complain = (text: string, error?: unknown) => outside(() => console.error(`${paint(31, "emu")} ${text}`, error ?? ""))
 
+/** "1 post", "2 posts": a count with its noun, for what the emulator says. */
+export const counted = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`
+
 export const describe = (error: unknown) => (error instanceof Error ? (error.stack ?? error.message) : String(error))
 
 /** What a request sent, as its bytes. */

@@ -474,8 +474,8 @@ git push --follow-tags
 npm publish
 ```
 
-`npm version` runs the checks and tests, raises the version, rebuilds `dist`, and commits and tags the lot.
-`npm publish` doesn't do it all again: it sends that commit as it is, and refuses anything else, a commit that isn't
-the version's tag or a change since (`tools/release-ready.js`). Use `patch` for fixes and additions, and `minor` for
-anything a project has to change for. Rename the changelog's "Unreleased" heading to the version first, and commit it,
-since `npm version` wants a clean tree.
+`npm version` runs the checks and tests, raises the version, names the changelog's "Unreleased" heading after it,
+rebuilds `dist`, and commits and tags the lot (`tools/changelog-version.js`). It refuses to start with nothing under
+"Unreleased", or with anything uncommitted. `npm publish` doesn't do it all again: it sends that commit as it is, and
+refuses anything else, a commit that isn't the version's tag or a change since (`tools/release-ready.js`). Use
+`patch` for fixes and additions, and `minor` for anything a project has to change for.

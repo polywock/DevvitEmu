@@ -5,6 +5,12 @@ additions, a minor for anything a project has to change for.
 
 ## Unreleased
 
+### Fixed
+
+- **The terminal says "1 post" and "1 comment"** when a subreddit is ready, where it said "1 posts".
+
+## 0.2.0
+
 ### Added
 
 - **A base, for the shell and the tests.** What Reddit is like for the app, who's there, the subreddits it's on, what

@@ -57,8 +57,8 @@
 		"record": "node tools/record.ts",
 		"emu": "node bin/devvit-emu.js --root probe",
 		"playground": "node bin/devvit-emu.js --root playground",
-		"preversion": "npm run check && npm run build:ui && npm test",
-		"version": "npm run build && git add -A dist shell",
+		"preversion": "node tools/changelog-version.js --check && npm run check && npm run build:ui && npm test",
+		"version": "node tools/changelog-version.js && npm run build && git add -A dist shell CHANGELOG.md",
 		"prepublishOnly": "node tools/release-ready.js"
 	},
 	"workspaces": [

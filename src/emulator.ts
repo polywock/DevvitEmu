@@ -13,7 +13,7 @@ import { createActing } from "./acting.ts"
 import type { EmuConfig, EmuUserConfig, SubredditDress } from "./config.ts"
 import { clock, pageClockScript } from "./clock.ts"
 import { ownOrigin, refusal } from "./guard.ts"
-import { complain, describe, paint, readBody, readBytes, say, sendJson, type Json } from "./io.ts"
+import { complain, counted, describe, paint, readBody, readBytes, say, sendJson, type Json } from "./io.ts"
 import { byteSize, DOCUMENTED, readable, REDDIT_LIMITS, resolveLimits, type Limits } from "./limits.ts"
 import type { Blob } from "./plugins/blob.ts"
 import { declaredExperiments, externalEndpointsRefused, installApp, ownerIn, refusedInstall, lookOf, readAppConfig, refund as refundOrder, secretSettings, seenBy, sell, settingFields, settingNames, settingsAsHeld, settingValuesIn, worldsElsewhere } from "./installation.ts"
@@ -1413,8 +1413,8 @@ export async function startEmulator(options: StartOptions = {}) {
 			// Seeding is over, and what it left in the server's memory goes like anything else.
 			began()
 			ended()
-			const filled = [...installations.values()].map(({ world: one }) => `r/${one.subreddit.name} (${one.feed().length} posts, ${one.comments.size} comments)`)
-			say(`${paint(32, "✓")} ${filled.length > 1 ? filled.join(", ") : `r/${world.subreddit.name}`} ${filled.length > 1 ? "are" : "is"} ready${filled.length > 1 ? "" : `: ${world.feed().length} posts, ${world.comments.size} comments`} (${Date.now() - started}ms)`)
+			const filled = [...installations.values()].map(({ world: one }) => `r/${one.subreddit.name} (${counted(one.feed().length, "post")}, ${counted(one.comments.size, "comment")})`)
+			say(`${paint(32, "✓")} ${filled.length > 1 ? filled.join(", ") : `r/${world.subreddit.name}`} ${filled.length > 1 ? "are" : "is"} ready${filled.length > 1 ? "" : `: ${counted(world.feed().length, "post")}, ${counted(world.comments.size, "comment")}`} (${Date.now() - started}ms)`)
 		} catch (error) {
 			phase = "error"
 			bootError = describe(error)
@@ -1456,7 +1456,7 @@ export async function startEmulator(options: StartOptions = {}) {
 			phase = "ready"
 			began()
 			ended()
-			const filled = [...installations.values()].map(({ world: one }) => `r/${one.subreddit.name} (${one.feed().length} posts, ${one.comments.size} comments)`)
+			const filled = [...installations.values()].map(({ world: one }) => `r/${one.subreddit.name} (${counted(one.feed().length, "post")}, ${counted(one.comments.size, "comment")})`)
 			const named = path.relative(process.cwd(), snapshotFile!)
 			say(`${paint(32, "✓")} ${filled.join(", ")} taken up from ${named.startsWith("..") ? snapshotFile : named}, saved ${new Date(snapshot.at).toLocaleString()} by devvit-emu ${snapshot.savedBy.devvitEmu}${triggers.onAppUpgrade ? ", and sent onAppUpgrade" : ""} (${Math.round(performance.now() - started)}ms)`)
 		} catch (error) {
