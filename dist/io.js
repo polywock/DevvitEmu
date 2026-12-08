@@ -6,6 +6,8 @@ export const paint = (code, text) => (tty ? `\x1b[${code}m${text}\x1b[0m` : text
 // What the emulator says is its own, and not the app's, whatever run of the app's server it's said during.
 export const say = (text) => outside(() => console.log(`${paint(36, "emu")} ${text}`));
 export const complain = (text, error) => outside(() => console.error(`${paint(31, "emu")} ${text}`, error ?? ""));
+/** "1 post", "2 posts": a count with its noun, for what the emulator says. */
+export const counted = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 export const describe = (error) => (error instanceof Error ? (error.stack ?? error.message) : String(error));
 /** What a request sent, as its bytes. */
 export function readBytes(req) {
