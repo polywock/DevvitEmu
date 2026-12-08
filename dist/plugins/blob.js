@@ -206,6 +206,20 @@ export function createBlob(world, limits = REDDIT_LIMITS) {
         },
         /** Everything stored, for the shell: each object's path as the app wrote it, under its installation. */
         list: () => [...objects].map(([key, object]) => ({ key: shown(key), installation: /^installations\/([^/]+)\//.exec(key)?.[1] ?? "", size: object.bytes.length, type: object.type, at: object.at })).sort((a, b) => (a.key < b.key ? -1 : 1)),
+        /** Everything stored and every upload under way, as they're held. A copy of it is for `load`. */
+        state: () => ({ objects, uploads }),
+        /** Makes storage hold a copy of what `state` gave. */
+        load(state) {
+            // A copy of bytes is a Uint8Array, which has to be a Buffer again to be used as one.
+            const buffer = (bytes) => Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
+            objects.clear();
+            for (const [key, object] of state.objects)
+                objects.set(key, { ...object, bytes: buffer(object.bytes) });
+            uploads.clear();
+            for (const [id, upload] of state.uploads)
+                uploads.set(id, { ...upload, parts: new Map([...upload.parts].map(([number, part]) => [number, part && { ...part, bytes: buffer(part.bytes) }])) });
+            world.changed("blob");
+        },
         clear() {
             objects.clear();
             uploads.clear();

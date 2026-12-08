@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import http from "node:http";
 import { syncBuiltinESMExports } from "node:module";
 import { notEmulated } from "./plugins/reddit.js";
+import { called } from "./runs.js";
 const IMMERSIVE_MODE = { inline: 1, expanded: 2 };
 const CLIENT_SHREDDIT = 3;
 const CONSENT_GRANTED = 2;
@@ -19,6 +20,7 @@ export const identityOf = (world, viewer) => ({
     postId: viewer.post?.id,
     postAuthorId: viewer.post?.authorId,
     postData: viewer.post?.postData,
+    commentId: viewer.comment?.id,
     subredditId: world.subreddit.id,
     subredditName: world.subreddit.name,
 });
@@ -33,11 +35,12 @@ function tokenForIdentity(world, who) {
             installation: { id: "emu-installation" },
             subreddit: { id: who.subredditId, name: who.subredditName },
             post: who.postId ? { id: who.postId, author: who.postAuthorId } : undefined,
+            comment: who.commentId ? { id: who.commentId } : undefined,
             user: who.userId ? { id: who.userId, name: who.username, snoovatar: who.snoovatar, devvitLoid: who.loid } : who.loid ? { devvitLoid: who.loid } : undefined,
         },
         iat: Math.floor(Date.now() / 1000),
         exp: Math.floor(Date.now() / 1000) + 30 * 86_400,
-        emu: { u: who.userId ?? null, n: who.username ?? null, p: who.postId ?? null },
+        emu: { u: who.userId ?? null, n: who.username ?? null, p: who.postId ?? null, ...(who.commentId ? { c: who.commentId } : {}) },
     };
     return `${base64Json({ alg: "none", typ: "JWT" })}.${base64Json(payload)}.emu`;
 }
@@ -55,7 +58,8 @@ const passingUser = (id, name) => ({
 });
 export function viewerFromClaims(world, claims) {
     const user = claims?.u ? (world.userById(claims.u) ?? passingUser(claims.u, claims.n ?? claims.u.replace(/^t2_/, ""))) : undefined;
-    return { user, post: world.post(claims?.p ?? undefined) };
+    const comment = claims?.c ? world.comment(claims.c) : undefined;
+    return { user, post: world.post(claims?.p ?? undefined), ...(comment ? { comment } : {}) };
 }
 export function viewerFromToken(world, token) {
     const payload = token?.split(".")[1];
@@ -80,7 +84,7 @@ export function subredditOfToken(token) {
         return undefined;
     }
 }
-export const viewerClaims = (viewer) => base64Json({ u: viewer.user?.id ?? null, n: viewer.user?.name ?? null, p: viewer.post?.id ?? null });
+export const viewerClaims = (viewer) => base64Json({ u: viewer.user?.id ?? null, n: viewer.user?.name ?? null, p: viewer.post?.id ?? null, ...(viewer.comment ? { c: viewer.comment.id } : {}) });
 export const parseViewerClaims = (world, encoded) => viewerFromClaims(world, JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")));
 /** The headers Reddit adds to a request before the app's server sees it. Devvit builds `context` from them. */
 /** The picture Reddit gives an account that hasn't chosen one. */
@@ -112,6 +116,10 @@ export function headersFor(world, who) {
         // with, as it does on Reddit.
         headers["devvit-post-data"] = asciiJson(who.postData ? { developerData: who.postData } : {});
     }
+    // A menu item on a comment comes with it, as does a form that menu item opened. Devvit's bridge passes on what
+    // Reddit sends it, and Devvit's Context reads the comment from here and from the token both.
+    if (who.commentId)
+        headers["devvit-comment"] = who.commentId;
     return headers;
 }
 export const contextHeaders = (world, viewer) => headersFor(world, identityOf(world, viewer));
@@ -119,7 +127,8 @@ export const contextHeaders = (world, viewer) => headersFor(world, identityOf(wo
 export function applyContext(req, headers) {
     // Reddit's gateway reads the page's token to learn who's asking and doesn't hand it on: the app's server never
     // sees an Authorization header.
-    const dropped = (name) => name.startsWith("devvit-") || name === "authorization";
+    // Nor does anything of the emulator's own, which a framework that reads the raw list would otherwise be handed.
+    const dropped = (name) => name.startsWith("devvit-") || name.startsWith("x-emu-") || name === "authorization";
     for (const name of Object.keys(req.headers))
         if (dropped(name))
             delete req.headers[name];
@@ -160,7 +169,9 @@ export function bridgeContext(world, viewer, options) {
         // An app that asks to act as its user is taken to have been let. One that doesn't has nothing to consent to,
         // which Reddit gives as "unknown".
         appPermissionState: { requestedScopes: options.asUserScopes, grantedScopes: options.asUserScopes, consentStatus: options.asUserScopes.length ? CONSENT_GRANTED : CONSENT_NOT_ASKED },
-        shareParam: options.share ? { userData: options.share } : undefined,
+        shareParam: options.share !== undefined ? { userData: options.share } : undefined,
+        // What a promoted post's page renders the ad by, for an app that's an ad.
+        adPayload: options.ad && viewer.post?.adPayload ? { data: viewer.post.adPayload } : undefined,
         viewMode: IMMERSIVE_MODE[options.mode],
         startTime: Date.now(),
     };
@@ -176,11 +187,22 @@ export const requestMetadataOf = (sdk) => () => {
     }
 };
 /**
+ * The services whose answers are read here as Devvit reads what Reddit sends: every field there, and empty where
+ * nothing was said. An app sees that in what it's handed, a conversation's `participant` with nobody in it for one.
+ * The older services were each written out by hand to what Reddit answered, and are left as they are.
+ */
+const DECODED = new Set(["Widgets", "NewModmail", "PaymentsService"]);
+/**
  * Sets `globalThis.devvit` up as Devvit's runtime does, with `services` standing in for the platform's plugins.
  * `services` is asked for each time, so the world behind it can be rebuilt.
  */
 export function installPlatform(options) {
     const proxies = new Map();
+    /** What a call of a decoded service answers, read as Devvit reads what Reddit sends. */
+    const decoded = (definition, method, answer) => {
+        const read = Object.values(definition.methods ?? {}).find((one) => one.name === method)?.responseType?.fromJSON;
+        return typeof read === "function" ? read(answer) : answer;
+    };
     const use = (definition) => {
         let proxy = proxies.get(definition.name);
         if (!proxy) {
@@ -193,11 +215,16 @@ export function installPlatform(options) {
                     const implementation = service?.[method];
                     // The SDK leaves the request's metadata off a few calls, `redis.hLen` for one. Reddit knows whose
                     // request it is all the same, so those calls are told here.
-                    if (typeof implementation === "function")
-                        return (request, metadata) => implementation.call(service, request, metadata ?? options.metadata());
-                    return async () => {
+                    // Every call the app makes of the platform comes through here, and is noted to the run it's made in.
+                    if (typeof implementation === "function") {
+                        const call = (request, metadata) => called(definition.name, method, request, () => implementation.call(service, request, metadata ?? options.metadata()));
+                        if (!DECODED.has(definition.name))
+                            return call;
+                        return async (request, metadata) => decoded(definition, method, await call(request, metadata));
+                    }
+                    return async (request) => called(definition.name, method, request, () => {
                         throw notEmulated(definition.name, method);
-                    };
+                    });
                 },
             });
             proxies.set(definition.name, proxy);
@@ -207,9 +234,13 @@ export function installPlatform(options) {
     const global = globalThis;
     global.devvit = {
         ...global.devvit,
-        appConfig: options.appConfig,
+        get appConfig() {
+            return options.appConfig();
+        },
         compute: { platform: "node" },
-        settings: options.settings,
+        get settings() {
+            return options.settings();
+        },
         config: {
             assets: {},
             webviewAssets: {},
@@ -218,7 +249,7 @@ export function installPlatform(options) {
             uses: () => true,
             provides() { },
             addPermissions() { },
-            getPermissions: () => [{ asUserScopes: options.asUserScopes }],
+            getPermissions: () => [{ asUserScopes: options.asUserScopes() }],
             export: () => ({ hostname: "", provides: [], uses: [], permissions: [] }),
         },
     };
@@ -228,12 +259,15 @@ export function installPlatform(options) {
  * nothing, and the emulator hands it requests directly. That way the app's entry file runs as it is, with no port to
  * agree on and none left bound when the file is loaded again after an edit.
  */
-export function captureAppServer(onServer) {
+export function captureAppServer(onServer, alsoTheApps = () => false) {
     const createServer = http.createServer;
     http.createServer = function (...args) {
         const server = Reflect.apply(createServer, this, args);
-        // Only the app's server comes through Devvit's wrapper. Vite's and the emulator's own are left alone.
-        if (!/@devvit[\\/]server[\\/]/.test(new Error().stack ?? ""))
+        // Only the app's server comes through Devvit's wrapper. Vite's and the emulator's own are left alone. In a
+        // built bundle the wrapper is inside the bundle, with nothing of its own name left, so whoever loads one
+        // says which calls are the bundle's.
+        const stack = new Error().stack ?? "";
+        if (!/@devvit[\\/]server[\\/]/.test(stack) && !alsoTheApps(stack))
             return server;
         server.listen = ((...listenArgs) => {
             const listening = listenArgs.find((arg) => typeof arg === "function");
@@ -253,6 +287,26 @@ export function captureAppServer(onServer) {
     };
     // Modules that did `import { createServer } from "node:http"` see the replacement too.
     syncBuiltinESMExports();
+}
+/**
+ * Has Vite's module runner take a name from a CommonJS package as a bundler does. Devvit bundles the app's server, and
+ * a bundler hands `import { parse } from "regjsparser"` whatever `module.exports.parse` is. Node only finds the names
+ * it can read off a CommonJS file without running it, and Vite checks the same, so a package written another way
+ * (`module.exports = parser` at the end of a wrapper, say) loads on Reddit and failed here.
+ */
+export function importCommonJsAsBundled(runner) {
+    const processImport = runner.processImport?.bind(runner);
+    if (!processImport)
+        return;
+    runner.processImport = (exports, fetched, metadata) => {
+        const whole = exports?.default;
+        if (fetched?.type !== "commonjs" || !whole || (typeof whole !== "object" && typeof whole !== "function"))
+            return processImport(exports, fetched, metadata);
+        const missing = (metadata?.importedNames ?? []).filter((name) => !(name in exports) && name in whole);
+        if (!missing.length)
+            return processImport(exports, fetched, metadata);
+        return processImport({ ...Object.fromEntries(missing.map((name) => [name, whole[name]])), ...exports }, fetched, metadata);
+    };
 }
 /** The real `fetch`, for the emulator's own requests. */
 export const nativeFetch = globalThis.fetch;
@@ -358,4 +412,6 @@ export function watchServerFetch(rules) {
             throw new TypeError(text);
         }
     });
+    // What's said once is said once more after everything has been emptied, the log it was said in included.
+    return { forget: () => reported.clear() };
 }

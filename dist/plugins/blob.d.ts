@@ -1,6 +1,22 @@
 import { type Limits } from "../limits.ts";
 import type { World } from "../world.ts";
 import type { Metadata } from "./redis.ts";
+type Stored = {
+    bytes: Buffer;
+    type: string;
+    etag: string;
+    at: number;
+    meta: Record<string, string>;
+};
+type Upload = {
+    key: string;
+    type: string;
+    meta: Record<string, string>;
+    parts: Map<number, {
+        bytes: Buffer;
+        etag: string;
+    }>;
+};
 export declare function createBlob(world: World, limits?: Limits): {
     service: {
         GetConfig(_req: unknown, metadata?: Metadata): Promise<{
@@ -26,6 +42,17 @@ export declare function createBlob(world: World, limits?: Limits): {
         type: string;
         at: number;
     }[];
+    /** Everything stored and every upload under way, as they're held. A copy of it is for `load`. */
+    state: () => {
+        objects: Map<string, Stored>;
+        uploads: Map<string, Upload>;
+    };
+    /** Makes storage hold a copy of what `state` gave. */
+    load(state: {
+        objects: Map<string, Stored>;
+        uploads: Map<string, Upload>;
+    }): void;
     clear(): void;
 };
 export type Blob = ReturnType<typeof createBlob>;
+export {};

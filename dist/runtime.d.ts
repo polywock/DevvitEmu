@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import http from "node:http";
-import type { Post, User, World } from "./world.ts";
+import type { Comment, Post, User, World } from "./world.ts";
 /**
  * The seams Devvit itself uses, filled in by the emulator rather than Reddit:
  *
@@ -11,10 +11,14 @@ import type { Post, User, World } from "./world.ts";
  *
  * So the app's real `@devvit/web` code runs untouched on both sides.
  */
-/** Who a request or a page belongs to: a user (or nobody, when logged out) looking at a post (or none). */
+/**
+ * Who a request or a page belongs to: a user (or nobody, when logged out) looking at a post (or none). A menu item on a
+ * comment, and a form it opens, are about that comment too.
+ */
 export type Viewer = {
     user: User | undefined;
     post: Post | undefined;
+    comment?: Comment | undefined;
 };
 /**
  * Who a request is from and where, in the plain terms Reddit puts it in: ids and names. A `Viewer` is the usual way to
@@ -30,6 +34,8 @@ export type Identity = {
     postId: string | undefined;
     postAuthorId: string | undefined;
     postData: unknown;
+    /** The comment a menu item was chosen on, and a form it opened is about. */
+    commentId?: string | undefined;
     subredditId: string;
     subredditName: string;
 };
@@ -39,6 +45,7 @@ export declare function viewerFromClaims(world: World, claims: {
     u?: string | null;
     n?: string | null;
     p?: string | null;
+    c?: string | null;
 } | undefined): Viewer;
 export declare function viewerFromToken(world: World, token: string | undefined): Viewer | undefined;
 /** The subreddit a page's token says its request is for, by name. */
@@ -59,6 +66,7 @@ export declare function bridgeContext(world: World, viewer: Viewer, options: {
     asUserScopes: number[];
     share?: string | undefined;
     experiments?: Record<string, string> | undefined;
+    ad?: boolean;
 }): object;
 type Service = Record<string, unknown>;
 /** Reads the metadata of the request Devvit is handling just now, from the SDK's own `context`. None outside a request. */
@@ -73,9 +81,10 @@ export declare function installPlatform(options: {
     services: () => Record<string, Service>;
     /** The metadata of the request being handled, for the calls the SDK makes without any. */
     metadata: () => unknown;
-    appConfig: unknown;
-    asUserScopes: number[];
-    settings: {
+    /** devvit.json as Devvit reads it, the scopes the app may act as its user in, and its settings, each asked for as it's needed. */
+    appConfig: () => unknown;
+    asUserScopes: () => number[];
+    settings: () => {
         app: unknown[];
         installation: unknown[];
     };
@@ -85,7 +94,16 @@ export declare function installPlatform(options: {
  * nothing, and the emulator hands it requests directly. That way the app's entry file runs as it is, with no port to
  * agree on and none left bound when the file is loaded again after an edit.
  */
-export declare function captureAppServer(onServer: (server: http.Server) => void): void;
+export declare function captureAppServer(onServer: (server: http.Server) => void, alsoTheApps?: (stack: string) => boolean): void;
+/**
+ * Has Vite's module runner take a name from a CommonJS package as a bundler does. Devvit bundles the app's server, and
+ * a bundler hands `import { parse } from "regjsparser"` whatever `module.exports.parse` is. Node only finds the names
+ * it can read off a CommonJS file without running it, and Vite checks the same, so a package written another way
+ * (`module.exports = parser` at the end of a wrapper, say) loads on Reddit and failed here.
+ */
+export declare function importCommonJsAsBundled(runner: {
+    processImport?: (exports: any, fetched: any, metadata: any) => any;
+}): void;
 /** The real `fetch`, for the emulator's own requests. */
 export declare const nativeFetch: typeof fetch;
 /**
@@ -115,5 +133,7 @@ export type FetchRules = {
  * Holds the app's `fetch` to Reddit's rules: only https, only the hosts devvit.json names, and not for longer than
  * Reddit waits. A request it wouldn't make fails here the same way, rather than working until the app is uploaded.
  */
-export declare function watchServerFetch(rules: FetchRules): void;
+export declare function watchServerFetch(rules: FetchRules): {
+    forget(): void;
+};
 export {};

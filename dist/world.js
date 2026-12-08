@@ -1,5 +1,47 @@
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
+import { whenOf } from "./clock.js";
+import { clearRuns, didThis, newRuns, runNow } from "./runs.js";
+const PROFILE_KEYS = ["linkKarma", "commentKarma", "displayName", "about", "nsfw", "socialLinks", "verifiedEmail", "premium", "admin", "suspended", "shadowbanned", "deleted"];
+/**
+ * How a subreddit is set up, by the names Reddit's API has for each part, as one that nobody had changed much was
+ * found: a private one, which is why posting is kept to those approved and video isn't taken.
+ */
+export const SUBREDDIT_SETTINGS = {
+    acceptFollowers: true,
+    allOriginalContent: false,
+    allowChatPostCreation: false,
+    allowDiscovery: true,
+    allowGalleries: true,
+    allowImages: true,
+    allowPolls: true,
+    allowPredictionContributors: false,
+    allowPredictions: false,
+    allowPredictionsTournament: false,
+    allowTalks: false,
+    allowVideogifs: true,
+    allowVideos: false,
+    isChatPostFeatureEnabled: false,
+    collectionsEnabled: false,
+    isCrosspostableSubreddit: true,
+    emojisEnabled: false,
+    eventPostsEnabled: false,
+    linkFlairEnabled: false,
+    originalContentTagEnabled: false,
+    restrictCommenting: false,
+    restrictPosting: true,
+    shouldArchivePosts: false,
+    spoilersEnabled: true,
+    wikiEnabled: true,
+    submissionType: "any",
+    allowedMediaInComments: ["giphy", "static", "animated", "expression", "video"],
+    userFlairEnabledInSr: true,
+    canAssignUserFlair: false,
+    canAssignLinkFlair: false,
+};
+/** A modmail conversation's state, as Reddit numbers it. */
+export const MODMAIL_STATE = { new: 0, inprogress: 1, archived: 2 };
+const LOG_KEPT = 2000;
 /**
  * The part of a post's address that's made from its title, as Reddit makes it: spaces become underscores, whatever
  * else isn't a letter or a digit is dropped, and past fifty characters it's cut at a word. "A probe's post: made!"
@@ -21,31 +63,99 @@ const slug = (title) => {
 export const subredditIdFor = (name) => `t5_emu${name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .slice(0, 12)}`;
-export const newReddit = () => ({ seq: { post: 0, comment: 0, media: 0, log: 0 }, ids: new Map(), log: [], wikis: new Map(), places: new Map() });
+    .replace(/^_+|_+$/g, "")}`;
+/** The version an app is in a Reddit that started empty. */
+export const FIRST_VERSION = "0.0.0-emu";
+export const newReddit = () => ({ seq: { post: 0, comment: 0, media: 0, log: 0 }, ids: new Map(), log: [], runs: newRuns(), wikis: new Map(), places: new Map(), version: FIRST_VERSION });
+/** What subreddits share, as it's held: everything but which subreddits there are, which is what holds it. */
+export const redditState = (reddit) => ({ seq: reddit.seq, ids: reddit.ids, log: reddit.log, runs: reddit.runs, wikis: reddit.wikis, version: reddit.version });
+/** Empties what subreddits share, and then each of them, in the order they were made, which is the order they're dressed in. */
+export function resetReddit(reddit) {
+    reddit.log.length = 0;
+    clearRuns(reddit.runs);
+    reddit.wikis.clear();
+    reddit.ids.clear();
+    Object.assign(reddit.seq, { post: 0, comment: 0, media: 0, log: 0 });
+    reddit.version = FIRST_VERSION;
+    for (const world of reddit.places.values())
+        world.empty();
+}
+/** Makes `reddit` hold a copy of what `redditState` gave, made by whoever copied it. */
+export const loadReddit = (reddit, state) => {
+    for (const [key, value] of Object.entries(state))
+        reddit[key] = fillInto(reddit[key], value);
+};
+/**
+ * Makes `target` hold what `value` does, and gives back what the field should be: `target` itself where it's a Map,
+ * a Set, a list or an object, which others may hold on to, and `value` where it's a number, a string or nothing.
+ */
+export function fillInto(target, value) {
+    if (target instanceof Map) {
+        target.clear();
+        for (const [key, item] of value)
+            target.set(key, item);
+    }
+    else if (target instanceof Set) {
+        target.clear();
+        for (const item of value)
+            target.add(item);
+    }
+    else if (Array.isArray(target)) {
+        target.length = 0;
+        for (const item of value)
+            target.push(item);
+    }
+    else if (target && typeof target === "object" && value && typeof value === "object") {
+        for (const key of Object.keys(target))
+            delete target[key];
+        Object.assign(target, value);
+    }
+    else
+        return value;
+    return target;
+}
+/** EventEmitter's own fields, what a world is made as, and what it shares with other subreddits through its `Reddit`. */
+const NOT_STATE = new Set(["_events", "_eventsCount", "_maxListeners", "appName", "appVersion", "app", "log", "runs", "wikis"]);
+/** Where Reddit keeps a subreddit's pictures. */
+export const STYLES_HOST = "styles.redditmedia.com";
 /** Reddit's state, as much of it as a Devvit app can see or change: one subreddit, its users, posts and comments. */
 export class World extends EventEmitter {
     /** Changes whenever the world is rebuilt, so pages can tell their saved state belongs to an older one. */
     runId = Date.now().toString(36);
     appName;
-    appVersion = "0.0.0-emu";
+    /** The app's version, which every subreddit shares. */
+    get appVersion() {
+        return this.#reddit.version;
+    }
     /** Whether the app is installed on this subreddit. Where it isn't, the subreddit is only there to be read. */
     app;
-    /** `type` is who Reddit lets in. A test may change it, and `reset` puts back what the subreddit was made as. */
+    /**
+     * `type` is who Reddit lets in. A test may change it, and `reset` puts back what the subreddit was made as, and
+     * how it was dressed: its title, its description, and the addresses of its icon and banner, and its colours,
+     * each empty where it isn't.
+     */
     subreddit;
+    /** How the subreddit is set up, which `subreddit.updateSettings` changes a little of. */
+    settings = structuredClone(SUBREDDIT_SETTINGS);
     users = new Map();
     posts = new Map();
     comments = new Map();
     media = new Map();
     subscribers = new Set();
     notificationOptIns = new Set();
+    /** What the app sent with `notifications.enqueue`, to each, and whether they'd opted in then, which Reddit delivers only to. */
     notifications = [];
+    /** The post the app has badged in Reddit's games drawer, and until when, where it has: one at a time. */
+    gameBadge;
     /** The activity log: the app's, so one for every subreddit it's installed on. */
     log;
+    /** The runs of the app's server, which are the app's too. */
+    runs;
     /** Who's banned, muted, approved to post and so on: for each list, the users on it. */
     standings = new Map();
     removalReasons = new Map();
+    /** What each moderator may do, by id, where an app has narrowed it from everything. */
+    modPermissions = new Map();
     /**
      * Every subreddit's wiki there's any of, by the subreddit's name in small letters. Each is its pages, a page
      * under which wiki it's in and its name: `v1:config/automod`. This subreddit's is `wiki`. Another's is there
@@ -63,56 +173,155 @@ export class World extends EventEmitter {
     highlights = [];
     /** The subreddit's rules, in the order moderators have them, which is each one's `priority`. */
     rules = [];
+    /** The sidebar's widgets, top to bottom. A subreddit starts with the one that shows its rules. */
+    widgets = [];
+    /** The subreddit's modmail, oldest first. */
+    modmail = [];
+    /** What's been bought from the app here, oldest first. */
+    orders = [];
     flairTemplates = new Map();
     /** Each user's flair in the subreddit. */
     userFlair = new Map();
     /** Every private message sent, oldest first. */
     messages = [];
+    /**
+     * Who has voted on what, and which way: 1 up, -1 down, 0 a vote taken back, by the post's or comment's id and the
+     * voter's, as `<thing> <user>`. Its author has upvoted it unless this says otherwise.
+     */
+    votes = new Map();
     /** Every message the app has sent with `realtime.send`, oldest first, for a test to look at. */
     realtime = [];
+    #reddit;
     #seq;
     #ids;
     #changeQueued = false;
     #changes = new Set();
     #type;
     #places;
+    #look;
     constructor(options) {
         super();
         const reddit = options.reddit ?? newReddit();
+        this.#reddit = reddit;
         this.log = reddit.log;
+        this.runs = reddit.runs;
         this.wikis = reddit.wikis;
         this.#seq = reddit.seq;
         this.#ids = reddit.ids;
         this.#places = reddit.places;
+        // Redis, the request's context and the shell all tell subreddits apart by id, so two can't have one.
+        const twin = [...reddit.places.values()].find((other) => other.subreddit.id === subredditIdFor(options.subreddit) && other.subreddit.name.toLowerCase() !== options.subreddit.toLowerCase());
+        if (twin)
+            throw new Error(`r/${options.subreddit} and r/${twin.subreddit.name} would be given the same id here, ${twin.subreddit.id}, since an id is made from a name's letters and digits. Name one of them otherwise.`);
         reddit.places.set(options.subreddit.toLowerCase(), this);
         this.app = options.app ?? true;
         this.appName = options.appName;
         // It was there before the app was: a month, say.
         // Private unless it's said, as the subreddit a playtest makes is.
         this.#type = options.type ?? "private";
-        this.subreddit = { id: subredditIdFor(options.subreddit), name: options.subreddit, createdAt: Date.now() - 30 * 86_400_000, type: this.#type };
+        this.#look = options.look ?? {};
+        this.subreddit = { id: subredditIdFor(options.subreddit), name: options.subreddit, createdAt: Date.now() - 30 * 86_400_000, type: this.#type, description: "", title: "", icon: "", banner: "", mobileBanner: "", baseColor: "", keyColor: "", pinnedColor: "", bannerBackgroundColor: "" };
+        this.#dress();
+        this.widgets.push(this.#rulesWidget());
         this.setMaxListeners(100);
         // Whatever a moderator does is in the log, whoever asks for it to be done.
         this.on("moderated", (done) => {
             this.modLog.push({ id: `ModAction_${randomUUID()}`, at: Date.now(), action: done.action, moderator: done.moderator, post: done.post, comment: done.comment, user: done.user, details: done.details });
+            // Done in a run of the app's server, it's the app's doing, and part of what that run did. A moderator's
+            // own is in the moderation log, where Reddit shows it.
+            if (!runNow(this.runs))
+                return;
+            const to = done.user ? `u/${done.user.name}` : done.comment ? `a comment by u/${done.comment.authorName} (${done.comment.id})` : done.post ? `"${done.post.title}" (${done.post.id})` : `r/${this.subreddit.name}`;
+            this.record("reddit", `u/${done.moderator.name} moderated ${to}: ${done.action}${done.details ? `, ${done.details}` : ""}`);
         });
     }
-    /** Empties the world. Whoever built it adds the users back. */
+    #rulesWidget() {
+        return { id: `widget_rules-${this.subreddit.id.slice(3)}`, kind: "subreddit-rules", shortName: "Rules", styles: { backgroundColor: "", headerColor: "" } };
+    }
+    /**
+     * What the world holds, as it holds it: every field of its own, so one added later is in it without being listed
+     * here. A copy of it is for `load`, on another world made the same way.
+     */
+    state() {
+        // A function put on it, as the emulator puts its own `emit` to run each event in its subreddit, is how it works, not what it holds.
+        return Object.fromEntries(Object.entries(this).filter(([key, value]) => !NOT_STATE.has(key) && typeof value !== "function"));
+    }
+    /** Makes the world hold a copy of what `state` gave, made by whoever copied it. */
+    load(state) {
+        const fields = this;
+        for (const [key, value] of Object.entries(state))
+            fields[key] = fillInto(fields[key], value);
+        // A copy of a file's bytes is a Uint8Array, which has to be a Buffer again to be read as one.
+        for (const item of this.media.values())
+            if (item.bytes && !Buffer.isBuffer(item.bytes))
+                item.bytes = Buffer.from(item.bytes);
+        this.changed();
+    }
+    /**
+     * Empties Reddit: this subreddit, every other there is on the same Reddit, and what they share. They're emptied
+     * together because they're dressed together afterwards, each picture taking the next id in line. Whoever built
+     * them adds the users back.
+     */
     reset() {
+        resetReddit(this.#reddit);
+    }
+    /** The next id in line for a post, past any a seed gave a post of its own. */
+    #nextPostId() {
+        for (;;) {
+            const id = `t3_emu${(++this.#seq.post).toString(36).padStart(3, "0")}`;
+            if (![...this.#places.values()].some((place) => place.posts.has(id)))
+                return id;
+        }
+    }
+    /** Empties this subreddit alone, and dresses it again. What it shares with the others is `resetReddit`'s to empty first. */
+    empty() {
         this.runId = Date.now().toString(36);
         this.subreddit.type = this.#type;
-        for (const store of [this.users, this.posts, this.comments, this.media, this.subscribers, this.notificationOptIns, this.flairTemplates, this.userFlair, this.standings, this.removalReasons, this.wikis, this.#ids])
+        Object.assign(this.settings, structuredClone(SUBREDDIT_SETTINGS));
+        for (const store of [this.users, this.posts, this.comments, this.media, this.subscribers, this.notificationOptIns, this.flairTemplates, this.userFlair, this.standings, this.removalReasons, this.votes, this.modPermissions])
             store.clear();
         this.messages.length = 0;
         this.highlights.length = 0;
         this.rules.length = 0;
+        this.widgets.splice(0, this.widgets.length, this.#rulesWidget());
+        this.modmail.length = 0;
+        this.orders.length = 0;
         this.modNotes.length = 0;
         this.modLog.length = 0;
         this.notifications.length = 0;
+        this.gameBadge = undefined;
         this.realtime.length = 0;
-        this.log.length = 0;
-        Object.assign(this.#seq, { post: 0, comment: 0, media: 0, log: 0 });
+        this.#dress();
         this.changed();
+    }
+    /**
+     * Dresses the subreddit as it was made to be, again after a reset. A picture given as a file is kept as an upload
+     * is, at an address of the shape Reddit gave a subreddit's pictures, on its styles host:
+     * `https://styles.redditmedia.com/<subreddit id>/styles/communityIcon_<id>.png`. The emulator answers for that
+     * host, to an app's page and server and the shell alike.
+     */
+    #dress() {
+        const look = this.#look;
+        const address = (picture, field) => {
+            if (!picture)
+                return "";
+            if (typeof picture === "string")
+                return picture;
+            const kept = this.addMedia({ type: "image", contentType: picture.contentType, bytes: picture.bytes, source: "subreddit" });
+            const extension = { "image/jpeg": "jpg", "image/svg+xml": "svg" }[picture.contentType] ?? picture.contentType.split("/")[1] ?? "png";
+            return `https://${STYLES_HOST}/${this.subreddit.id}/styles/${field}_${kept.id}.${extension}`;
+        };
+        Object.assign(this.subreddit, {
+            title: look.title ?? "",
+            description: look.description ?? "",
+            icon: address(look.icon, "communityIcon"),
+            banner: address(look.banner, "bannerBackgroundImage"),
+            mobileBanner: address(look.mobileBanner, "mobileBannerImage"),
+            baseColor: look.baseColor ?? "",
+            keyColor: look.keyColor ?? "",
+            pinnedColor: look.pinnedColor ?? "",
+            bannerBackgroundColor: look.bannerBackgroundColor ?? "",
+        });
     }
     /** Tells the shell to refresh, and which part of what it shows. Many changes in one tick make one event. */
     changed(what = "state") {
@@ -127,11 +336,21 @@ export class World extends EventEmitter {
             this.emit("change", changes);
         });
     }
-    record(kind, text, detail) {
+    /**
+     * Puts a line in the activity log. It's the doing of whichever run of the app's server is going on, if one is.
+     * `answered` is the run a line is only the answer of, which is that run's and isn't counted as something it did.
+     */
+    record(kind, text, detail, answered) {
         const shown = detail === undefined ? undefined : typeof detail === "string" ? detail : JSON.stringify(detail, null, 2);
-        this.log.push({ id: ++this.#seq.log, at: Date.now(), kind, text, detail: shown });
-        if (this.log.length > 300)
-            this.log.splice(0, this.log.length - 300);
+        const run = answered ?? runNow(this.runs);
+        if (run && !answered)
+            didThis(run, text);
+        this.log.push({ id: ++this.#seq.log, at: Date.now(), kind, text, detail: shown, run: run?.id });
+        if (answered)
+            answered.answer = this.#seq.log;
+        // Enough to hold what the runs that are kept did: a line or two to a run.
+        if (this.log.length > LOG_KEPT)
+            this.log.splice(0, this.log.length - LOG_KEPT);
         this.changed("log");
     }
     // Users
@@ -140,7 +359,12 @@ export class World extends EventEmitter {
         return (idOrName.startsWith("t2_") ? idOrName : `t2_${idOrName.toLowerCase().replace(/[^a-z0-9_]/g, "")}`);
     }
     addUser(input) {
-        const id = this.userId(input.id ?? input.name);
+        let id = this.userId(input.id ?? input.name);
+        // An id is made of a name's letters, digits and underscores, so two names Reddit tells apart, `some-user` and
+        // `someuser`, would come to one. The second is given the next that's free.
+        const named = (other) => !other || input.id !== undefined || other.name.toLowerCase() === input.name.toLowerCase();
+        for (let twin = 2; !named(this.users.get(id)); twin++)
+            id = `${this.userId(input.name)}_${twin}`;
         const existing = this.users.get(id);
         if (existing) {
             if (input.listed)
@@ -154,15 +378,43 @@ export class World extends EventEmitter {
             name: input.name,
             moderator: input.moderator ?? false,
             snoovatar: input.snoovatar,
-            createdAt: Date.now() - 400 * 86_400_000,
+            createdAt: input.createdAt === undefined ? Date.now() - 400 * 86_400_000 : whenOf(input.createdAt, `u/${input.name}'s createdAt`),
             loid: `emu${id.slice(3)}loid`,
             app: input.app ?? false,
             listed: input.listed ?? false,
         };
+        const profile = Object.fromEntries(PROFILE_KEYS.filter((key) => input[key] !== undefined).map((key) => [key, input[key]]));
+        // An app's account has a profile with the app's title on it, which is what its `displayName` reads. Here that's its name.
+        if (input.app)
+            profile.displayName ??= input.name;
+        if (Object.keys(profile).length)
+            user.profile = profile;
         this.users.set(id, user);
         if (user.listed)
             this.changed();
         return user;
+    }
+    /**
+     * Changes what someone's profile says, as Reddit would answer from then on. A field given as `undefined` goes back
+     * to what an account nobody dressed up has. Fields not given are left as they are.
+     */
+    updateUser(user, changes) {
+        if (changes.createdAt !== undefined)
+            user.createdAt = +changes.createdAt;
+        const profile = { ...user.profile };
+        for (const key of PROFILE_KEYS) {
+            if (!(key in changes))
+                continue;
+            if (changes[key] === undefined)
+                delete profile[key];
+            else
+                profile[key] = changes[key];
+        }
+        if (Object.keys(profile).length)
+            user.profile = profile;
+        else
+            delete user.profile;
+        this.changed();
     }
     get appUser() {
         for (const user of this.users.values())
@@ -195,12 +447,12 @@ export class World extends EventEmitter {
         const post = this.posts.get(comment.postId);
         return `${post ? this.permalink(post) : `/r/${this.subreddit.name}/comments/${comment.postId.slice(3)}/_/`}${comment.id.slice(3)}/`;
     }
-    createPost(input) {
+    createPost(input, making = {}) {
         const { author, ...rest } = input;
         if (rest.id && this.posts.has(rest.id))
             throw new Error(`There's already a post with the id ${rest.id}`);
         const post = {
-            id: rest.id ?? `t3_emu${(++this.#seq.post).toString(36).padStart(3, "0")}`,
+            id: rest.id ?? this.#nextPostId(),
             authorId: author.id,
             authorName: author.name,
             createdAt: Date.now(),
@@ -228,12 +480,12 @@ export class World extends EventEmitter {
             removalReason: undefined,
             subredditName: this.subreddit.name,
             subredditId: this.subreddit.id,
-            label: undefined,
             ...rest,
         };
         this.posts.set(post.id, post);
         this.changed();
-        this.emit("post:created", post);
+        if (!making.quietly)
+            this.emit("post:created", post);
         return post;
     }
     post(id) {
@@ -241,18 +493,9 @@ export class World extends EventEmitter {
             return undefined;
         return this.posts.get((id.startsWith("t3_") ? id : `t3_${id}`));
     }
-    /** A post by its id, with or without `t3_`, or by the label a seed gave it. */
-    findPost(idOrLabel) {
-        if (!idOrLabel)
-            return undefined;
-        const byId = this.post(idOrLabel);
-        if (byId)
-            return byId;
-        const wanted = idOrLabel.toLowerCase();
-        for (const post of this.posts.values())
-            if (post.label?.toLowerCase() === wanted)
-                return post;
-        return undefined;
+    /** A post by its id, with or without `t3_`. */
+    findPost(id) {
+        return id ? this.post(id) : undefined;
     }
     deletePost(post) {
         if (post.deleted)
@@ -275,7 +518,7 @@ export class World extends EventEmitter {
             .sort((a, b) => Number(b.stickied) - Number(a.stickied) || (a.stickied && b.stickied ? top(a) - top(b) : 0) || b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1));
     }
     // Comments
-    createComment(input) {
+    createComment(input, making = {}) {
         const parent = input.parentId.startsWith("t1_") ? this.comments.get(input.parentId) : undefined;
         const postId = input.postId ?? parent?.postId ?? input.parentId;
         const comment = {
@@ -292,17 +535,18 @@ export class World extends EventEmitter {
             locked: false,
             removed: false,
             deleted: false,
-            score: 1,
+            score: input.score ?? 1,
             reports: [],
             approved: false,
             spam: false,
-            edited: false,
+            edited: input.edited ?? false,
             filtered: false,
             removalReason: undefined,
         };
         this.comments.set(comment.id, comment);
         this.changed();
-        this.emit("comment:created", comment);
+        if (!making.quietly)
+            this.emit("comment:created", comment);
         return comment;
     }
     comment(id) {
@@ -345,14 +589,67 @@ export class World extends EventEmitter {
         this.changed();
         this.emit("post:marked", post, what, by);
     }
-    /** Reports a post or comment. Reddit doesn't say who reported, so neither does this. */
-    report(thing, reason) {
-        thing.reports.push(reason);
+    /**
+     * Reports something. A moderator's report, which is what the app's own is, is said apart from everybody else's,
+     * and a second from the same moderator adds nothing: on Reddit the app reported a post twice and it read back
+     * with one report, the first reason, among the moderators'. Whether somebody else's second counts wasn't asked.
+     */
+    report(thing, reason, by) {
+        if (by?.moderator) {
+            const made = (thing.modReports ??= []);
+            if (!made.some((one) => one.by === by.name))
+                made.push({ reason, by: by.name });
+        }
+        else
+            thing.reports.push(reason);
         this.changed();
         if ("postId" in thing)
             this.emit("comment:reported", thing, reason);
         else
             this.emit("post:reported", thing, reason);
+    }
+    /**
+     * Votes on a post or a comment as somebody: up, down, or with 0 taking their vote back. The score moves by the
+     * difference, as Reddit's does. Nothing is sent to the app: Reddit has no trigger for a vote.
+     */
+    vote(thing, user, direction) {
+        const was = this.voteOf(thing, user.id);
+        if (was === direction)
+            return;
+        this.votes.set(`${thing.id} ${user.id}`, direction);
+        thing.score += direction - was;
+        this.changed();
+    }
+    /** How somebody has voted on something. Its author upvoted it from the start, which is the score of 1 it's made with. */
+    voteOf(thing, userId) {
+        return this.votes.get(`${thing.id} ${userId}`) ?? (userId === thing.authorId ? 1 : 0);
+    }
+    /** How many reports there are of something: everybody's and the moderators'. */
+    reportCount(thing) {
+        return thing.reports.length + (thing.modReports?.length ?? 0);
+    }
+    /** Whether something is waiting on a moderator: held back by AutoModerator, or reported and not yet dealt with. */
+    inModQueue(thing) {
+        return this.inQueue("modqueue", thing);
+    }
+    /**
+     * Whether something is in one of the mod queues, as Reddit has them and `getModQueue` and the rest read them:
+     * waiting on a moderator, reported, removed, edited, or a post nobody has approved or removed. Deleted things are
+     * in none of them.
+     */
+    inQueue(queue, thing) {
+        if (thing.deleted)
+            return false;
+        const reported = this.reportCount(thing) > 0 && !thing.approved && !thing.removed;
+        if (queue === "modqueue")
+            return thing.filtered || reported;
+        if (queue === "reports")
+            return reported;
+        if (queue === "spam")
+            return thing.removed;
+        if (queue === "edited")
+            return thing.edited && !thing.removed;
+        return !("postId" in thing) && !thing.approved && !thing.removed;
     }
     /**
      * Does something only a moderator can, and puts it in the moderation log. The actions are the log's own names
@@ -363,14 +660,20 @@ export class World extends EventEmitter {
         if (kind === "remove" || kind === "spam") {
             thing.removed = true;
             thing.removedById = moderator.id;
+            thing.removedAt = Date.now();
             thing.spam = kind === "spam";
             thing.approved = false;
+            thing.approvedAt = undefined;
+            thing.approvedById = undefined;
             thing.filtered = false;
         }
         else if (kind === "approve") {
             thing.removed = false;
             thing.removedById = undefined;
+            thing.removedAt = undefined;
             thing.approved = true;
+            thing.approvedAt = Date.now();
+            thing.approvedById = moderator.id;
             thing.spam = false;
             thing.filtered = false;
         }
@@ -399,6 +702,37 @@ export class World extends EventEmitter {
         this.#ids.set(kind, next);
         return `emu${next.toString(36).padStart(3, "0")}`;
     }
+    /** Makes a flair template, with its own id if it's given one. */
+    addFlairTemplate(input) {
+        const template = {
+            id: input.id || randomUUID(),
+            type: input.type === "user" ? "USER_FLAIR" : "LINK_FLAIR",
+            text: input.text,
+            textColor: input.textColor || "dark",
+            backgroundColor: input.backgroundColor || "transparent",
+            allowableContent: input.allowableContent || "all",
+            modOnly: !!input.modOnly,
+            maxEmojis: input.maxEmojis ?? 10,
+            textEditable: !!input.textEditable,
+        };
+        this.flairTemplates.set(template.id, template);
+        this.changed();
+        return template;
+    }
+    /**
+     * A flair from one of the subreddit's templates, or spelled out, or with nothing given, none. A template the
+     * subreddit doesn't have is refused. That wasn't asked of Reddit, but a template id is a subreddit's own: one an
+     * app names in its code is one somebody made there, and here it has to be made too.
+     */
+    flairFrom(templateId, given = {}) {
+        const template = templateId ? this.flairTemplates.get(templateId) : undefined;
+        if (templateId && !template)
+            throw new Error(`devvit-emu: r/${this.subreddit.name} has no flair template ${templateId}. If it's one the subreddit has on Reddit, make it here too: emu.createFlairTemplate({ id: "${templateId}", text: "…" }) in the seed.`);
+        const text = given.text || template?.text || "";
+        if (!text && !given.cssClass && !template)
+            return undefined;
+        return { text, cssClass: given.cssClass || "", templateId: template?.id ?? "", backgroundColor: given.backgroundColor || template?.backgroundColor || "", textColor: given.textColor || template?.textColor || "dark" };
+    }
     /** Sets, changes or clears a post's flair. Moderators' doing, so it's in the moderation log too. */
     setPostFlair(post, flair, by) {
         post.flair = flair;
@@ -407,6 +741,17 @@ export class World extends EventEmitter {
         // Flair on one's own post isn't moderation, and Reddit sends no word of it as such.
         if (by.id !== post.authorId)
             this.emit("moderated", { action: "editflair", moderator: by, post });
+    }
+    /**
+     * A user's flair as somebody gives it with only its text and CSS class: the colours it had are kept, and with
+     * neither, it's taken away.
+     */
+    flairGiven(user, given) {
+        const text = String(given?.text ?? "").trim();
+        const cssClass = String(given?.cssClass ?? "").trim();
+        if (!text && !cssClass)
+            return undefined;
+        return { templateId: "", backgroundColor: "transparent", textColor: "dark", ...this.userFlair.get(user.id), text, cssClass };
     }
     /** Sets, changes or clears a user's flair in the subreddit. */
     setUserFlair(user, flair, by) {
@@ -512,15 +857,115 @@ export class World extends EventEmitter {
     }
     /** Sends a private message. Nobody is told; it's in the recipient's inbox, and the activity log. */
     sendMessage(input) {
-        const message = { id: `t4_${this.nextId("message")}`, from: input.from, fromId: input.fromId, to: input.to, subject: input.subject, body: input.body, at: Date.now(), read: false };
+        const message = { id: `t4_${this.nextId("message")}`, from: input.from, fromId: input.fromId, to: input.to, subject: input.subject, body: input.body, at: Date.now(), read: false, ...(input.conversationId ? { conversationId: input.conversationId } : {}) };
         this.messages.push(message);
         this.record("reddit", `${input.from.startsWith("r/") ? input.from : `u/${input.from}`} messaged u/${input.to}: ${input.subject}`, input.body);
         return message;
     }
+    // Modmail, as a person writes it. What the app writes is the modmail plugin's.
+    /** Somebody who isn't a moderator writes to the subreddit's moderators, which starts a conversation with them. */
+    writeToModerators(user, subject, body) {
+        const now = Date.now();
+        const id = this.nextId("modmail");
+        const message = { id: this.nextId("modmail"), authorId: user.id, body, at: now, internal: false, as: "participant_user", hidden: false };
+        const conversation = { id, subject, type: "sr_user", auto: false, participantId: user.id, messages: [message], actions: [], state: MODMAIL_STATE.new, highlighted: false, unreadSince: now, updatedAt: now, lastUserAt: now, lastModAt: undefined };
+        this.modmail.push(conversation);
+        this.record("info", `u/${user.name} wrote to the moderators: ${subject}`, body);
+        this.changed();
+        this.emit("modmail", conversation, message);
+        return conversation;
+    }
+    /**
+     * Writes in a conversation: as whoever it's with, or as a moderator, who can write a note only moderators see. A
+     * moderator's answer reaches whoever it's with as a message from the subreddit, as the app's does. What Reddit does
+     * to an archived conversation that's answered wasn't asked: here it's back in progress.
+     */
+    answerModmail(conversation, by, body, internal = false) {
+        const now = Date.now();
+        const theirs = conversation.participantId === by.id;
+        // Among the moderators, everything is for moderators only.
+        const note = !theirs && (conversation.type === "internal" || internal);
+        const message = { id: this.nextId("modmail"), authorId: by.id, body, at: now, internal: note, as: theirs ? "participant_user" : "moderator", hidden: false };
+        conversation.messages.push(message);
+        conversation.updatedAt = now;
+        if (theirs) {
+            conversation.lastUserAt = conversation.unreadSince = now;
+            if (conversation.state === MODMAIL_STATE.archived)
+                conversation.state = MODMAIL_STATE.inprogress;
+        }
+        else {
+            conversation.lastModAt = now;
+            if (conversation.state === MODMAIL_STATE.new && conversation.type !== "internal")
+                conversation.state = MODMAIL_STATE.inprogress;
+            const to = this.userById(conversation.participantId);
+            if (to && !note)
+                this.sendMessage({ from: `r/${this.subreddit.name}`, to: to.name, subject: `re: ${conversation.subject}`, body, conversationId: conversation.id });
+        }
+        this.record("info", `u/${by.name} ${note ? "wrote a moderators' note" : "answered"} in modmail: ${conversation.subject}`, body);
+        this.changed();
+        this.emit("modmail", conversation, message);
+        return message;
+    }
+    /**
+     * The moderators write to somebody, as one does from Mod Mail or with a removal reason: a conversation with them,
+     * which they find in their inbox. `hidden` is sent as the subreddit, with nobody's name on it.
+     */
+    writeAsModerators(by, to, subject, body, hidden) {
+        const now = Date.now();
+        const message = { id: this.nextId("modmail"), authorId: by.id, body, at: now, internal: false, as: "moderator", hidden };
+        const conversation = { id: this.nextId("modmail"), subject, type: "sr_user", auto: false, participantId: to.id, messages: [message], actions: [], state: MODMAIL_STATE.inprogress, highlighted: false, unreadSince: undefined, updatedAt: now, lastUserAt: undefined, lastModAt: now };
+        this.modmail.push(conversation);
+        this.sendMessage({ from: `r/${this.subreddit.name}`, to: to.name, subject, body, conversationId: conversation.id });
+        this.changed();
+        return conversation;
+    }
+    /**
+     * The account a subreddit's moderators speak for the subreddit as, which Reddit names for it: a removal reason
+     * sent as the Mod Team is said by it.
+     */
+    get modTeam() {
+        const name = `${this.subreddit.name}-ModTeam`;
+        return this.userByName(name) ?? this.addUser({ name, moderator: true });
+    }
+    /**
+     * Says why something was removed: the reason goes on it, and a note about it on its author, as the SDK's
+     * `addRemovalNote` and a moderator's "Add removal reason" both do.
+     */
+    giveRemovalReason(thing, reasonId, note, by) {
+        if (reasonId && !this.removalReasons.has(reasonId))
+            throw new Error(`devvit-emu: r/${this.subreddit.name} has no removal reason ${reasonId}`);
+        thing.removalReason = reasonId || undefined;
+        const author = this.userById(thing.authorId);
+        if (author)
+            this.addModNote({ type: "REMOVAL", user: author, note, redditId: thing.id, by });
+        this.record("reddit", `u/${by.name} gave a removal reason for ${"kind" in thing ? `"${thing.title}"` : thing.id}: ${(reasonId && this.removalReasons.get(reasonId)?.title) || "none"}`, note || undefined);
+        this.changed();
+    }
+    /** Keeps a note about somebody, as moderators do: what `getModNotes` reads. `NOTE` is one written by hand. */
+    addModNote(input) {
+        const note = { id: `ModNote_${randomUUID()}`, at: Date.now(), type: input.type, userId: input.user.id, operatorId: input.by.id, note: input.note, label: input.label, redditId: input.redditId };
+        this.modNotes.push(note);
+        this.changed();
+        return note;
+    }
+    /**
+     * Files a conversation away in the archive, as a moderator does, or takes it out, back in progress. The
+     * moderators' own aren't archived: Reddit refused the app that.
+     */
+    archiveModmail(conversation, archived, by) {
+        if (conversation.type === "internal")
+            throw new Error("The moderators' own conversations aren't archived, as Reddit refused the app");
+        conversation.state = archived ? MODMAIL_STATE.archived : MODMAIL_STATE.inprogress;
+        conversation.actions.push({ id: this.nextId("modmail"), at: Date.now(), type: archived ? 2 : 3, authorId: by.id });
+        conversation.updatedAt = Date.now();
+        this.changed();
+    }
     /** Holds a post or comment back as AutoModerator would: removed, and waiting for a moderator. */
     filter(thing, reason) {
         thing.removed = true;
+        thing.removedAt = Date.now();
         thing.filtered = true;
+        thing.heldFor = reason;
         this.changed();
         if ("postId" in thing)
             this.emit("comment:filtered", thing, reason);
@@ -557,9 +1002,12 @@ export class World extends EventEmitter {
     hold(thing, by, keep = false) {
         thing.filtered = true;
         thing.approved = false;
+        thing.approvedAt = undefined;
+        thing.approvedById = undefined;
         if (!keep) {
             thing.removed = true;
             thing.removedById = by.id;
+            thing.removedAt = Date.now();
             thing.spam = false;
         }
         this.changed();

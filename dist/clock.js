@@ -12,11 +12,14 @@ function install() {
     if (installed)
         return;
     installed = true;
+    // One function, so that `Date.now` is the same thing each time it's asked for.
+    const now = () => RealDate.now() + offset;
     globalThis.Date = new Proxy(RealDate, {
-        // `new Date()` is now. With anything given, it's the date that was asked for.
-        construct: (target, args) => (args.length ? Reflect.construct(target, args) : new target(target.now() + offset)),
-        apply: (target) => new target(target.now() + offset).toString(),
-        get: (target, key, receiver) => (key === "now" ? () => target.now() + offset : Reflect.get(target, key, receiver)),
+        // `new Date()` is now. With anything given, it's the date that was asked for. Either way it's made as
+        // whatever was asked to be made, which is a class of the app's own where it has one that extends `Date`.
+        construct: (target, args, made) => Reflect.construct(target, args.length ? args : [now()], made),
+        apply: () => new RealDate(now()).toString(),
+        get: (target, key, receiver) => (key === "now" ? now : Reflect.get(target, key, receiver)),
     });
 }
 export const clock = {
@@ -34,19 +37,46 @@ export const clock = {
     reset() {
         offset = 0;
     },
+    /**
+     * Has it be `at` now, and go on from there, as taking up a snapshot does: it was that time when the snapshot was
+     * saved, so what was due an hour after is still an hour off, however long ago that was. It may be behind the real
+     * time.
+     */
+    resume(at) {
+        install();
+        offset = at - RealDate.now();
+    },
 };
 /**
  * The same shift for a page, as script to run before anything else in it: the page's `Date` follows the emulator's
  * clock, which it's told of when it loads and again whenever it moves.
  */
+const UNITS = { second: 1_000, minute: 60_000, hour: 3_600_000, day: 86_400_000, week: 604_800_000, month: 30 * 86_400_000, year: 365 * 86_400_000 };
+/** A moment as milliseconds, by the emulator's clock. `what` names it in what's said when it can't be read. */
+export function whenOf(value, what = "A time") {
+    if (value instanceof Date)
+        return value.getTime();
+    if (typeof value === "number") {
+        if (!Number.isFinite(value))
+            throw new Error(`${what} is a time in milliseconds, a Date or "3 days ago": not ${value}`);
+        return value;
+    }
+    if (value === "now")
+        return Date.now();
+    const ago = /^\s*(\d+(?:\.\d+)?)\s*(second|minute|hour|day|week|month|year)s?\s+ago\s*$/i.exec(String(value));
+    if (!ago)
+        throw new Error(`${what} is a time in milliseconds, a Date or how long ago, like "3 days ago" or "20 minutes ago": not ${JSON.stringify(value)}`);
+    return Date.now() - Number(ago[1]) * UNITS[ago[2].toLowerCase()];
+}
 export const pageClockScript = `
 	var emuOffset = 0
 	try { emuOffset = Number(JSON.parse(window.name).emuClock) || 0 } catch (e) {}
 	var RealDate = Date
+	var emuNow = function () { return RealDate.now() + emuOffset }
 	window.Date = new Proxy(RealDate, {
-		construct: function (target, args) { return args.length ? Reflect.construct(target, args) : new target(target.now() + emuOffset) },
-		apply: function (target) { return new target(target.now() + emuOffset).toString() },
-		get: function (target, key, receiver) { return key === "now" ? function () { return target.now() + emuOffset } : Reflect.get(target, key, receiver) },
+		construct: function (target, args, made) { return Reflect.construct(target, args.length ? args : [emuNow()], made) },
+		apply: function () { return new RealDate(emuNow()).toString() },
+		get: function (target, key, receiver) { return key === "now" ? emuNow : Reflect.get(target, key, receiver) },
 	})
 	addEventListener("message", function (event) {
 		if (event.data && event.data.type === "devvit-emu-clock") emuOffset = Number(event.data.offset) || 0

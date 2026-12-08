@@ -17,17 +17,22 @@ import net from "node:net";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseEnv } from "node:util";
+import { createActing } from "./acting.js";
 import { clock, pageClockScript } from "./clock.js";
 import { ownOrigin, refusal } from "./guard.js";
-import { complain, describe, paint, readBody, say, sendJson } from "./io.js";
+import { complain, describe, paint, readBody, readBytes, say, sendJson } from "./io.js";
 import { byteSize, DOCUMENTED, readable, REDDIT_LIMITS, resolveLimits } from "./limits.js";
-import { createBlob } from "./plugins/blob.js";
-import { createMedia, createNotifications, createRealtime, createScheduler, createSettings, MEDIA_HOST, settingEnvName } from "./plugins/platform.js";
-import { createReddit } from "./plugins/reddit.js";
+import { declaredExperiments, externalEndpointsRefused, installApp, ownerIn, refusedInstall, lookOf, readAppConfig, refund as refundOrder, secretSettings, seenBy, sell, settingFields, settingNames, settingsAsHeld, settingValuesIn, worldsElsewhere } from "./installation.js";
+import { clockMover, MEDIA_HOST, settingEnvName } from "./plugins/platform.js";
+import { takeAnswer, triggerBody, triggersOf } from "./triggers.js";
+import { productIcon } from "./plugins/payments.js";
 import { createRedis } from "./plugins/redis.js";
-import { applyContext, bridgeContext, captureAppServer, contextHeaders, installPlatform, requestMetadataOf, appWork, nativeFetch, parseViewerClaims, subredditOfToken, viewerClaims, viewerFromToken, watchServerFetch, } from "./runtime.js";
+import { beginRun, during, endRun, explain, hearConsole, keysUsed, outside, runNow } from "./runs.js";
+import { applyContext, bridgeContext, captureAppServer, contextHeaders, importCommonJsAsBundled, installPlatform, requestMetadataOf, appWork, nativeFetch, parseViewerClaims, subredditOfToken, viewerClaims, viewerFromToken, watchServerFetch, } from "./runtime.js";
+import { seedApi } from "./seed.js";
 import { createShell } from "./shell.js";
-import { newReddit, World } from "./world.js";
+import { readSnapshot, takeUp, withoutSecrets, writeSnapshot } from "./snapshot.js";
+import { newReddit, redditState, resetReddit, STYLES_HOST, World } from "./world.js";
 const CONFIG_NAMES = ["devvit-emu.config.ts", "devvit-emu.config.mts", "devvit-emu.config.js", "devvit-emu.config.mjs"];
 /**
  * Where the app's server starts. The TypeScript three are the only ones Devvit's own build accepts, in its order. The
@@ -97,17 +102,27 @@ async function freePortPair(wanted) {
 }
 export async function startEmulator(options = {}) {
     const root = path.resolve(options.root ?? process.cwd());
-    const devvitJsonPath = path.join(root, "devvit.json");
+    const devvitJsonPath = options.devvitJson ? path.resolve(options.devvitJson) : path.join(root, "devvit.json");
     if (!fs.existsSync(devvitJsonPath))
-        throw new Error(`No devvit.json in ${root}. Run devvit-emu from a Devvit Web project.`);
+        throw new Error(options.devvitJson ? `No ${devvitJsonPath}.` : `No devvit.json in ${root}. Run devvit-emu from a Devvit Web project.`);
     const devvitJson = JSON.parse(fs.readFileSync(devvitJsonPath, "utf8"));
     const appName = String(devvitJson.name ?? "app");
-    // Env files, as the app's settings and keys come from them. A later file wins over an earlier one.
-    for (const file of [".env.local", ".env", ...(options.envFiles ?? [])]) {
+    /** The snapshot taken up in place of seeding, where there is one: from where devvit-emu was run, as a path typed there is. */
+    const snapshotFile = options.from ? path.resolve(options.from) : undefined;
+    if (snapshotFile && !fs.existsSync(snapshotFile))
+        throw new Error(`No snapshot at ${snapshotFile}.`);
+    // Env files, as the app's settings and keys come from them. A later file wins over an earlier one, so
+    // `.env.local`, which is a machine's own and kept out of git, wins over `.env`. What the environment already
+    // has wins over them all, as it does with every tool that reads these files.
+    const fromFiles = {};
+    for (const file of [".env", ".env.local", ...(options.envFiles ?? [])]) {
         const full = path.resolve(root, file);
         if (fs.existsSync(full))
-            Object.assign(process.env, parseEnv(fs.readFileSync(full, "utf8")));
+            Object.assign(fromFiles, parseEnv(fs.readFileSync(full, "utf8")));
     }
+    for (const [name, value] of Object.entries(fromFiles))
+        if (!(name in process.env))
+            process.env[name] = value;
     // Everything of Devvit's and Vite's comes from the project's own node_modules, so versions always match the app's.
     const projectRequire = createRequire(path.join(root, "package.json"));
     const importFromProject = async (specifier) => import(__rewriteRelativeImportExtension(pathToFileURL(projectRequire.resolve(specifier)).href));
@@ -124,53 +139,56 @@ export async function startEmulator(options = {}) {
     // A project that builds with something else has no Vite of its own, and gets the emulator's.
     const vite = await importFromProject("vite").catch(() => import("vite"));
     // devvit.json, as Devvit reads it: defaults filled in, permissions worked out.
-    let appConfig;
-    try {
-        appConfig = (await importFromProject("@devvit/shared-types/schemas/config-file.v1.js")).parseAppConfigJson(devvitJson);
-    }
-    catch (error) {
-        complain("Couldn't parse devvit.json with the project's Devvit; carrying on with it as written.", error.message);
-        appConfig = { schema: "v1", name: appName, json: devvitJson, ...devvitJson, permissions: { reddit: { asUser: [] } } };
-    }
+    const read = await readAppConfig(devvitJson, root, importFromProject);
+    if (read.problem)
+        complain("Couldn't parse devvit.json with the project's Devvit; carrying on with it as written.", read.problem);
+    const appConfig = read.appConfig;
     for (const domain of (appConfig.permissions?.http?.domains ?? [])) {
         if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(domain))
             complain(`devvit.json asks to fetch "${domain}". Reddit takes exact hostnames only: no wildcards, protocols or paths.`);
     }
     const entrypointConfigs = (appConfig.post?.entrypoints ?? {});
     const asUserScopes = (appConfig.permissions?.reddit?.asUser ?? []);
-    /**
-     * With `hideUserFromContext` in devvit.json's permissions, nobody is anybody to the app: whoever's looking, a
-     * request's context is a logged-out visitor's. That's read from what Devvit's schema says of it, and wasn't asked
-     * of Reddit.
-     */
-    const hidesUser = appConfig.permissions?.hideUserFromContext === true;
-    const asSeen = (viewer) => (hidesUser && viewer.user ? { ...viewer, user: undefined } : viewer);
+    /** Who's looking, as the app sees them: nobody, with `hideUserFromContext`. */
+    const asSeen = seenBy(appConfig);
     /** The variants the emulator config gives, for the experiments devvit.json names. Reddit resolves no others. */
     let toldOfExperiments = false;
     const experimentsNow = () => {
-        const declared = new Set((appConfig.featureConfig?.experiments ?? []));
-        const undeclared = Object.keys(config.experiments ?? {}).filter((name) => !declared.has(name));
+        const given = declaredExperiments(appConfig, config.experiments ?? {});
+        const undeclared = Object.keys(config.experiments ?? {}).filter((name) => !(name in given));
         if (undeclared.length && !toldOfExperiments) {
             toldOfExperiments = true;
-            complain(`The emulator config gives a variant for ${undeclared.map((name) => `"${name}"`).join(", ")}, which devvit.json doesn't name under featureConfig.experiments. Reddit resolves only the experiments named there, so the page is given none for ${undeclared.length > 1 ? "them" : "it"}.`);
+            complain(`The emulator config gives a variant for ${undeclared.map((name) => `"${name}"`).join(", ")}, which devvit.json doesn't name under featureConfig.experiments. Reddit resolves only the experiments named there, so neither the page nor the server is given one for ${undeclared.length > 1 ? "them" : "it"}.`);
         }
-        return Object.fromEntries(Object.entries(config.experiments ?? {}).filter(([name]) => declared.has(name)));
+        return given;
     };
     const triggers = (devvitJson.triggers ?? {});
     const forms = (devvitJson.forms ?? {});
     const tasks = (appConfig.scheduler?.tasks ?? {});
+    /** What the app sells, and where it's told of an order, if devvit.json has `payments`. */
+    const selling = appConfig.payments;
+    const products = selling?.products ?? [];
+    // Each product's picture, read from the app's assets folder as Devvit's CLI reads it, and said once if the CLI
+    // would refuse it.
+    const assetsFolder = String(appConfig.media?.dir ?? devvitJson.media?.dir ?? "assets");
+    const iconOf = (sku) => {
+        const product = products.find((one) => one.sku === sku);
+        return product && productIcon(root, assetsFolder, product).file;
+    };
+    for (const product of products) {
+        const { wrong } = productIcon(root, assetsFolder, product);
+        if (wrong)
+            complain(wrong);
+    }
     const menuItems = (appConfig.menu?.items ?? []);
     // devvit.json's settings as lists, a group's fields included, which is how Devvit's runtime reads them.
-    const settingList = (fields) => Object.values(fields ?? {}).map((field) => (field.type === "group" ? { ...field, fields: settingList(field.fields) } : field));
-    const settingFields = (scope) => settingList(appConfig.settings?.[scope]);
-    /** Every setting that holds a value: the fields inside groups, and not the groups themselves. */
-    const settingValuesIn = (fields) => fields.flatMap((field) => (field.type === "group" ? settingValuesIn(field.fields) : [field]));
+    const settingsIn = (scope) => settingFields(appConfig, scope);
     /**
      * What's been set from the shell's settings form, over the emulator config and the environment. The app's own
      * settings are the same wherever it's installed. A subreddit's are its installation's (`saved`, below).
      */
     const savedForTheApp = new Map();
-    const subredditSettings = new Set(settingValuesIn(settingFields("subreddit")).map((field) => field.name));
+    const subredditSettings = new Set(settingNames(appConfig, "subreddit"));
     const savedWith = (name) => (subredditSettings.has(name) ? at().saved : savedForTheApp);
     const settingNow = (field) => savedWith(field.name).has(field.name) ? savedWith(field.name).get(field.name) : (at().settings?.[field.name] ?? config.settings?.[field.name] ?? (process.env[settingEnvName(field.name)] || undefined));
     /** Keeps a setting's value from the shell's form, or with `undefined` forgets the one kept. */
@@ -222,7 +240,10 @@ export async function startEmulator(options = {}) {
     // Reddit's limits until the emulator config has loaded and had its say. One object, so what's made before then
     // reads the config's too.
     const limits = { ...REDDIT_LIMITS };
-    const redis = createRedis(limits, { name: appName, global: () => config.globalRedis === true, written: () => void (home && world.changed("redis")) });
+    const redis = createRedis(limits, { name: appName, global: () => config.granted?.globalRedis === true, written: () => void (home && world.changed("redis")), used: (scope, read, wrote, parts) => keysUsed(reddit.runs, scopeNamed(scope), read, wrote, parts) });
+    /** Whose keys a Redis scope is, as it's said: Redis keeps a subreddit's by its id. */
+    const scopeNamed = (scope) => [...installations.values()].find((one) => one.world.subreddit.id === scope)?.world.subreddit.name ?? scope;
+    hearConsole();
     let phase = "starting";
     let bootError;
     let shellPort = 0;
@@ -234,11 +255,15 @@ export async function startEmulator(options = {}) {
     let appServer;
     let serverError;
     let serverLoading = Promise.resolve();
+    /** The built bundle that's being loaded as the app's server, or has been: a server made from inside it is the app's. */
+    let builtBundle;
     captureAppServer((server) => {
         appServer = server;
-    });
+    }, (stack) => builtBundle !== undefined && stack.includes(builtBundle));
     const noViewer = { user: undefined, post: undefined };
     const defaultUser = () => [...world.users.values()].find((user) => user.listed);
+    /** Who the config says is on this Reddit, or the two there are when it doesn't say. */
+    const configuredUsers = () => (config.users?.length ? config.users : [{ name: "dev_mod", moderator: true }, { name: "dev_user" }]);
     // Reddit kept the same copy of an app's server going through half a minute with nothing asked of it, when that
     // was measured, and promises nothing: it ends one that holds too much, and starts another whenever it likes. An
     // app that counts on what its server holds in memory works there until it doesn't. So here what the server holds
@@ -258,13 +283,15 @@ export async function startEmulator(options = {}) {
         if (working > 0 || config.keepServerMemory || !remembers)
             return;
         clearTimeout(forgetting);
-        forgetting = setTimeout(() => {
+        // This is called as a request's answer closes, which is still part of that request and its run. Loading the
+        // server again is neither: what the app says and asks as its modules load isn't the last request's doing.
+        forgetting = outside(() => handling.exit(() => setTimeout(() => {
             // Not in the middle of seeding, which is one piece of work however long it pauses.
             if (working > 0 || phase !== "ready")
                 return;
             remembers = false;
             void loadServer();
-        }, IDLE_BEFORE_FORGETTING);
+        }, IDLE_BEFORE_FORGETTING)));
         forgetting.unref();
     };
     /** What's been said once and needn't be said again for the same thing. */
@@ -285,13 +312,28 @@ export async function startEmulator(options = {}) {
      * post's page, or the platform itself with a trigger, a task, a menu item or a form. Reddit treats the two
      * differently, and what's measured of each is in test/fixtures/on-reddit.
      */
-    const dispatch = async (req, res, viewer, from = "platform") => {
+    const dispatch = async (req, res, viewer, from = "platform", run = beginRun(reddit.runs, { subreddit: world.subreddit.name, kind: "request", name: `${req.method} ${(req.url ?? "/").split("?")[0]}` })) => {
+        // Over when the answer is, whatever answers. One that's kept is something for the shell to show.
+        const place = world;
+        res.once("close", () => {
+            // An answer that never got out, to a request that was dropped say, isn't one.
+            const kept = endRun(reddit.runs, run, res.writableFinished ? res.statusCode : 0);
+            // A trigger, a task and the rest are in the log when they're answered, which says so. A page's request
+            // has no line of its own: it's said when it's over if it did something or failed, and otherwise shows
+            // the next time anything does. A page may ask every second, and the log isn't read again for each.
+            if (kept && run.kind === "request" && (run.lines > 0 || run.ok === false))
+                place.changed("log");
+            // Kept quiet, a request that failed is the one whose lines are wanted.
+            if (kept && run.kind === "request" && run.ok === false && reddit.runs.quiet)
+                complain(explain(reddit.runs, run.id, 1));
+        });
         await serverLoading;
         if (!appServer) {
             sendJson(res, 503, { error: "The app's server isn't running", detail: serverError ?? "It never called createServer()." });
             return;
         }
-        applyContext(req, contextHeaders(world, asSeen(viewer)));
+        const context = contextHeaders(world, asSeen(viewer));
+        applyContext(req, context);
         const what = `${req.method} ${(req.url ?? "/").split("?")[0]}`;
         const sent = Number(req.headers["content-length"] ?? 0);
         if (from === "page" && sent > limits.requestBody) {
@@ -414,7 +456,9 @@ export async function startEmulator(options = {}) {
             clearTimeout(slow);
             ended();
         });
-        appWork.run(true, () => appServer.emit("request", req, res));
+        // What Devvit makes of the request's headers, kept for the calls the SDK makes with none of it.
+        const metadata = Object.fromEntries(Object.entries(context).map(([name, value]) => [name, { values: [value] }]));
+        appWork.run(true, () => handling.run(metadata, () => during(reddit.runs, run, () => appServer.emit("request", req, res))));
     };
     /** A loopback server for the emulator's own calls into the app: seeds, triggers, menus, forms and scheduled tasks. */
     const internalKey = randomUUID();
@@ -426,8 +470,11 @@ export async function startEmulator(options = {}) {
         let viewer = noViewer;
         const claims = req.headers["x-emu-viewer"];
         const where = installed(String(req.headers["x-emu-subreddit"] ?? "")) ?? home;
+        // The run this is, which whoever called began, so as to know which it is when it's answered.
+        const run = reddit.runs.byId.get(Number(req.headers["x-emu-run"]));
         delete req.headers["x-emu-viewer"];
         delete req.headers["x-emu-subreddit"];
+        delete req.headers["x-emu-run"];
         here.run(where, () => {
             try {
                 if (typeof claims === "string")
@@ -436,17 +483,24 @@ export async function startEmulator(options = {}) {
             catch {
                 // Fall through as nobody.
             }
-            void dispatch(req, res, viewer);
+            void dispatch(req, res, viewer, "platform", run);
         });
     });
-    const callApp = (viewer, urlPath, init = {}) => {
+    /** Calls the app's server, as a run of its own, and says which run. */
+    const calling = (viewer, urlPath, init, as) => {
+        const run = beginRun(reddit.runs, { subreddit: world.subreddit.name, kind: as.kind, name: as.name ?? `${init.method ?? "GET"} ${urlPath.split("?")[0]}`, cause: as.cause, cron: as.cron });
         const headers = new Headers(init.headers);
+        headers.set("x-emu-run", String(run.id));
         headers.set("x-emu-viewer", viewerClaims(viewer));
         // The call leaves this process and comes back, so which subreddit it's in goes with it.
         headers.set("x-emu-subreddit", world.subreddit.name);
         headers.set("x-emu-key", internalKey);
-        return nativeFetch(`http://127.0.0.1:${internalPort}${urlPath}`, { ...init, headers });
+        const answer = nativeFetch(`http://127.0.0.1:${internalPort}${urlPath}`, { ...init, headers });
+        // A call that never arrived has no answer to end at.
+        answer.catch(() => endRun(reddit.runs, run, 0));
+        return { run, answer };
     };
+    const callApp = (viewer, urlPath, init = {}, as = { kind: "request" }) => calling(viewer, urlPath, init, as).answer;
     /**
      * Calls one of the platform-only endpoints, the ones behind triggers, tasks, menu items, forms and settings, and
      * gives back what it answered. Devvit's own bridge to an app's server is particular about these answers: nothing
@@ -454,408 +508,295 @@ export async function startEmulator(options = {}) {
      * other than 2xx included, and whatever the app said is lost. The refusals here are the bridge's own, word for
      * word, and `text` is the refusal when there is one.
      */
-    const callInternal = async (viewer, endpoint, body) => {
-        const response = await callApp(viewer, endpoint, { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body ?? {}) });
-        const text = await response.text();
-        const brief = text.length > 256 ? `${text.slice(0, 256)}…` : text;
-        const length = response.headers.get("content-length");
-        const type = response.headers.get("content-type");
-        let data;
-        let refused;
-        if (response.status === 404)
-            refused = `HTTP status 404: ensure the server handles the \`${endpoint}\` endpoint${text ? `; body: ${brief}` : ""}`;
-        else if (!response.ok)
-            refused = `HTTP status ${response.status}: ${response.statusText}${text ? `; body: ${brief}` : ""}`;
-        else if (text) {
-            // A server that writes its headers before its body leaves the length off, unless it's told to say it.
-            if (!Number(length))
-                refused = `Content-Length header "${length}" but greater than zero required for nonempty response`;
-            else if (!type?.includes("application/json"))
-                refused = `Content-Type header "${type}" but only "application/json" is supported`;
-            else {
-                try {
-                    data = JSON.parse(text);
-                }
-                catch {
-                    refused = `an unparsable JSON body: ${brief}`;
-                }
-                if (!refused && (!data || typeof data !== "object" || Array.isArray(data)))
-                    refused = `an unrecognized JSON body instead of an object \`{}\`: ${brief}`;
-            }
-        }
-        if (!refused)
-            return { ok: true, status: response.status, data, text };
-        return { ok: false, status: response.status, data: undefined, text: `Failed to POST to Node.js server endpoint ${endpoint}; server responded with ${refused}` };
+    const callInternal = async (viewer, endpoint, body, as) => {
+        const { run, answer } = calling(viewer, endpoint, { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body ?? {}) }, { ...as, name: as.name ?? endpoint });
+        const response = await answer;
+        const taken = takeAnswer(endpoint, { status: response.status, statusText: response.statusText, type: response.headers.get("content-type"), length: response.headers.get("content-length"), text: await response.text() });
+        // Whether the bridge took the answer, which a 200 it couldn't read isn't.
+        run.ok = taken.ok;
+        // A trigger's and a task's failing is said where they're sent. The rest, kept quiet, are said here.
+        if (!taken.ok && reddit.runs.quiet && as.kind !== "trigger" && as.kind !== "task")
+            complain(`${taken.text.slice(0, 400)}${behind(run)}`);
+        return { ...taken, run };
     };
-    // Triggers and scheduled tasks
-    // What a trigger carries. Each of these is as Reddit sent it to an app on Reddit, field for field
-    // (test/cases/triggers.ts): the tests hold what's sent here to that.
-    const userV2 = (user) => user && {
-        id: user.id,
-        name: user.name,
-        isGold: false,
-        snoovatarImage: user.snoovatar ?? "",
-        url: `https://www.reddit.com/user/${user.name}`,
-        spam: false,
-        banned: false,
-        suspended: false,
-        karma: 0,
-        iconImage: "",
-        description: "",
-        // Reddit's numbers for whose account it is: 1 a person's, 3 an app's.
-        accountType: user.app ? 3 : 1,
-        flair: world.userFlair.has(user.id) ? { userId: user.id, subredditId: world.subreddit.id, ...world.userFlair.get(user.id) } : undefined,
+    /**
+     * What led to a run that went wrong, for the terminal, where what the app said as it failed has just been
+     * printed: the runs behind it, a few of them. Nothing, where it came of none.
+     */
+    const behind = (run) => {
+        // Kept quiet, what the app said as it failed hasn't been printed, so the run is said whatever it came of.
+        if (!reddit.runs.quiet && run.cause === undefined && !run.read.some((key) => key.by.length))
+            return "";
+        return `\n${paint(2, explain(reddit.runs, run.id, 4).replace(/^/gm, "    "))}`;
     };
-    const subredditV2 = () => ({
-        id: world.subreddit.id,
-        name: world.subreddit.name,
-        title: world.subreddit.name,
-        description: "",
-        nsfw: false,
-        // Private, which is what the subreddit a playtest makes is. A public one is 5.
-        type: 4,
-        spam: false,
-        quarantined: false,
-        topics: ["Unclassified"],
-        rating: 0,
-        subscribersCount: world.subscribers.size,
-        permalink: `/r/${world.subreddit.name}`,
+    // External endpoints
+    //
+    // `server.externalEndpoints` in devvit.json are the app's endpoints for callers outside Reddit. On Reddit they're
+    // at `https://<app>-<subreddit id>-external.devvit.net/external/…`, one host to each installation. Here they're on
+    // the shell's port, at `/r/<subreddit>/external/…`, or at `/external/…` for the first subreddit. Which callers an
+    // endpoint takes is its `scopes`, as Devvit's schema and @devvit/external-endpoints describe them: "install", the
+    // default, takes a callback URL the app made with `getCallbackUrl`, once, and runs in the context it was made in.
+    // "global" takes a long-lived token the developer manages, in an `Authorization` header, and runs as the app's own
+    // account on the installation. Nothing here was asked of Reddit: not how long a callback URL lasts, which here is
+    // until it's used, nor what Reddit answers a caller it turns away, which here says why in the emulator's words.
+    /** Headers that are about one connection and not about what's sent over it, which nothing passes on. */
+    const BETWEEN_HOPS = new Set(["connection", "keep-alive", "transfer-encoding", "upgrade", "te", "trailer", "proxy-authorization", "proxy-authenticate", "host", "content-length"]);
+    const externalEndpoints = Object.entries((devvitJson.server?.externalEndpoints ?? {})).map(([name, one]) => ({
+        name,
+        path: new URL(one.endpoint, "http://emu").pathname,
+        scopes: one.scopes ?? ["install"],
+    }));
+    /** Callback URLs the app has made and nobody has used yet, by their token. */
+    const callbacks = new Map();
+    const externalUrl = (installation) => `${shellOrigin()}/r/${installation.world.subreddit.name}/external/`;
+    /** What the app's own `external` plugin answers: where its endpoints are, for itself or for somebody outside to call. */
+    const externalPlugin = (installation) => ({
+        async GetCallbackUrl(req, metadata) {
+            if (!config.granted?.externalEndpoints)
+                throw externalEndpointsRefused();
+            const endpoint = externalEndpoints.find((one) => one.name === req.entry);
+            if (!endpoint)
+                throw new Error(`devvit-emu: devvit.json has no external endpoint "${req.entry}" under server.externalEndpoints. It has ${externalEndpoints.map((one) => `"${one.name}"`).join(", ") || "none"}.`);
+            if (!endpoint.scopes.includes("install"))
+                throw new Error(`devvit-emu: the external endpoint "${endpoint.name}" takes only managed tokens. A callback URL needs "install" in its scopes.`);
+            const token = `devvit_at_emu${randomUUID().replaceAll("-", "")}`;
+            const viewer = viewerFromToken(installation.world, metadata?.["devvit-context"]?.values?.[0]) ?? { user: installation.world.appUser, post: undefined };
+            callbacks.set(token, { endpoint: endpoint.name, installation, viewer });
+            return { callbackUrl: `${externalUrl(installation).slice(0, -"/external/".length)}${endpoint.path}?externalToken=${token}` };
+        },
+        async GetExternalUrl(req) {
+            if (!config.granted?.externalEndpoints)
+                throw externalEndpointsRefused();
+            if (req.appSlug !== appName)
+                throw new Error(`devvit-emu: the only app here is ${appName}, and this asked for ${req.appSlug}.`);
+            const there = [...installations.values()].find((one) => one.world.subreddit.id === req.locationId);
+            if (!there)
+                throw new Error(`devvit-emu: ${appName} isn't installed on ${req.locationId}. It's on ${[...installations.values()].map((one) => `r/${one.world.subreddit.name} (${one.world.subreddit.id})`).join(", ")}.`);
+            return { externalUrl: externalUrl(there) };
+        },
     });
     /**
-     * A post's flair as a trigger gives it: every part there, and empty where there's none. The colour of the text is
-     * given only with a colour behind it, so the "dark" the SDK sends with every flair doesn't show by itself.
+     * A request from outside Reddit to one of the app's external endpoints, answered with what the app answered, as it
+     * answered it. `subreddit` is which installation's, the first if none.
      */
-    const flairV2 = (flair) => ({
-        text: flair?.text ?? "",
-        cssClass: flair?.cssClass ?? "",
-        templateId: flair?.templateId ?? "",
-        backgroundColor: flair?.backgroundColor ?? "",
-        textColor: flair?.backgroundColor ? flair.textColor : "",
-    });
-    const postV2 = (post) => ({
-        id: post.id,
-        title: post.title,
-        selftext: post.body,
-        nsfw: post.nsfw,
-        authorId: post.authorId,
-        crowdControlLevel: 0,
-        numReports: post.reports.length,
-        isGallery: false,
-        isMeta: false,
-        createdAt: post.createdAt,
-        isApproved: post.approved,
-        isArchived: false,
-        // Reddit's numbers: 4 for a moderator's mark, 1 for an admin's, 0 for none.
-        distinguished: post.distinguished === "admin" ? 1 : post.distinguished ? 4 : 0,
-        ignoreReports: false,
-        // A post of an app's own kind is a text post as far as a trigger is concerned.
-        isSelf: post.kind !== "link",
-        linkFlair: flairV2(post.flair),
-        isVideo: false,
-        isLocked: post.locked,
-        isSpoiler: post.spoiler,
-        subredditId: world.subreddit.id,
-        upvotes: post.score,
-        downvotes: 0,
-        url: post.link ?? world.permalink(post),
-        isSticky: post.stickied,
-        // Removed by a moderator, as Reddit uses the word here, whether or not as spam.
-        spam: post.spam || post.removed,
-        deleted: post.deleted,
-        languageCode: "en",
-        updatedAt: 0,
-        media: { type: "" },
-        gildings: 0,
-        score: post.score,
-        numComments: world.commentsOf(post.id).length,
-        thumbnail: "",
-        crosspostParentId: "",
-        permalink: world.permalink(post),
-        isPoll: false,
-        isPromoted: false,
-        isMultiMedia: false,
-        type: post.kind === "link" ? "link" : "text",
-        unlisted: false,
-        galleryImages: [],
-        isImage: false,
-        mediaUrls: [],
-        isClubContent: false,
-    });
-    const commentV2 = (comment) => ({
-        id: comment.id,
-        parentId: comment.parentId,
-        body: comment.body,
-        author: comment.authorId,
-        numReports: comment.reports.length,
-        collapsedBecauseCrowdControl: false,
-        spam: comment.spam || comment.removed,
-        deleted: comment.deleted,
-        createdAt: comment.createdAt,
-        upvotes: comment.score,
-        downvotes: 0,
-        languageCode: "",
-        // Reddit sends -1 here even for a comment that has been edited.
-        lastModifiedAt: -1,
-        gilded: false,
-        score: comment.score,
-        // Not the address a comment has elsewhere, with the post's title in it. A trigger's has the word "comment".
-        permalink: `/r/${world.subreddit.name}/comments/${comment.postId.slice(3)}/comment/${comment.id.slice(3)}/`,
-        hasMedia: false,
-        postId: comment.postId,
-        subredditId: world.subreddit.id,
-        elementTypes: ["text"],
-        mediaUrls: [],
-    });
+    const callExternal = async (asked) => {
+        const refuse = (status, error) => Response.json({ error: `devvit-emu: ${error}` }, { status });
+        // What Reddit answers a caller then wasn't asked.
+        if (!config.granted?.externalEndpoints)
+            return refuse(403, `Reddit hasn't enabled external endpoints for ${appName}. If it has, say so in the config with "granted: { externalEndpoints: true }".`);
+        const installation = installed(asked.subreddit);
+        if (!installation)
+            return refuse(404, `${appName} isn't installed on r/${asked.subreddit}.`);
+        const url = new URL(asked.path, "http://emu");
+        const endpoint = externalEndpoints.find((one) => one.path === url.pathname);
+        if (!endpoint)
+            return refuse(404, `devvit.json has no external endpoint at ${url.pathname}. It has ${externalEndpoints.map((one) => one.path).join(", ") || "none"}, under server.externalEndpoints.`);
+        const token = url.searchParams.get("externalToken");
+        let viewer;
+        if (token) {
+            const callback = callbacks.get(token);
+            if (!callback || callback.endpoint !== endpoint.name || callback.installation !== installation)
+                return refuse(401, `that callback URL isn't one the app made for ${endpoint.path} on r/${installation.world.subreddit.name}, or it's been used. Each is good once.`);
+            callbacks.delete(token);
+            url.searchParams.delete("externalToken");
+            viewer = callback.viewer;
+        }
+        else {
+            if (!endpoint.scopes.includes("global"))
+                return refuse(401, `${endpoint.path} takes only callback URLs the app made with getCallbackUrl. Add "global" to its scopes in devvit.json for callers with a managed token.`);
+            if (!/^bearer\s+\S/i.test(asked.headers.get("authorization") ?? ""))
+                return refuse(401, `${endpoint.path} needs the app's token, as "Authorization: Bearer <token>". Any token is taken here.`);
+            viewer = { user: installation.world.appUser, post: undefined };
+        }
+        // Whatever the caller sent goes on to the app: a webhook's signature is a header of its own. What's the
+        // connection's and not the request's doesn't, nor the token, which Reddit reads and keeps.
+        const headers = new Headers();
+        for (const [name, value] of asked.headers)
+            if (!BETWEEN_HOPS.has(name) && name !== "authorization")
+                headers.set(name, value);
+        const { run, answer } = here.run(installation, () => calling(viewer, `${url.pathname}${url.search}`, { method: asked.method, headers, ...(asked.body === undefined || asked.method === "GET" || asked.method === "HEAD" ? {} : { body: asked.body }) }, { kind: "external" }));
+        const response = await answer;
+        installation.world.record(response.ok ? "info" : "error", `External ${asked.method} ${url.pathname} → ${response.status}`, undefined, run);
+        return response;
+    };
+    /** The shell's port hands a request for `/external/…` or `/r/<subreddit>/external/…` here. */
+    const answerExternal = async (req, res, url) => {
+        const [, subreddit, path] = /^(?:\/r\/([^/]+))?(\/external\/.*)$/.exec(url.pathname) ?? [];
+        const headers = new Headers();
+        for (const [name, value] of Object.entries(req.headers))
+            if (typeof value === "string")
+                headers.set(name, value);
+        const method = req.method ?? "GET";
+        // The body as it came, byte for byte: a signature is made of the bytes.
+        const response = await callExternal({ subreddit, path: `${path}${url.search}`, method, headers, body: method === "GET" || method === "HEAD" ? undefined : await readBytes(req) });
+        const answered = Buffer.from(await response.arrayBuffer());
+        const said = {};
+        for (const [name, value] of response.headers)
+            if (!BETWEEN_HOPS.has(name) && name !== "content-encoding")
+                said[name] = value;
+        res.writeHead(response.status, { "content-type": "application/octet-stream", ...said, "content-length": answered.length });
+        res.end(answered);
+    };
+    // Payments
+    //
+    // A page asks to buy something, Reddit shows its sheet, and when the buyer agrees Reddit posts the order to the
+    // app's `fulfillOrder`. This is as Reddit did it when somebody bought from the probe in a playtest (the `payments`
+    // record): the order is paid when the app hears of it, the request is the buyer's and is for no post, an order
+    // the app turns away or fails at is put back, and the page is told as little as Reddit told it. What's made of
+    // the app's answer is `newPaymentsProcessor` in @devvit/build-pack: no answer at all is a yes, and so is
+    // `success: true`. Anything else is a no, an empty `{}` included.
+    const SUCCESS = 1;
+    const FAILED = 2;
+    const buy = async (viewer, asked) => {
+        const order = { id: asked.id ?? randomUUID(), skus: asked.skus, metadata: asked.metadata ?? {} };
+        // Why goes in the log. The page is told what Reddit tells it, which may be nothing: `errorMessage`.
+        const failed = (why, errorMessage, orderId) => {
+            world.record("error", `A purchase of ${asked.skus.join(", ") || "nothing"} didn't go through`, why);
+            return { told: { status: FAILED, order, ...(errorMessage === undefined ? {} : { errorMessage }) }, ...(orderId ? { orderId } : {}) };
+        };
+        // What Reddit says to these wasn't asked, so the page is told why in the emulator's own words.
+        const refused = (why) => failed(why, why);
+        if (!selling)
+            return refused('devvit-emu: this app sells nothing. Add "payments" to devvit.json, with its products and a fulfillOrder endpoint.');
+        if (!viewer.user)
+            return refused("Nobody is logged in to buy it. On Reddit a visitor is asked to log in first.");
+        if (!asked.skus.length)
+            return refused("No products in order");
+        // Asked for two things at once, Reddit's sheet offered the first, sold it, and said nothing of the second.
+        if (asked.skus.length > 1)
+            world.record("error", `A page asked to buy ${asked.skus.join(", ")} at once, and Reddit sells only the first`, `Only ${asked.skus[0]} is in the order. Ask for one thing at a time.`);
+        const product = products.find((one) => one.sku === asked.skus[0]);
+        // Reddit's sheet says "Server error" to this, and the page hears only that the sheet was closed. That's the
+        // shell's to do, which doesn't ask for what isn't sold. This is for whatever else does.
+        if (!product)
+            return refused(`devvit.json has no product with the sku "${asked.skus[0]}". It has ${products.map((one) => one.sku).join(", ") || "none"}.`);
+        // The buyer's request, and for no post: the app isn't told where its page was.
+        const { fulfillOrder } = selling.endpoints;
+        const sold = await sell(at().world, product, viewer.user, order.metadata, (sent) => callInternal({ user: viewer.user, post: undefined }, fulfillOrder, sent, { kind: "payment" }));
+        const made = sold.order;
+        // An endpoint that fails leaves the page with no word of why.
+        if (sold.failed)
+            return failed(sold.failed, undefined, made.id);
+        if (sold.delivered) {
+            world.record("info", `u/${viewer.user.name} bought ${product.displayName} for ${product.price} gold`, { order: made.id, sku: product.sku, metadata: made.metadata });
+            return { told: { status: SUCCESS, orderId: made.id, order }, orderId: made.id };
+        }
+        // The page is told the app's reason, and where it gave none, an empty one.
+        return failed(sold.reason ?? `The app's ${fulfillOrder} answered without "success": true, which Reddit takes for a no. An order the app has delivered is answered with { "success": true }, or with nothing.`, sold.reason ?? "", made.id);
+    };
+    const purchase = async (...asked) => (await buy(...asked)).told;
+    /** Gives the money back for an order, and tells the app, if it has somewhere to be told. */
+    const refund = async (orderId) => {
+        const refundOrderAt = selling?.endpoints.refundOrder;
+        const told = await refundOrder(at().world, orderId, refundOrderAt ? (sent, buyer) => callInternal({ user: buyer, post: undefined }, refundOrderAt, sent, { kind: "payment" }) : undefined);
+        world.record(told && !told.ok ? "error" : "info", `Order ${orderId} was refunded${told ? "" : ", and the app has no refundOrder endpoint to be told at"}`, told && !told.ok ? told.text : (told?.data ?? undefined));
+    };
+    // Triggers and scheduled tasks
     /** Triggers run one at a time, in the order things happened. */
     let triggerChain = Promise.resolve();
-    const fireTrigger = (name, payload) => {
+    /** Sends a trigger once those before it have been, and gives back what the app answered, or nothing if devvit.json has no endpoint for it. */
+    const sendTrigger = (name, payload) => {
         const endpoint = triggers[name];
         if (!endpoint)
-            return triggerChain;
-        const run = async () => {
+            return triggerChain.then(() => undefined);
+        // What the app did, in a run of its server, is what this trigger came of: the post it made, the flair it set.
+        const cause = runNow(reddit.runs)?.id;
+        const send = async () => {
             try {
-                const result = await callInternal(noViewer, endpoint, { type: name.replace(/^on/, ""), subreddit: subredditV2(), ...payload() });
-                world.record(result.ok ? "trigger" : "error", `${name} → ${result.status}`, result.data ?? result.text);
+                const result = await callInternal(noViewer, endpoint, triggerBody(name, at().triggers.subredditV2(), payload()), { kind: "trigger", name, cause });
+                world.record(result.ok ? "trigger" : "error", `${name} → ${result.status}`, result.data ?? result.text, result.run);
                 if (!result.ok)
-                    complain(`Trigger ${name}: ${result.text.slice(0, 400)}`);
+                    complain(`Trigger ${name}: ${result.text.slice(0, 400)}${behind(result.run)}`);
+                return result;
             }
             catch (error) {
                 world.record("error", `${name} failed`, describe(error));
+                throw error;
             }
         };
-        triggerChain = triggerChain.then(run);
+        // Sending it is the emulator's own work, and no part of the run it came of.
+        const sent = triggerChain.then(() => outside(send));
+        triggerChain = sent.then(() => { }, () => { });
+        return sent;
+    };
+    /** Sends a trigger as what happened sets one off: whatever comes of it is in the log, and it's done when those before it are. */
+    const fireTrigger = (name, payload) => {
+        sendTrigger(name, payload).catch(() => { });
         return triggerChain;
     };
-    /** Who took something down, and why, as Reddit numbers them. The why has only ever come as "unknown". */
-    const BY_ITS_AUTHOR = 1;
-    const BY_A_MODERATOR = 3;
-    const REASON_NOT_GIVEN = 4;
-    const wireTriggers = () => {
-        world.on("post:created", (post) => {
-            const payload = () => ({ post: postV2(post), author: userV2(world.userById(post.authorId)) });
-            void fireTrigger("onPostSubmit", payload);
-            void fireTrigger("onPostCreate", payload);
-        });
-        world.on("post:deleted", (post) => {
-            void fireTrigger("onPostDelete", () => ({ postId: post.id, author: userV2(world.userById(post.authorId)), createdAt: new Date(post.createdAt), deletedAt: new Date(), source: BY_ITS_AUTHOR, reason: REASON_NOT_GIVEN }));
-        });
-        world.on("comment:created", (comment) => {
-            const post = world.post(comment.postId);
-            const payload = () => ({ comment: commentV2(comment), author: userV2(world.userById(comment.authorId)), post: post && postV2(post) });
-            void fireTrigger("onCommentSubmit", payload);
-            void fireTrigger("onCommentCreate", payload);
-        });
-        world.on("comment:deleted", (comment) => {
-            void fireTrigger("onCommentDelete", () => ({ commentId: comment.id, postId: comment.postId, parentId: comment.parentId, author: userV2(world.userById(comment.authorId)), createdAt: new Date(comment.createdAt), deletedAt: new Date(), source: BY_ITS_AUTHOR, reason: REASON_NOT_GIVEN }));
-        });
-        world.on("comment:created", (comment) => {
-            // An app naming itself doesn't count.
-            const mentions = comment.authorId === world.appUser.id ? undefined : mentionsIn(comment.body);
-            if (mentions)
-                void fireTrigger("onMentionInCommentCreate", () => ({ ...events.comment(comment), mentions }));
-        });
-        // Reddit leaves `previousBody` empty at present, and says not to lean on it.
-        world.on("post:edited", (post) => void fireTrigger("onPostUpdate", () => ({ ...events.post(post), previousBody: "" })));
-        world.on("comment:edited", (comment) => void fireTrigger("onCommentUpdate", () => ({ ...events.comment(comment), previousBody: "" })));
-        world.on("post:marked", (post, what, by) => {
-            // The author here is whoever changed it, which needn't be who posted it.
-            if (what === "nsfw")
-                void fireTrigger("onPostNsfwUpdate", () => ({ post: postV2(post), author: userV2(by), isNsfw: post.nsfw }));
-            else
-                void fireTrigger("onPostSpoilerUpdate", () => ({ post: postV2(post), author: userV2(by), isSpoiler: post.spoiler }));
-        });
-        // A report doesn't say who made it.
-        world.on("post:reported", (post, reason) => void fireTrigger("onPostReport", () => ({ post: postV2(post), reason })));
-        world.on("comment:reported", (comment, reason) => void fireTrigger("onCommentReport", () => ({ comment: commentV2(comment), reason })));
-        world.on("moderated", (done) => {
-            void fireTrigger("onModAction", () => events.moderation(done));
-            // Reddit sends this one twice over, the same both times.
-            if (done.action === "sticky")
-                void fireTrigger("onModAction", () => events.moderation(done));
-            // A removal is also a deletion as far as the delete triggers go, made by a moderator rather than the author.
-            const spam = done.action.startsWith("spam");
-            if (done.post && (spam || done.action === "removelink")) {
-                const post = done.post;
-                void fireTrigger("onPostDelete", () => ({ postId: post.id, author: userV2(world.userById(post.authorId)), createdAt: new Date(post.createdAt), deletedAt: new Date(), source: BY_A_MODERATOR, reason: REASON_NOT_GIVEN }));
-            }
-            if (done.comment && (spam || done.action === "removecomment")) {
-                const comment = done.comment;
-                void fireTrigger("onCommentDelete", () => ({ commentId: comment.id, postId: comment.postId, parentId: comment.parentId, author: userV2(world.userById(comment.authorId)), createdAt: new Date(comment.createdAt), deletedAt: new Date(), source: BY_A_MODERATOR, reason: REASON_NOT_GIVEN }));
-            }
-        });
-        // The author here is whoever changed the flair, and the flair is on the post, where no flair at all means cleared.
-        world.on("post:flaired", (post, by) => void fireTrigger("onPostFlairUpdate", () => ({ post: postV2(post), author: userV2(by) })));
-        // The author here is a name, where everywhere else it's a user.
-        world.on("post:filtered", (post, reason) => void fireTrigger("onAutomoderatorFilterPost", () => ({ post: postV2(post), removedAt: new Date(), reason, author: post.authorName })));
-        world.on("comment:filtered", (comment, reason) => void fireTrigger("onAutomoderatorFilterComment", () => ({ comment: commentV2(comment), removedAt: new Date(), reason, author: comment.authorName })));
+    /** Sends one of devvit.json's triggers by hand, about what's given, and answers with what the app answered. */
+    const triggerByHand = async (name, about) => {
+        if (!triggers[name])
+            throw new Error(`devvit.json has no trigger ${name}. It has ${Object.keys(triggers).join(", ") || "none"}.`);
+        // Worked out now, so that having nothing to send it about is said to whoever asked.
+        const payload = at().triggers.handSent(name, about.by, about.post, about.comment);
+        const result = (await sendTrigger(name, () => payload));
+        if (!result.ok)
+            throw new Error(`${name}: ${result.text}`);
+        return result.data;
     };
-    /** The parts several events share, each a snapshot of how things are when it's sent. */
-    const events = {
-        post: (post) => ({ post: postV2(post), author: userV2(world.userById(post.authorId)) }),
-        comment: (comment) => {
-            const post = world.post(comment.postId);
-            return { comment: commentV2(comment), author: userV2(world.userById(comment.authorId)), post: post && postV2(post) };
-        },
-        moderation: (done) => {
-            const target = done.comment ?? done.post;
-            return {
-                action: done.action,
-                actionedAt: new Date(),
-                moderator: userV2(done.moderator),
-                targetUser: userV2(done.user ?? (target && world.userById(target.authorId))),
-                targetPost: done.post && postV2(done.post),
-                // What a comment is made of is left out here, where the comment's own triggers say it.
-                targetComment: done.comment && { ...commentV2(done.comment), elementTypes: [] },
-            };
-        },
-    };
-    /** The app's own username where a comment calls on it, with whatever follows on that line as its arguments. */
-    const mentionsIn = (body) => {
-        const items = [...body.matchAll(new RegExp(`(?:^|[^\\w/])/?u/${appName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])([^\\n]*)`, "gi"))].map((match) => {
-            const raw = (match[1] ?? "").trim();
-            return { user: userV2(world.appUser), params: { raw, args: raw ? raw.split(/\s+/) : [] } };
-        });
-        return items.length ? { items } : undefined;
-    };
-    /**
-     * What a trigger sent by hand carries: the event Reddit would send, about the post or comment given, or the newest
-     * there is. For the triggers nothing in the emulator sets off yet, and for trying a handler without the lead-up.
-     */
-    const handSent = (name, by, post, comment) => {
-        const about = name.replace(/^on/, "");
-        const needPost = () => post ?? world.feed(true)[0] ?? fail(`There's no post to send ${name} about`);
-        const needComment = () => comment ?? [...world.comments.values()].filter((found) => !found.deleted && (!post || found.postId === post.id)).at(-1) ?? fail(`There's no comment to send ${name} about`);
-        const fail = (text) => {
-            throw new Error(text);
-        };
-        switch (about) {
-            case "AppInstall":
-            case "AppUpgrade":
-                return { installer: userV2(by ?? defaultUser()) };
-            case "PostSubmit":
-            case "PostCreate":
-            case "PostFlairUpdate":
-                return events.post(needPost());
-            case "PostUpdate":
-                return { ...events.post(needPost()), previousBody: "" };
-            case "PostNsfwUpdate":
-                return { ...events.post(needPost()), isNsfw: needPost().nsfw };
-            case "PostSpoilerUpdate":
-                return { ...events.post(needPost()), isSpoiler: needPost().spoiler };
-            case "PostReport":
-                return { post: postV2(needPost()), reason: "Sent by hand from devvit-emu" };
-            case "PostDelete": {
-                const gone = needPost();
-                return { postId: gone.id, author: userV2(world.userById(gone.authorId)), createdAt: new Date(gone.createdAt), deletedAt: new Date(), source: 1, reason: 0 };
-            }
-            case "CommentSubmit":
-            case "CommentCreate":
-                return events.comment(needComment());
-            case "CommentUpdate":
-                return { ...events.comment(needComment()), previousBody: "" };
-            case "CommentReport":
-                return { comment: commentV2(needComment()), reason: "Sent by hand from devvit-emu" };
-            case "CommentDelete": {
-                const gone = needComment();
-                return { commentId: gone.id, postId: gone.postId, parentId: gone.parentId, author: userV2(world.userById(gone.authorId)), createdAt: new Date(gone.createdAt), deletedAt: new Date(), source: 1, reason: 0 };
-            }
-            case "MentionInCommentCreate":
-                return { ...events.comment(needComment()), mentions: mentionsIn(needComment().body) ?? { items: [{ user: userV2(world.appUser), params: { raw: "", args: [] } }] } };
-            case "ModAction":
-                return events.moderation({ action: "approvelink", moderator: by ?? world.appUser, post: needPost() });
-            case "AutomoderatorFilterPost":
-                return { post: postV2(needPost()), removedAt: new Date(), reason: "Sent by hand from devvit-emu", author: needPost().authorName };
-            case "AutomoderatorFilterComment":
-                return { comment: commentV2(needComment()), removedAt: new Date(), reason: "Sent by hand from devvit-emu", author: needComment().authorName };
-            case "ModMail":
-                // Modmail itself isn't emulated, so this is the notice of a message with nothing behind it to fetch.
-                return {
-                    messageAuthor: userV2(by ?? defaultUser()),
-                    createdAt: new Date(),
-                    messageAuthorType: "participant_user",
-                    conversationState: "new",
-                    conversationType: "sr_user",
-                    isAutoGenerated: false,
-                    conversationSubreddit: subredditV2(),
-                    conversationId: "ModmailConversation_emu1",
-                    messageId: "ModmailMessage_emu1",
-                };
-            default:
-                return {};
-        }
-    };
-    const runTask = async (name, data) => {
+    /** Runs a task now. `job` is the job that came due, where one did, which says who queued it and on what schedule. */
+    const runTask = async (name, data, job) => {
         const task = tasks[name];
         // Reddit takes a job for any name, and only says there's no such task when the job comes due. In its words.
         if (!task)
             throw new Error(`Job ${name} not found (devvit-emu: devvit.json has no scheduler task by that name.)`);
-        const result = await callInternal(noViewer, task.endpoint, { name, data: data ?? task.data });
-        world.record(result.ok ? "task" : "error", `Task ${name} → ${result.status}`, result.data ?? (result.text || undefined));
+        const result = await callInternal(noViewer, task.endpoint, { name, data: data ?? task.data }, { kind: "task", name, cause: job?.by, cron: job?.cron });
+        world.record(result.ok ? "task" : "error", `Task ${name} → ${result.status}`, result.data ?? (result.text || undefined), result.run);
+        if (!result.ok)
+            complain(`Task ${name}: ${result.text.slice(0, 400)}${behind(result.run)}`);
+        return result;
     };
     // The platform, as the app's server sees it
     /** Installs the app on a subreddit: makes the subreddit, and everything that's the installation's own. */
     const install = (subreddit) => {
-        const made = new World({ appName, subreddit: subreddit.name, type: subreddit.type ?? config.subredditType, reddit });
+        const made = new World({ appName, subreddit: subreddit.name, type: subreddit.type ?? config.subredditType, reddit, look: lookOf(subreddit, root, subreddit.name) });
         const installation = { world: made, saved: new Map(), settings: subreddit.settings, moderators: subreddit.moderators };
         // What follows from something happening in a subreddit happens in that subreddit: a trigger sent because a
         // post was made there goes to its installation, whoever made the post and from wherever.
         const emit = made.emit.bind(made);
         made.emit = (...args) => here.run(installation, () => emit(...args));
-        installation.scheduler = createScheduler(made, (name, data) => here.run(installation, () => runTask(name, data)), limits);
-        installation.blob = createBlob(made, limits);
-        // What devvit.json asks for is all Reddit gives an app. Devvit works that out itself, so this reads its answer.
-        const granted = (appConfig.permissions ?? {});
-        installation.services = {
-            ...Object.fromEntries(Object.entries(createReddit(made, limits)).map(([name, service]) => [name, permitted(service, granted.reddit?.enable, "reddit", "the Reddit API")])),
-            RedisAPI: permitted(redis.plugin, granted.redis, "redis", "Redis"),
-            MediaService: permitted(createMedia(made, limits), granted.media, "media", "media uploads"),
-            Settings: createSettings({ global: settingValuesIn(settingFields("global")).map((field) => field.name), subreddit: [...subredditSettings] }, 
-            // The emulator config's, then this subreddit's own there, then what's been saved from the shell's form.
-            () => ({ ...config.settings, ...installation.settings, ...Object.fromEntries(savedForTheApp), ...Object.fromEntries(installation.saved) })),
-            Scheduler: installation.scheduler.plugin,
-            Notifications: createNotifications(made),
-            Realtime: permitted(createRealtime(made), granted.realtime, "realtime", "realtime"),
-            BlobService: permitted(installation.blob.service, granted.blob, "blob", "blob storage"),
-        };
+        Object.assign(installation, installApp(made, {
+            appConfig,
+            limits,
+            redis,
+            products,
+            settings: {
+                global: settingNames(appConfig, "global"),
+                subreddit: [...subredditSettings],
+                // The emulator config's, then this subreddit's own there, then what's been saved from the shell's form.
+                configured: () => ({ ...config.settings, ...installation.settings, ...Object.fromEntries(savedForTheApp), ...Object.fromEntries(installation.saved) }),
+            },
+            runTask: (name, data, job) => here.run(installation, () => runTask(name, data, job)),
+            experiments: experimentsNow,
+            approved: () => config.approved === true,
+            granted: () => config.granted ?? {},
+            owner: () => ownerIn(made, configuredUsers()),
+        }));
+        installation.services.ExternalEndpoints = externalPlugin(installation);
         installations.set(subreddit.name.toLowerCase(), installation);
         home ??= installation;
-        here.run(installation, wireTriggers);
+        installation.triggers = triggersOf(made, appName, () => [...made.users.values()].find((user) => user.listed));
+        installation.triggers.wire((name, payload) => void fireTrigger(name, payload));
         made.on("change", shell.changed);
         made.on("realtime", shell.realtime);
         return installation;
     };
-    /**
-     * A plugin as the app gets it: itself if devvit.json asks for it, and otherwise something that refuses every
-     * call and says what to add. Only a plain `false` refuses, which is what Devvit gives a permission that wasn't
-     * asked for; if devvit.json couldn't be read there's nothing to go on, and everything is allowed.
-     */
-    const permitted = (service, allowed, permission, name) => {
-        if (allowed !== false)
-            return service;
-        let told = false;
-        return new Proxy(service, {
-            get: (target, method) => {
-                if (typeof method !== "string" || typeof target[method] !== "function")
-                    return target[method];
-                return async () => {
-                    const text = `This app uses ${name} without asking for it. Add "${permission}": true under "permissions" in devvit.json, or Reddit won't provide it.`;
-                    if (!told)
-                        world.record("error", text);
-                    told = true;
-                    throw new Error(`devvit-emu: ${text}`);
-                };
-            },
-        });
-    };
     // Devvit's server isn't loaded yet. Once it is, this reads the metadata of the request it's handling.
     let requestMetadata = () => undefined;
+    /**
+     * The metadata of the request the app's server is handling, as the emulator sent it. A built bundle has a copy of
+     * the SDK of its own inside it, whose `context` the project's copy can't read, so this is what's known of the
+     * request there.
+     */
+    const handling = new AsyncLocalStorage();
     installPlatform({
         // The subreddit's own, for whichever one the app's code is running for.
         services: () => at().services,
-        metadata: () => requestMetadata(),
-        appConfig,
-        asUserScopes,
-        settings: { app: settingFields("global"), installation: settingFields("subreddit") },
+        metadata: () => requestMetadata() ?? handling.getStore(),
+        appConfig: () => appConfig,
+        asUserScopes: () => asUserScopes,
+        settings: () => ({ app: settingsAsHeld(appConfig, "global"), installation: settingsAsHeld(appConfig, "subreddit") }),
     });
     /** An emulated upload, by the file name in its address. */
     /** A picture by its name, whichever subreddit it was uploaded on: its address doesn't say. */
@@ -866,7 +807,7 @@ export async function startEmulator(options = {}) {
                 return one.media.get(id);
         return undefined;
     };
-    watchServerFetch({
+    const fetchRules = watchServerFetch({
         enabled: appConfig.permissions?.http?.enable,
         domains: (appConfig.permissions?.http?.domains ?? []),
         get seconds() {
@@ -876,7 +817,8 @@ export async function startEmulator(options = {}) {
         answer(url, method, request) {
             if (blob.owns(url))
                 return blob.answer(request());
-            const item = url.hostname === MEDIA_HOST ? mediaNamed(url.pathname.slice(1)) : undefined;
+            const named = url.hostname === MEDIA_HOST ? url.pathname.slice(1) : url.hostname === STYLES_HOST ? /_(emu[0-9a-z]+\.\w+)$/.exec(url.pathname)?.[1] : undefined;
+            const item = named ? mediaNamed(named) : undefined;
             if (!item?.bytes)
                 return undefined;
             return new Response(method === "HEAD" ? null : new Uint8Array(item.bytes), { headers: { "content-type": item.contentType, "content-length": String(item.bytes.length) } });
@@ -916,7 +858,11 @@ export async function startEmulator(options = {}) {
         if (!viewer.post && query.get("standalone"))
             viewer.post = world.feed().find((post) => post.kind === "custom");
         const mode = query.get("mode") === "expanded" ? "expanded" : "inline";
-        const context = bridgeContext(world, asSeen(viewer), { mode, entrypoints: entrypointUrls(), asUserScopes, share: query.get("share") ?? undefined, experiments: experimentsNow() });
+        // A promoted post is shown as an ad only for an app that says it's one.
+        const ad = appConfig.ad === true;
+        if (viewer.post?.adPayload && !ad)
+            once("not an ad", "error", `"${viewer.post.title}" is promoted, but devvit.json doesn't say "ad": true, so Reddit wouldn't show the app as an ad, and its page isn't given the ad's payload.`);
+        const context = bridgeContext(world, asSeen(viewer), { mode, entrypoints: entrypointUrls(), asUserScopes, share: query.get("share") ?? undefined, experiments: experimentsNow(), ad });
         // Where the shell has pages fresh or stacked, as Reddit's apps do, a frame has a sessionStorage that isn't the
         // tab's, and this is its name: a new one for every loading of a page, so each starts empty.
         const emuSession = /^[\w-]{1,64}$/.test(query.get("session") ?? "") ? query.get("session") : undefined;
@@ -938,6 +884,8 @@ export async function startEmulator(options = {}) {
      * there's a bridge context for Devvit's script to read: the shell passes one in the frame's name, and a page opened
      * by its bare URL asks the emulator for a default.
      */
+    /** A subreddit's picture of the emulator's keeping, at its address on Reddit's styles host, query and all. */
+    const STYLES_PICTURE = String.raw `https://styles\.redditmedia\.com/[^/"'\s]+/styles/[A-Za-z]+_(emu[0-9a-z]+\.[a-z0-9]+)(\?[^"'\s)]*)?`;
     const bootstrapScript = () => `(function () {
 	${config.freshStorage === false
         ? ""
@@ -984,10 +932,14 @@ export async function startEmulator(options = {}) {
 	${pageClockScript}
 	// Pictures uploaded here have addresses on Reddit's media host, which doesn't have them. Point the page at the
 	// emulator's copy wherever it's about to load one: an element's src, a style, fetch, or markup added later.
+	// A subreddit's own pictures are at addresses on Reddit's styles host, with a query: the same, by their id.
 	var REAL = ${JSON.stringify(`https://${MEDIA_HOST}/emu`)}
 	var LOCAL = "/__emu/media/emu"
+	var STYLES = new RegExp(${JSON.stringify(STYLES_PICTURE)}, "g")
 	var fix = function (value) {
-		return typeof value === "string" && value.indexOf(REAL) !== -1 ? value.split(REAL).join(LOCAL) : value
+		if (typeof value !== "string") return value
+		if (value.indexOf(REAL) !== -1) value = value.split(REAL).join(LOCAL)
+		return value.indexOf("styles.redditmedia.com") !== -1 ? value.replace(STYLES, "/__emu/media/$1") : value
 	}
 	var patchSetter = function (proto, name) {
 		var found = Object.getOwnPropertyDescriptor(proto, name)
@@ -1119,6 +1071,15 @@ export async function startEmulator(options = {}) {
                 }
                 if (pathname.startsWith("/__emu/media/"))
                     return serveMedia(res, pathname.slice("/__emu/media/".length));
+                // The app's icon, which Reddit keeps beside its pages under this name, from devvit.json's
+                // `marketingAssets.icon`. The share sheet asks for it, and does without where there's none.
+                if (decodeURIComponent(pathname) === "/$devvit_icon.png") {
+                    const icon = devvitJson.marketingAssets?.icon ? path.join(root, String(devvitJson.marketingAssets.icon)) : undefined;
+                    if (!icon || !fs.existsSync(icon))
+                        return sendJson(res, 404, { error: "devvit.json names no marketingAssets.icon, or it isn't there" });
+                    res.writeHead(200, { "content-type": "image/png", "cache-control": "no-cache" });
+                    return res.end(fs.readFileSync(icon));
+                }
                 if (pathname.startsWith("/api/")) {
                     const carried = req.headers.authorization;
                     const token = /^Bearer (.+)$/i.exec(carried ?? "")?.[1];
@@ -1176,6 +1137,10 @@ export async function startEmulator(options = {}) {
         root: clientRoot,
         publicDir: userConfig.publicDir ?? publicDir ?? false,
         envDir: userConfig.envDir ?? root,
+        // Each emulator's own, by the port it was asked for, where Vite keeps it: two at once on one project, as
+        // tests run them, would otherwise each make the other's prepared dependencies out of date, and its page answer
+        // 504. The port it's given is only known once Vite is running.
+        cacheDir: userConfig.cacheDir ?? path.join(root, "node_modules", ".vite", `devvit-emu-${options.port ?? "default"}`),
         mode: "development",
         appType: "mpa",
         // Vite marks what it and its plugins write into a page with this, so the page's policy lets those through.
@@ -1195,6 +1160,8 @@ export async function startEmulator(options = {}) {
     });
     const ssr = viteServer.environments?.ssr;
     const runner = vite.createServerModuleRunner && ssr ? vite.createServerModuleRunner(ssr, { hmr: false }) : undefined;
+    if (runner)
+        importCommonJsAsBundled(runner);
     const importModule = (file) => (runner ? runner.import(file) : viteServer.ssrLoadModule(file));
     const configFile = options.configFile ? path.resolve(root, options.configFile) : CONFIG_NAMES.map((name) => path.join(root, name)).find((file) => fs.existsSync(file));
     const loadConfig = async () => {
@@ -1204,29 +1171,59 @@ export async function startEmulator(options = {}) {
         config = (module.default ?? module.config ?? {});
         Object.assign(limits, resolveLimits(config.limits));
     };
+    /**
+     * The server entry the config names: its `server`, or with `built` the bundle devvit.json says the project's build
+     * makes, which is what's uploaded to Reddit.
+     */
+    const serverNamed = () => config.server ?? (config.built ? path.join(String(devvitJson.server?.dir ?? "dist/server"), String(devvitJson.server?.entry ?? "index.cjs")) : undefined);
     const serverEntry = () => {
-        const candidates = config.server ? [config.server] : SERVER_ENTRIES;
+        const candidates = serverNamed() ? [serverNamed()] : SERVER_ENTRIES;
         return candidates.map((file) => path.resolve(root, file)).find((file) => fs.existsSync(file));
     };
+    /** How long a bundle that isn't there yet is waited for, which is as long as a build may take to write its first. */
+    const BUILD_WAIT = 60_000;
+    /** Whether a server entry is a built bundle, to be run as Reddit runs it, and not source for Vite to run. */
+    const built = (entry) => entry.endsWith(".cjs");
     /** Loads the app's server entry afresh. The world is the emulator's, so it outlives the reload. */
     const loadServer = (reason) => {
-        serverLoading = (async () => {
+        // One at a time: a second begun while the first was still loading would take the server out from under it,
+        // and the first would say the app never made one.
+        serverLoading = serverLoading.then(async () => {
+            // A bundle is the project's build's to write, which may only just have been started beside the emulator.
+            const named = serverNamed();
+            const awaited = named && built(named) && !serverEntry() ? path.resolve(root, named) : undefined;
+            if (awaited) {
+                say(`Waiting for the project's build to write ${paint(2, path.relative(root, awaited))}`);
+                for (let waited = 0; waited < BUILD_WAIT && !fs.existsSync(awaited); waited += 200)
+                    await new Promise((resolve) => setTimeout(resolve, 200));
+            }
             const entry = serverEntry();
             if (!entry) {
-                serverError = config.server
-                    ? `No server entry at ${config.server}, which is what "server" in the emulator config names.`
+                serverError = named
+                    ? `No server entry at ${named}, which is what ${config.server ? `"server" in the emulator config` : `devvit.json's "server"`} names.${awaited ? ` It's a bundle the project's build writes: run the build, or keep it running beside the emulator with "alongside".` : ""}`
                     : `No server entry found (looked for index.ts, index.js or index.mjs in ${SERVER_FOLDERS.join(", ")}). Set "server" in the emulator config.`;
                 return;
             }
             appServer = undefined;
             serverError = undefined;
             try {
-                // Run every module again. Vite has already dropped its copy of the files that changed; the rest come from its cache.
-                if (runner)
-                    runner.clearCache();
-                else
-                    viteServer.moduleGraph.invalidateAll();
-                await importModule(entry);
+                if (built(entry)) {
+                    // The bundle Devvit's build made, which is what Reddit runs: one CommonJS file with everything the
+                    // server imports inside it. Node runs it as it is, afresh each time.
+                    const requireBuilt = createRequire(entry);
+                    // As Node knows the file, which is where it really is: a folder may be reached by another name.
+                    builtBundle = requireBuilt.resolve(entry);
+                    delete requireBuilt.cache[builtBundle];
+                    requireBuilt(builtBundle);
+                }
+                else {
+                    // Run every module again. Vite has already dropped its copy of the files that changed; the rest come from its cache.
+                    if (runner)
+                        runner.clearCache();
+                    else
+                        viteServer.moduleGraph.invalidateAll();
+                    await importModule(entry);
+                }
                 if (reason)
                     await loadConfig();
                 if (!appServer)
@@ -1241,181 +1238,79 @@ export async function startEmulator(options = {}) {
             if (serverError)
                 world.record("error", "The app's server failed to load", serverError);
             world.changed();
-        })();
+        });
         return serverLoading;
     };
     // The seed API
     const sdk = (await importFromProject("@devvit/web/server"));
     requestMetadata = requestMetadataOf(sdk);
-    const resolveUser = (ref) => {
-        if (ref === null)
-            return undefined;
-        if (ref === undefined)
-            return defaultUser();
-        if (typeof ref === "string")
-            return world.userById(ref.startsWith("t2_") ? ref : undefined) ?? world.userNamed(ref);
-        // An id may come without its `t2_`, which is how an app's own data tends to keep one.
-        const id = ref.id ? world.userId(ref.id) : undefined;
-        return (id ? world.userById(id) : world.userByName(ref.name)) ?? world.addUser({ name: ref.name, ...(id ? { id } : {}) });
+    /** The subreddits the app isn't on that the config names, and any a seed names that nobody had: made as ones the app can read. */
+    const elsewhereNamed = (name) => {
+        const known = elsewhere.get(name.toLowerCase());
+        if (known)
+            return known;
+        if (!/^[A-Za-z0-9][A-Za-z0-9_]{1,20}$/.test(name))
+            throw new Error(`r/${name} isn't a name Reddit would give a subreddit: 3 to 21 letters, digits and underscores`);
+        const made = { world: new World({ appName, subreddit: name, type: "public", reddit, app: false }) };
+        elsewhere.set(name.toLowerCase(), made);
+        return made;
     };
-    const resolvePost = (ref) => {
-        if (!ref)
-            return undefined;
-        const text = typeof ref === "string" ? ref : "id" in ref ? ref.id : ref.url;
-        return world.findPost(/\/comments\/([a-z0-9]+)/i.exec(text)?.[1] ?? text);
-    };
-    const postInfo = (post) => Object.assign(Object.create(post), { url: `https://www.reddit.com${world.permalink(post)}`, permalink: world.permalink(post) });
-    /** Someone to act as, in the subreddit this is asked for in, wherever what they're given to do is then called from. */
-    const actor = (viewer, where = at()) => {
-        const fetchAs = (urlPath, init) => here.run(where, () => callApp(viewer, urlPath, init));
-        const json = async (urlPath, init) => {
-            const response = await fetchAs(urlPath, init);
-            const text = await response.text();
-            if (!response.ok)
-                throw new Error(`${init.method} ${urlPath} as ${viewer.user?.name ?? "nobody"} answered ${response.status}: ${text.slice(0, 500)}`);
-            return (text ? JSON.parse(text) : undefined);
-        };
-        return {
-            user: viewer.user,
-            viewedPost: viewer.post && postInfo(viewer.post),
-            viewing: (post) => here.run(where, () => actor({ user: viewer.user, post: resolvePost(post) }, where)),
-            as: (user) => here.run(where, () => actor({ user: resolveUser(user), post: viewer.post }, where)),
-            fetch: fetchAs,
-            get: (urlPath) => json(urlPath, { method: "GET" }),
-            post: (urlPath, body) => json(urlPath, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) }),
-            async ask(urlPath, body) {
-                const response = await fetchAs(urlPath, body === undefined ? { method: "GET" } : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-                const text = await response.text();
-                let data;
-                try {
-                    data = response.ok && text ? JSON.parse(text) : undefined;
-                }
-                catch {
-                    // An answer that isn't JSON has no data to give.
-                }
-                return { ok: response.ok, status: response.status, data };
-            },
-            run: (async (fn) => {
-                began();
-                try {
-                    return await here.run(where, () => appWork.run(true, () => sdk.runWithContext(sdk.Context(contextHeaders(world, asSeen(viewer))), fn)));
-                }
-                finally {
-                    ended();
-                }
-            }),
-        };
-    };
-    /** Who says something in a subreddit when nobody is named: the app's account where it's installed, and the first user where it isn't. */
-    const itsOwnVoice = () => (world.app ? world.appUser : (defaultUser() ?? world.userNamed("someone")));
-    const emu = {
+    /** Every world there is: the subreddits the app is installed on, and the others. Everybody is on all of them. */
+    const everyWorld = () => [...[...installations.values()].map((one) => one.world), ...[...elsewhere.values()].map((one) => one.world)];
+    /** What anybody on Reddit can do, in whichever subreddit is being acted in: the shell's buttons, and a seed's `submit` and the rest. */
+    const acting = createActing({ world, menuItems, forms, callInternal });
+    const { emuAt } = seedApi({
         appName,
-        get subreddit() {
-            return world.subreddit;
+        reddit,
+        menuItems,
+        installations: () => [...installations.values()],
+        installed: (name) => installations.get(name.toLowerCase()),
+        elsewhere: elsewhereNamed,
+        everyWorld,
+        within: (at, fn) => here.run(at, fn),
+        acting: () => acting,
+        settled: () => triggerChain,
+        fetch: (at, viewer, urlPath, init) => here.run(at, () => callApp(viewer, urlPath, init)),
+        async runAs(at, viewer, fn) {
+            began();
+            try {
+                return (await here.run(at, () => appWork.run(true, () => sdk.runWithContext(sdk.Context(contextHeaders(at.world, asSeen(viewer))), fn))));
+            }
+            finally {
+                ended();
+            }
         },
-        get users() {
-            return [...world.users.values()].filter((user) => user.listed);
+        async buy(at, viewer, sku, metadata) {
+            const { told, orderId } = await here.run(at, () => buy(viewer, { skus: [sku], metadata }));
+            return { delivered: told.status === SUCCESS, orderId, reason: told.errorMessage };
         },
-        as: (user, post) => actor({ user: resolveUser(user), post: resolvePost(post) }),
-        createPost(input) {
-            const { author, text, heightPixels, createdAt, label, ...rest } = input;
-            return postInfo(world.createPost({
-                ...rest,
-                author: author === undefined ? itsOwnVoice() : (resolveUser(author) ?? itsOwnVoice()),
-                ...(text !== undefined ? { kind: "self", body: text } : {}),
-                ...(heightPixels ? { styles: { heightPixels } } : {}),
-                ...(createdAt !== undefined ? { createdAt: Number(createdAt) } : {}),
-                label,
-            }));
+        trigger: (at, name, about) => here.run(at, () => triggerByHand(name, about)),
+        async runTask(at, name, data) {
+            const result = await here.run(at, () => runTask(name, data));
+            if (!result.ok)
+                throw new Error(`Task ${name}: ${result.text}`);
+            return result.data;
         },
-        addComment(input) {
-            const onComment = typeof input.on === "string" && input.on.startsWith("t1_") ? world.comment(input.on) : undefined;
-            const post = onComment ? world.post(onComment.postId) : resolvePost(input.on);
-            if (!post)
-                throw new Error(`addComment: no post or comment matches ${JSON.stringify(input.on)}`);
-            return world.createComment({
-                postId: post.id,
-                parentId: (onComment?.id ?? post.id),
-                // A comment is from the default viewer unless it says otherwise; `null` isn't anybody, so the app's account.
-                author: resolveUser(input.author) ?? itsOwnVoice(),
-                body: input.text,
-                ...(input.createdAt !== undefined ? { createdAt: Number(input.createdAt) } : {}),
-            });
-        },
-        post: (ref) => {
-            const post = resolvePost(ref);
-            return post && postInfo(post);
-        },
-        posts: () => world.feed().map(postInfo),
-        label(ref, label) {
-            const post = resolvePost(ref);
-            if (!post)
-                throw new Error(`label: no post matches ${JSON.stringify(ref)}`);
-            post.label = label;
-            world.changed();
-        },
-        writeWiki(page, content, options = {}) {
-            world.editWiki(`v1:${page.toLowerCase()}`, page, content, options.reason ?? "", itsOwnVoice(), options.subreddit ?? world.subreddit.name);
-        },
-        wikiPage: (page, options = {}) => world.wikiOf(options.subreddit ?? world.subreddit.name).get(`v1:${page.toLowerCase()}`)?.revisions.at(-1)?.content,
-        trigger: (name) => fireTrigger(name, () => ({ installer: userV2(defaultUser()) })),
         advance: (ms) => advanceClock(ms),
-        runTask,
-        log(text) {
-            say(text);
-            world.record("info", text);
-        },
-        get subreddits() {
-            return [...installations.values()].map(({ world: one }) => one.subreddit);
-        },
-        elsewhere: (name) => elsewhereFor(name),
-        in(name) {
-            const there = name ? installed(name) : undefined;
-            if (!there)
-                throw new Error(`in: the app isn't installed on r/${name}. It's on ${[...installations.values()].map(({ world: one }) => `r/${one.subreddit.name}`).join(", ")}: add to \`subreddits\` in the emulator config.`);
-            // The same, with everything it does done there.
-            return new Proxy(emu, {
-                get(target, key) {
-                    const value = here.run(there, () => Reflect.get(target, key, target));
-                    return typeof value === "function" ? (...args) => here.run(there, () => value.apply(target, args)) : value;
-                },
-            });
-        },
-    };
-    const elsewhereFor = (name) => {
-        const there = elsewhere.get(String(name).toLowerCase());
-        if (!there)
-            throw new Error(`elsewhere: there's no r/${name} for the app to read. Add it to \`elsewhere\` in the emulator config${installed(name) ? ", or use `emu.in`, since the app is installed on it" : ""}.`);
-        const the = (key) => {
-            const value = emu[key];
-            return (typeof value === "function" ? (...args) => here.run(there, () => value.apply(emu, args)) : here.run(there, () => emu[key]));
-        };
-        return {
-            subreddit: there.world.subreddit,
-            // The app's own kind of post is only where the app is.
-            createPost: (input) => here.run(there, () => emu.createPost({ text: "", ...input })),
-            addComment: the("addComment"),
-            post: the("post"),
-            posts: the("posts"),
-            writeWiki: the("writeWiki"),
-            wikiPage: the("wikiPage"),
-        };
-    };
+        external: (at, urlPath, init) => callExternal({ subreddit: at.world.subreddit.name, path: urlPath, ...init }),
+        say,
+    });
+    /** The seed's `emu`, in whichever subreddit is being acted in. */
+    const emu = emuAt(at);
     // The seed's API is there to be imported too, by whatever a seed calls: `import { emu } from "devvit-emu"`. The
     // package may be another copy of this code than the one that's running, so it's found through `globalThis`. It's
     // the `emu` of whichever subreddit is being acted in.
     const SEED = Symbol.for("devvit-emu.seed");
-    globalThis[SEED] = () => (at() === home ? emu : emu.in(at().world.subreddit.name));
-    // Building the world
-    /** Moves the clock on and lets the scheduler catch up, then says what time it has become. */
-    const advanceClock = async (ms) => {
-        const from = Date.now();
-        clock.advance(ms);
-        for (const one of installations.values())
-            await one.scheduler.moved(from, Date.now());
-        await triggerChain;
-        world.record("info", `The clock moved on. It's now ${new Date().toLocaleString()}.`);
+    globalThis[SEED] = () => {
+        const there = at();
+        return there === home ? emu : emuAt(() => there);
     };
+    // Building the world
+    const advanceClock = clockMover({
+        schedulers: () => [...installations.values()].map((one) => one.scheduler),
+        settled: () => triggerChain,
+        note: (text) => world.record("info", text),
+    });
     /** A text post with a few comments under it, for an app whose menu items need a post or a comment to be on. */
     const sampleThread = () => {
         const [first, second] = [...world.users.values()].filter((user) => user.listed);
@@ -1436,17 +1331,29 @@ export async function startEmulator(options = {}) {
         phase = "seeding";
         bootError = undefined;
         const started = Date.now();
+        // What Reddit won't install, nothing is seeded for.
+        const refused = refusedInstall(appConfig, config.granted ?? {});
+        if (refused) {
+            phase = "error";
+            bootError = refused;
+            complain(`Reddit wouldn't install this app:\n${refused}`);
+            for (const { world: one } of installations.values())
+                one.changed();
+            return;
+        }
+        if (snapshotFile)
+            return resume(performance.now());
         try {
-            const users = config.users?.length ? config.users : [{ name: "dev_mod", moderator: true }, { name: "dev_user" }];
+            const users = configuredUsers();
             for (const one of installations.values()) {
                 here.run(one, () => {
-                    world.addUser({ name: appName, app: true, moderator: true });
+                    world.addUser({ name: appName, app: true, moderator: true, ...(config.appUserId ? { id: config.appUserId } : {}) });
                     // The same people everywhere, as on Reddit. Who moderates is each subreddit's own business.
                     const moderates = (name) => one.moderators?.some((moderator) => moderator.toLowerCase() === name.toLowerCase());
                     for (const user of users)
                         world.addUser({ ...user, listed: true, ...(one.moderators ? { moderator: moderates(user.name) } : {}) });
                     scheduler.start(tasks, config.cron !== false);
-                    for (const field of settingValuesIn([...settingFields("global"), ...settingFields("subreddit")])) {
+                    for (const field of settingValuesIn([...settingsIn("global"), ...settingsIn("subreddit")])) {
                         const value = settingNow(field);
                         if (byteSize(value) > limits.settingValue) {
                             const text = `The setting "${field.name}" is ${readable(byteSize(value))}. Reddit's limit for a setting's value is ${readable(limits.settingValue)}.`;
@@ -1463,10 +1370,12 @@ export async function startEmulator(options = {}) {
             await serverLoading;
             if (serverError)
                 throw new Error(`The app's server didn't load, so nothing was seeded.\n${serverError}`);
+            await config.beforeInstall?.(emu);
+            await triggerChain;
             // Installed on each, the app is told so on each.
             if (config.installTrigger !== false)
                 for (const one of installations.values())
-                    await here.run(one, () => fireTrigger("onAppInstall", () => ({ installer: userV2(defaultUser()) })));
+                    await here.run(one, () => fireTrigger("onAppInstall", () => ({ installer: one.triggers.userV2(defaultUser()) })));
             await config.seed?.(emu);
             await triggerChain;
             // An app that makes no posts of its own, like a mod tool, still needs something on the subreddit to act on.
@@ -1487,18 +1396,96 @@ export async function startEmulator(options = {}) {
         for (const { world: one } of installations.values())
             one.changed();
     };
+    /**
+     * Takes up the snapshot in place of seeding: Reddit as the app's old version left it, at the time it was saved. The
+     * config's users, `beforeInstall` and `seed` are for a Reddit that starts empty, and this one doesn't. The new
+     * version's cron tasks are registered, and on each subreddit the app is sent `onAppUpgrade`, as Reddit sends it
+     * when a new version is installed.
+     */
+    const resume = async (started) => {
+        try {
+            const snapshot = readSnapshot(fs.readFileSync(snapshotFile, "utf8"), snapshotFile);
+            await serverLoading;
+            if (serverError)
+                throw new Error(`The app's server didn't load, so the snapshot wasn't taken up.\n${serverError}`);
+            takeUp(snapshot, snapshotFile, {
+                app: appName,
+                reddit,
+                redis,
+                installed: [...installations.values()].map((one) => ({ name: one.world.subreddit.name, ...one })),
+                elsewhere: (name) => elsewhereNamed(name).world,
+            });
+            const secrets = secretSettings(appConfig);
+            for (const [name, value] of Object.entries(withoutSecrets(snapshot.settings, secrets)))
+                savedForTheApp.set(name, value);
+            for (const held of snapshot.installed) {
+                const one = installed(held.name);
+                for (const [name, value] of Object.entries(withoutSecrets(held.settings, secrets)))
+                    one.saved.set(name, value);
+                // Pages keep what they saved in the browser by which Reddit it was, and this is another one.
+                one.world.runId = Date.now().toString(36);
+                here.run(one, () => scheduler.start(tasks, config.cron !== false));
+            }
+            for (const one of elsewhere.values())
+                one.world.runId = Date.now().toString(36);
+            for (const one of installations.values())
+                await here.run(one, () => fireTrigger("onAppUpgrade", () => one.triggers.upgraded(defaultUser())));
+            await triggerChain;
+            phase = "ready";
+            began();
+            ended();
+            const filled = [...installations.values()].map(({ world: one }) => `r/${one.subreddit.name} (${one.feed().length} posts, ${one.comments.size} comments)`);
+            const named = path.relative(process.cwd(), snapshotFile);
+            say(`${paint(32, "✓")} ${filled.join(", ")} taken up from ${named.startsWith("..") ? snapshotFile : named}, saved ${new Date(snapshot.at).toLocaleString()} by devvit-emu ${snapshot.savedBy.devvitEmu}${triggers.onAppUpgrade ? ", and sent onAppUpgrade" : ""} (${Math.round(performance.now() - started)}ms)`);
+        }
+        catch (error) {
+            phase = "error";
+            bootError = describe(error);
+            complain(`Taking up the snapshot failed:\n${bootError}`);
+        }
+        for (const { world: one } of installations.values())
+            one.changed();
+    };
+    /** Everything this Reddit holds now, as the file it's saved in. What's still being sent to the app is waited for first. */
+    const snapshotNow = async () => {
+        await settingUp;
+        await triggerChain;
+        const secrets = secretSettings(appConfig);
+        return writeSnapshot({
+            app: appName,
+            devvit: devvitVersion,
+            at: Date.now(),
+            settings: withoutSecrets(Object.fromEntries(savedForTheApp), secrets),
+            redis: redis.state(),
+            installed: [...installations.values()].map((one) => ({ name: one.world.subreddit.name, settings: withoutSecrets(Object.fromEntries(one.saved), secrets), world: one.world.state(), jobs: one.scheduler.state(), blob: one.blob.state() })),
+            elsewhere: [...elsewhere.values()].map((one) => ({ name: one.world.subreddit.name, world: one.world.state() })),
+            reddit: redditState(reddit),
+        });
+    };
     /** Empties Reddit and Redis and seeds again, as a fresh start would. The app's server keeps running. */
-    const reset = async () => {
+    /** Seeding and every reset, one after another: a reset in the middle of a seed would empty Reddit under it, and seed again beside it. */
+    let settingUp = Promise.resolve();
+    const reset = () => {
+        const done = settingUp.then(startOver);
+        // One that went wrong is its caller's to hear of, and doesn't stop the next.
+        settingUp = done.catch(() => { });
+        return done;
+    };
+    const startOver = async () => {
         await triggerChain;
         clock.reset();
+        // What was said once is said again, now that the log it was said in is empty, and a callback URL made for
+        // somebody who's gone is gone too.
+        saidOnce.clear();
+        blockedSeen.clear();
+        fetchRules.forget();
+        callbacks.clear();
+        resetReddit(reddit);
         for (const one of installations.values()) {
-            one.world.reset();
             one.blob.clear();
             one.saved.clear();
             one.scheduler.clear();
         }
-        for (const one of elsewhere.values())
-            one.world.reset();
         redis.clear();
         savedForTheApp.clear();
         triggerChain = Promise.resolve();
@@ -1513,10 +1500,10 @@ export async function startEmulator(options = {}) {
         menuItems,
         tasks,
         triggers,
-        forms,
         entrypointConfigs,
         saveSetting,
-        settingFields,
+        settingFields: settingsIn,
+        external: answerExternal,
         settingValuesIn,
         settingNow,
         webviewOrigin,
@@ -1524,12 +1511,20 @@ export async function startEmulator(options = {}) {
         defaultUser,
         bridgeFor,
         serveMedia,
+        acting,
         callInternal,
+        products,
+        refunds: Boolean(selling?.endpoints.refundOrder),
+        productIcon: iconOf,
+        purchase,
+        refund,
         runTask,
-        handSent,
+        handSent: (...args) => at().triggers.handSent(...args),
         fireTrigger,
         reset,
         advanceClock,
+        snapshot: snapshotNow,
+        snapshotFile,
         within(subreddit, run) {
             const there = installed(subreddit);
             if (!there)
@@ -1582,24 +1577,50 @@ export async function startEmulator(options = {}) {
         await viteServer.close();
         throw new Error(`Couldn't load ${path.relative(root, configFile ?? "")}:\n${describe(error)}`);
     }
+    reddit.runs.quiet = options.quiet ?? config.quiet ?? false;
     // The subreddits the config names, or the one there's always been.
     const named = config.subreddits?.length ? config.subreddits.map((one) => (typeof one === "string" ? { name: one } : one)) : [{ name: config.subreddit ?? devvitJson.dev?.subreddit ?? `${appName}_dev` }];
-    for (const one of named)
-        install(one);
-    for (const one of config.elsewhere ?? []) {
-        const { name, type } = typeof one === "string" ? { name: one, type: undefined } : one;
-        if (installations.has(name.toLowerCase()))
-            throw new Error(`devvit-emu: r/${name} is in both \`subreddits\` and \`elsewhere\`. The app is installed on a subreddit or it isn't.`);
-        // Public unless it's said: it's somebody else's subreddit, and most of those are.
-        elsewhere.set(name.toLowerCase(), { world: new World({ appName, subreddit: name, type: type ?? "public", reddit, app: false }) });
+    try {
+        for (const one of named)
+            install(one);
+        for (const [name, one] of worldsElsewhere(config.elsewhere, (name) => installations.has(name.toLowerCase()), appName, reddit))
+            elsewhere.set(name, { world: one });
+        shellPort = await freePortPair(options.port ?? config.port ?? 5300);
+        webviewPort = shellPort + 1;
+        // A port taken in the moment since it was found free is a start that failed, and not an error nobody hears of.
+        const listening = (server, port) => new Promise((resolve, reject) => server.once("error", reject).listen(port, "127.0.0.1", resolve));
+        await listening(internalServer, 0);
+        internalPort = internalServer.address().port;
+        await listening(shell.server, shellPort);
+        await viteServer.listen(webviewPort);
     }
-    shellPort = await freePortPair(options.port ?? config.port ?? 5300);
-    webviewPort = shellPort + 1;
-    await new Promise((resolve) => internalServer.listen(0, "127.0.0.1", resolve));
-    internalPort = internalServer.address().port;
-    await new Promise((resolve) => shell.server.listen(shellPort, "127.0.0.1", resolve));
-    await viteServer.listen(webviewPort);
+    catch (error) {
+        // What was opened on the way is closed, so whoever started it is told and isn't left waiting on a watcher.
+        shell.close();
+        internalServer.close();
+        await viteServer.close();
+        throw error;
+    }
     void loadServer();
+    // A built bundle is no part of what Vite watches. It's loaded again whenever the project's build writes it.
+    const builtEntry = serverNamed() && built(serverNamed()) ? path.resolve(root, serverNamed()) : undefined;
+    let written;
+    const onceWritten = (entry) => {
+        // A build may take a while to write a bundle of megabytes. It's loaded once it has stopped changing.
+        const seen = fs.statSync(entry, { throwIfNoEntry: false });
+        clearTimeout(written);
+        written = setTimeout(() => {
+            const now = fs.statSync(entry, { throwIfNoEntry: false });
+            if (!now)
+                return;
+            if (now.mtimeMs !== seen?.mtimeMs || now.size !== seen.size)
+                return onceWritten(entry);
+            void loadServer(path.relative(root, entry));
+        }, 200);
+        written.unref();
+    };
+    if (builtEntry)
+        fs.watchFile(builtEntry, { interval: 300 }, (now, before) => void (now.mtimeMs !== before.mtimeMs && onceWritten(builtEntry))).unref();
     // A change to anything the server imports loads the server again. The pages' own files are Vite's business.
     let reloadTimer;
     viteServer.watcher.on("all", (_event, file) => {
@@ -1615,7 +1636,13 @@ export async function startEmulator(options = {}) {
     const ownBuild = builtPages && typeof devvitJson.scripts?.dev === "string" ? [devvitJson.scripts.dev] : [];
     if (ownBuild.length)
         say(`The pages are this project's own build, so its dev script runs alongside: ${paint(2, ownBuild[0])}`);
-    const companions = [...ownBuild, ...(config.alongside ?? [])].map((command) => {
+    // With `built`, the server is the build's too, and the same script keeps it built.
+    const serverBuild = config.built && !ownBuild.length && typeof devvitJson.scripts?.dev === "string" ? [devvitJson.scripts.dev] : [];
+    if (serverBuild.length)
+        say(`The server is this project's built bundle, so its dev script runs alongside: ${paint(2, serverBuild[0])}`);
+    else if (config.built && !ownBuild.length)
+        say(`The server is this project's built bundle, and devvit.json has no "dev" script to keep it built. Run the build beside the emulator, or name one in "alongside".`);
+    const companions = [...ownBuild, ...serverBuild, ...(config.alongside ?? [])].map((command) => {
         // In a process group of its own, so that stopping it stops whatever it started too, and so that a script
         // which ends by killing its whole group (`kill 0`) doesn't take the emulator with it.
         const child = spawn(command, { cwd: root, shell: true, stdio: "inherit", detached: process.platform !== "win32" });
@@ -1641,6 +1668,7 @@ export async function startEmulator(options = {}) {
         say(`Ports ${wanted} and ${wanted + 1} aren't both free, so the shell uses ${shellPort} and the pages ${webviewPort}`);
     say(`${paint(1, [...installations.values()].map(({ world: one }) => `r/${one.subreddit.name}`).join(", "))}  ${paint(4, shellOrigin())}   ${paint(2, `(pages on ${webviewOrigin()})`)}`);
     const booted = boot();
+    settingUp = booted;
     if (options.open)
         spawn(process.platform === "darwin" ? "open" : process.platform === "win32" ? "start" : "xdg-open", [shellOrigin()], { stdio: "ignore", detached: true, shell: process.platform === "win32" }).unref();
     return {
@@ -1650,8 +1678,22 @@ export async function startEmulator(options = {}) {
         ready: booted.then(() => ({ phase, error: bootError })),
         emu,
         reset,
+        /** Everything this Reddit holds, as a snapshot's file, once what's being sent to the app has been answered. */
+        snapshot: snapshotNow,
+        /** Saves a snapshot to a file, to be taken up again with `from`, or `--from`. */
+        async save(file) {
+            fs.writeFileSync(path.resolve(file), await snapshotNow());
+        },
         async close() {
             stopCompanions();
+            process.off("exit", stopCompanions);
+            // Nothing loads the server again once it's closed, and the next emulator this process starts begins at now.
+            clearTimeout(forgetting);
+            clearTimeout(reloadTimer);
+            clearTimeout(written);
+            clock.reset();
+            if (builtEntry)
+                fs.unwatchFile(builtEntry);
             delete globalThis[SEED];
             for (const one of installations.values())
                 one.scheduler.clear();

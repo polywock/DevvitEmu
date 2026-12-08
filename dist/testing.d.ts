@@ -1,7 +1,12 @@
-import type { PostInfo, PostRef, UserRef } from "./config.ts";
+import http from "node:http";
+import { type MenuItem } from "./acting.ts";
+import type { Emu, EmuConfig, EmuUserConfig, Granted, SubredditDress, UserRef } from "./config.ts";
+import { type Installed } from "./installation.ts";
 import { type Limits } from "./limits.ts";
+import type { orderSent } from "./plugins/payments.ts";
 import { type Metadata } from "./plugins/redis.ts";
-import { World, type JsonObject, type NewPost, type SubredditType, type User } from "./world.ts";
+import { triggersOf } from "./triggers.ts";
+import { World, type JsonObject, type Product, type SubredditType } from "./world.ts";
 /**
  * The emulated platform on its own, for unit tests: no shell, no Vite, no HTTP. A test imports the real
  * `@devvit/web/server`, hands it over, and runs code as whoever it likes:
@@ -43,6 +48,16 @@ type DeclaredSetting = {
     [key: string]: unknown;
 };
 export type TestPlatformOptions = {
+    /**
+     * The emulator's config, for the world it describes, so that it's written once: who there is, the subreddits the
+     * app is on and the ones it isn't, its settings and experiments, Reddit's limits, `approved`, `granted`, `appUserId` and
+     * `quiet`. Whatever's given here beside it wins. `setupTestPlatform` runs its `beforeInstall` and its `seed` too,
+     * with the platform as their `emu`, and sends `onAppInstall` between them where there's a `server` to send it to.
+     *
+     *     import config from "../devvit-emu.config"
+     *     await setupTestPlatform(vitest, { config })
+     */
+    config?: EmuConfig;
     appName?: string;
     subreddit?: string;
     /**
@@ -50,12 +65,12 @@ export type TestPlatformOptions = {
      * and what settings are its own. Each has its own posts, moderators and settings, and code runs on whichever
      * `context.subredditName` says. The first is where it starts, and is `platform.world`.
      */
-    subreddits?: (string | {
+    subreddits?: (string | ({
         name: string;
         moderators?: string[];
         settings?: Record<string, unknown>;
         type?: SubredditType;
-    })[];
+    } & SubredditDress))[];
     /**
      * Who the subreddit lets in, which is what `subreddit.type` tells the code under test. Defaults to "private", as
      * the subreddit a playtest makes is. A test changes it for itself with `platform.world.subreddit.type`.
@@ -70,20 +85,50 @@ export type TestPlatformOptions = {
         name: string;
         type?: SubredditType;
     })[];
-    /** The first is who code runs as when it isn't told. */
-    users?: {
-        name: string;
-        id?: string;
-        moderator?: boolean;
-    }[];
-    /** App settings, by name. One left out is read from the environment under its name in capitals. */
+    /** The first is who code runs as when it isn't told. Each as the emulator config has them, profile and all. */
+    users?: EmuUserConfig[];
+    /** The `t2_…` id of the app's own account, for code that checks it's running as itself. Made from the app's name unless given. */
+    appUserId?: string;
+    /**
+     * App settings, by name. One left out is read from the environment under its name in capitals. A test changes
+     * them for itself with `platform.settings`, and `reset()` puts them back.
+     */
     settings?: Record<string, unknown>;
+    /**
+     * Which variant of each experiment the server's `experiments.experimentVariant` answers, by name:
+     * `{ new_onboarding: "enabled" }`. Only for the experiments `devvit.json` names under `featureConfig.experiments`,
+     * and only to somebody signed in. A test changes them for itself with `platform.experiments`.
+     */
+    experiments?: Record<string, string>;
     /** Reddit's limits, which the platform holds the code under test to. Give the ones to change, or `false` for none. */
     limits?: false | Partial<Limits>;
-    /** Whether `redis.global` works. Reddit turns it on for very few apps, so it's refused unless this says the app is one. */
-    globalRedis?: boolean;
-    /** `devvit.json`, parsed, when the code under test depends on its entrypoints, settings or `asUser` permissions. */
+    /**
+     * Whether this version of the app has passed Reddit's review. Until it has, its notifications reach only its owner,
+     * and it can't badge a post in the games drawer. Defaults to `false`.
+     */
+    approved?: boolean;
+    /** What Reddit has let the app have, which asking for in devvit.json isn't enough for. Each defaults to `false`. */
+    granted?: Granted;
+    /**
+     * Keeps what the app's `server` writes to the console, in a trigger or a task it's sent, out of the test's output.
+     * It's kept with the run, in `platform.runs()`, and printed for one that fails.
+     */
+    quiet?: boolean;
+    /**
+     * A snapshot to start from: a file the emulator or a test platform saved, with `--save`, "Save snapshot" in the
+     * shell, or `platform.save`. Reddit is as it was then, the time included, where it would otherwise start empty,
+     * and `reset()` puts it back. `setupTestPlatform` sends the app `onAppUpgrade` on each subreddit, in place of
+     * `onAppInstall` and the config's seed, as Reddit does when a new version is installed. With `createTestPlatform`,
+     * send it yourself: `await platform.trigger("onAppUpgrade")`.
+     */
+    from?: string;
+    /**
+     * `devvit.json`, when the code under test depends on its entrypoints, settings, products or permissions. As
+     * written, anything it doesn't say is allowed. `setupTestPlatform` hands over Devvit's own reading of it, where
+     * what wasn't asked for is refused, as on Reddit.
+     */
     devvitJson?: {
+        schema?: string;
         name?: string;
         post?: {
             entrypoints?: Record<string, {
@@ -93,18 +138,77 @@ export type TestPlatformOptions = {
         };
         permissions?: {
             reddit?: boolean | {
-                asUser?: string[];
+                enable?: boolean;
+                asUser?: (string | number)[];
             };
+            hideUserFromContext?: boolean;
+            redis?: boolean;
+            media?: boolean;
+            realtime?: boolean;
+            blob?: boolean;
         };
         settings?: {
             global?: Record<string, DeclaredSetting>;
             subreddit?: Record<string, DeclaredSetting>;
         };
+        payments?: {
+            products?: Product[];
+            productsFile?: string;
+            endpoints?: {
+                fulfillOrder?: string;
+                refundOrder?: string;
+            };
+        };
+        triggers?: Record<string, string>;
+        scheduler?: {
+            tasks?: Record<string, string | {
+                endpoint: string;
+                cron?: string;
+                data?: unknown;
+            }>;
+        };
         dev?: {
             subreddit?: string;
         };
+        featureConfig?: {
+            experiments?: string[];
+        };
+        menu?: {
+            items?: MenuItem[];
+        };
+        forms?: Record<string, string>;
+        server?: {
+            externalEndpoints?: Record<string, {
+                endpoint: string;
+                scopes?: string[];
+            }>;
+        };
+        /** devvit.json as written, where this is Devvit's reading of it. */
+        json?: {
+            triggers?: Record<string, string>;
+            forms?: Record<string, string>;
+            server?: {
+                externalEndpoints?: Record<string, {
+                    endpoint: string;
+                    scopes?: string[];
+                }>;
+            };
+        };
     };
+    /**
+     * The app's server, which the platform sends triggers, tasks and orders to, at the endpoints `devvit.json` names,
+     * as Reddit does: a Hono app, or anything with `fetch`, or a Node request listener, such as an Express app.
+     * Without one, nothing is sent, and a test calls the app's handlers itself.
+     */
+    server?: AppServer;
 };
+/**
+ * The app's server, as a test hands it over: something that answers a `Request` with a `Response`, as a Hono app's
+ * `fetch` does, or a Node request listener, as an Express app is.
+ */
+export type AppServer = {
+    fetch(request: Request): Response | Promise<Response>;
+} | ((req: http.IncomingMessage, res: http.ServerResponse) => unknown);
 /**
  * Who a `platform.run` is, and what they're looking at: the fields of Devvit's `context` a test may set. Change them
  * whenever; the code under test sees the change on its next read.
@@ -117,6 +221,8 @@ export type LiveContext = {
     /** The post being looked at, or `""` for none. It doesn't have to be one the platform holds. */
     postId: string;
     postData: JsonObject | undefined;
+    /** The comment a menu item was chosen on, and a form it opened is about, as a `t1_…` id. Unset for none. */
+    commentId?: string | undefined;
     subredditName: string;
     /** Left unset, it follows `subredditName`. */
     subredditId?: string | undefined;
@@ -124,56 +230,235 @@ export type LiveContext = {
     loid: string | undefined | null;
     snoovatar?: string | undefined;
 };
-export declare function createTestPlatform(devvit: DevvitServer, options?: TestPlatformOptions): {
-    /** A user (the first by default, `null` for logged out), optionally looking at a post, to run code as. */
-    as: (user?: UserRef, post?: PostRef) => {
-        user: User | undefined;
-        /** Runs `fn` with Devvit's `context` set for this user and post, whatever `platform.context` says. */
-        run: <T>(fn: () => T | Promise<T>) => Promise<T>;
-    };
-    /** The names of the subreddits the app is installed on, the first first. */
-    subreddits: string[];
+export declare function createTestPlatform(devvit: DevvitServer, given?: TestPlatformOptions): Omit<Emu, "redis" | "run" | "settings" | "reset" | "world" | "ban" | "unban" | "mute" | "unmute" | "purchase" | "refund" | "in" | "elsewhere" | "context" | "experiments" | "settled" | "clone" | "snapshot" | "save"> & {
     /**
-     * Another of the subreddits the app is installed on: its state, and the same ways to make a post there and
-     * to run code as someone there. To have `run` be there, set `platform.context.subredditName`.
+     * Waits for the triggers sent so far, by what the code under test did, and the jobs that came due, to be
+     * answered, and throws if one wasn't answered as Reddit takes an answer. `setupTestPlatform` waits at the end
+     * of every test.
      */
-    in(subreddit: string): {
-        as: (user?: UserRef, post?: PostRef) => {
-            user: User | undefined;
-            /** Runs `fn` with Devvit's `context` set for this user and post, whatever `platform.context` says. */
-            run: <T>(fn: () => T | Promise<T>) => Promise<T>;
-        };
-        /** Mutes someone, as a moderator does: `reddit.getMutedUsers` lists them, and `world.standing("muted", user)` says so. */
+    settled: () => Promise<void>;
+    /**
+     * Another of the subreddits the app is installed on: everything the platform has for the one `context` is in,
+     * done there, with its state and its own settings. To have `run` be there, set `platform.context.subredditName`.
+     */
+    in(subreddit: string): Emu & {
+        /**
+         * Has someone buy one of devvit.json's products: the first user unless `by` says who. `fulfill` is the app's
+         * handler for `fulfillOrder`, and what it answers delivers the order or turns it back, as on Reddit.
+         */
+        purchase: (sku: string, options?: Parameters<(at: Installed & {
+            world: World;
+            triggers: ReturnType<typeof triggersOf>;
+            moderators: string[] | undefined;
+            settings: Record<string, unknown>;
+            startingSettings: Record<string, unknown> | undefined;
+        }, sku: string, options?: {
+            by?: UserRef;
+            metadata?: Record<string, string>;
+            fulfill?: (order: ReturnType<typeof orderSent>) => unknown;
+        }) => Promise<{
+            delivered: boolean;
+            orderId: string;
+            reason: string | undefined;
+            order: {
+                id: string;
+                status: import("./world.ts").OrderStatus;
+                createdAt: string;
+                updatedAt: string;
+                products: {
+                    images?: {
+                        icon: string;
+                    } | undefined;
+                    sku: string;
+                    price: number;
+                    displayName: string;
+                    accountingType: string;
+                    description: string;
+                    metadata: {
+                        [x: string]: string;
+                    };
+                }[];
+                metadata: Record<string, string>;
+            };
+        }>>[2]) => Promise<{
+            delivered: boolean;
+            orderId: string;
+            reason: string | undefined;
+            order: {
+                id: string;
+                status: import("./world.ts").OrderStatus;
+                createdAt: string;
+                updatedAt: string;
+                products: {
+                    images?: {
+                        icon: string;
+                    } | undefined;
+                    sku: string;
+                    price: number;
+                    displayName: string;
+                    accountingType: string;
+                    description: string;
+                    metadata: {
+                        [x: string]: string;
+                    };
+                }[];
+                metadata: Record<string, string>;
+            };
+        }>;
+        /** Gives the money back for an order, running the app's handler for `refundOrder` if it's handed one. */
+        refund: (orderId: string, refund?: Parameters<(at: Installed & {
+            world: World;
+            triggers: ReturnType<typeof triggersOf>;
+            moderators: string[] | undefined;
+            settings: Record<string, unknown>;
+            startingSettings: Record<string, unknown> | undefined;
+        }, orderId: string, refund?: (order: ReturnType<typeof orderSent>) => unknown) => Promise<void>>[2]) => Promise<void>;
+        /** Mutes someone, as the app's account does: `reddit.getMutedUsers` lists them, and `world.standing("muted", user)` says so. */
         mute: (user: UserRef, note?: string) => void;
         unmute: (user: UserRef) => void;
-        /** Bans someone, as a moderator does: they can't post or comment, and `reddit.getBannedUsers` lists them. */
+        /** Bans someone, as the app's account does: they can't post or comment, and `reddit.getBannedUsers` lists them. */
         ban: (user: UserRef, reason?: string) => void;
         unban: (user: UserRef) => void;
         world: World;
-        createPost: (input: Omit<NewPost, "author"> & {
-            author?: UserRef;
-        }) => PostInfo;
+        /** This subreddit's own settings, which win over `platform.settings`. Change them as `platform.settings` is changed. */
+        settings: Record<string, unknown>;
     };
-    /**
-     * One of `elsewhere`: a subreddit the app isn't installed on. Its state, and a way to make a post there, which
-     * is a text post by the first user unless it says otherwise.
-     */
+    /** One of `elsewhere`, or another subreddit the app isn't installed on: its state, and a way to put things in it. */
     elsewhere(subreddit: string): {
         world: World;
-        createPost: (input: Omit<NewPost, "author"> & {
-            author?: UserRef;
-        }) => PostInfo;
+        post: (ref: import("./config.ts").PostRef) => import("./config.ts").PostInfo | undefined;
+        subreddit: {
+            readonly id: string;
+            readonly name: string;
+        };
+        posts: () => import("./config.ts").PostInfo[];
+        createPost: (input: import("./config.ts").NewPostInput) => import("./config.ts").PostInfo;
+        addComment: (input: import("./config.ts").NewCommentInput) => Readonly<import("./world.ts").Comment>;
+        writeWiki: (page: string, content: string, options?: {
+            subreddit?: string;
+            reason?: string;
+        }) => void;
+        wikiPage: (page: string, options?: {
+            subreddit?: string;
+        }) => string | undefined;
     };
-    /** Mutes someone, as a moderator does: `reddit.getMutedUsers` lists them, and `world.standing("muted", user)` says so. */
+    /**
+     * A platform of its own, holding a copy of everything this one holds now: every subreddit's posts, comments and
+     * people, Redis, blob storage, settings, scheduled jobs, `context` and the time. It's made with the same options,
+     * the app's `server` included, and from then on the two don't touch: a test may change its copy however it
+     * likes, and run beside another doing the same, so long as neither moves the clock, which the process has one
+     * of. What's still being sent to the server isn't in it: `settled` first.
+     */
+    clone<T extends object>(this: T): T;
+    /**
+     * Has someone buy one of devvit.json's products: the first user unless `by` says who. `fulfill` is the app's
+     * handler for `fulfillOrder`, and what it answers delivers the order or turns it back, as on Reddit.
+     */
+    purchase: (sku: string, options?: Parameters<(at: Installed & {
+        world: World;
+        triggers: ReturnType<typeof triggersOf>;
+        moderators: string[] | undefined;
+        settings: Record<string, unknown>;
+        startingSettings: Record<string, unknown> | undefined;
+    }, sku: string, options?: {
+        by?: UserRef;
+        metadata?: Record<string, string>;
+        fulfill?: (order: ReturnType<typeof orderSent>) => unknown;
+    }) => Promise<{
+        delivered: boolean;
+        orderId: string;
+        reason: string | undefined;
+        order: {
+            id: string;
+            status: import("./world.ts").OrderStatus;
+            createdAt: string;
+            updatedAt: string;
+            products: {
+                images?: {
+                    icon: string;
+                } | undefined;
+                sku: string;
+                price: number;
+                displayName: string;
+                accountingType: string;
+                description: string;
+                metadata: {
+                    [x: string]: string;
+                };
+            }[];
+            metadata: Record<string, string>;
+        };
+    }>>[2]) => Promise<{
+        delivered: boolean;
+        orderId: string;
+        reason: string | undefined;
+        order: {
+            id: string;
+            status: import("./world.ts").OrderStatus;
+            createdAt: string;
+            updatedAt: string;
+            products: {
+                images?: {
+                    icon: string;
+                } | undefined;
+                sku: string;
+                price: number;
+                displayName: string;
+                accountingType: string;
+                description: string;
+                metadata: {
+                    [x: string]: string;
+                };
+            }[];
+            metadata: Record<string, string>;
+        };
+    }>;
+    /** Gives the money back for an order, running the app's handler for `refundOrder` if it's handed one. */
+    refund: (orderId: string, refund?: Parameters<(at: Installed & {
+        world: World;
+        triggers: ReturnType<typeof triggersOf>;
+        moderators: string[] | undefined;
+        settings: Record<string, unknown>;
+        startingSettings: Record<string, unknown> | undefined;
+    }, orderId: string, refund?: (order: ReturnType<typeof orderSent>) => unknown) => Promise<void>>[2]) => Promise<void>;
+    /** Mutes someone, as the app's account does: `reddit.getMutedUsers` lists them, and `world.standing("muted", user)` says so. */
     mute: (user: UserRef, note?: string) => void;
     unmute: (user: UserRef) => void;
-    /** Bans someone, as a moderator does: they can't post or comment, and `reddit.getBannedUsers` lists them. */
+    /** Bans someone, as the app's account does: they can't post or comment, and `reddit.getBannedUsers` lists them. */
     ban: (user: UserRef, reason?: string) => void;
     unban: (user: UserRef) => void;
     /** Reddit's state: posts, comments, users. Read it to check what the code under test did, or change it directly. With several subreddits, it's the first one's. */
     world: World;
     redis: {
         plugin: Record<string, (req: any, metadata?: Metadata) => Promise<unknown>>;
+        state: () => Map<string, {
+            data: Map<string, {
+                t: "string";
+                v: string;
+                raw?: Buffer;
+            } | {
+                t: "hash";
+                v: Map<string, string>;
+            } | {
+                t: "zset";
+                v: Map<string, number>;
+            }>;
+            expires: Map<string, number>;
+        }>;
+        load(state: Map<string, {
+            data: Map<string, {
+                t: "string";
+                v: string;
+                raw?: Buffer;
+            } | {
+                t: "hash";
+                v: Map<string, string>;
+            } | {
+                t: "zset";
+                v: Map<string, number>;
+            }>;
+            expires: Map<string, number>;
+        }>): void;
         clear(): void;
         keys(): import("./plugins/redis.ts").RedisKeyInfo[];
         read(scope: string, key: string): unknown;
@@ -193,20 +478,35 @@ export declare function createTestPlatform(devvit: DevvitServer, options?: TestP
      * `aroundEach((runTest) => platform.run(runTest))`, and hooks and tests alike can call the app's code directly.
      */
     run: <T>(fn: () => T | Promise<T>) => Promise<T>;
-    /** Empties Reddit and Redis, puts the users back, and returns `context` to the first user looking at nothing. */
+    /**
+     * App settings, by name, as `settings.get` reads them: change, add or delete one at any point in a test, and the
+     * code under test reads the new value on its next call. One deleted is read from the environment again. A
+     * subreddit's own settings, which win over these, are `platform.in(name).settings`.
+     */
+    settings: Record<string, unknown>;
+    /**
+     * The variant of each experiment, by name, as the server's `experiments.experimentVariant` answers it for the
+     * experiments devvit.json names. Change it at any point in a test. `reset()` puts it back.
+     */
+    experiments: Record<string, string>;
+    /**
+     * Empties Reddit and Redis, puts the users and settings back, returns `context` to the first user looking at
+     * nothing, and puts the clock back. Made `from` a snapshot, it takes the snapshot up again.
+     */
     reset(): void;
     /**
-     * Makes a post without going through the app. The app's account wrote it unless `author` says otherwise, and
-     * it's in the subreddit `context` is in unless it names another.
+     * Everything the platform holds, as a snapshot's file, once what's been sent to the server is answered: every
+     * subreddit's posts, comments and people, Redis, blob storage, scheduled jobs, the settings a test changed (but
+     * for secrets), and the time. `from` takes it up again, here or in the emulator.
      */
-    createPost: (input: Omit<NewPost, "author"> & {
-        author?: UserRef;
-    }) => PostInfo;
+    snapshot: () => Promise<string>;
+    /** Saves `snapshot()` to a file. */
+    save(file: string): Promise<void>;
 };
 export type TestPlatform = ReturnType<typeof createTestPlatform>;
 /** What `setupTestPlatform` needs of a test runner. Vitest's own module has both, from 4.1. */
 export type TestRunner = {
-    beforeEach(fn: () => unknown): unknown;
+    beforeEach?(fn: () => unknown): unknown;
     aroundEach?(fn: (runTest: () => Promise<unknown>) => Promise<unknown>): unknown;
 };
 /**
@@ -219,18 +519,30 @@ export type TestRunner = {
  * await setupTestPlatform(vitest, { users: [{ name: "alice", moderator: true }, { name: "bob" }] })
  * ```
  *
- * It finds the project's own `@devvit/web/server` and its `devvit.json`, makes the platform, empties it before each
- * test, and runs each test inside a request, so the app's code can be called directly and `context`, `redis` and
- * `reddit` are the real SDK's. A test reaches the platform with `import { platform } from "devvit-emu/testing"`.
+ * It finds the project's own `@devvit/web/server` and its `devvit.json`, makes the platform, runs `seed` on it if
+ * it's given one, and runs each test in a copy of its own, inside a request, so the app's code can be called directly
+ * and `context`, `redis` and `reddit` are the real SDK's. Each test starts from what the seed left, and none sees
+ * another's, so tests may run side by side. A test reaches its copy with `import { platform } from "devvit-emu/testing"`.
  *
  * The runner is handed in, and not imported here, so that it's the project's own copy that's told.
  */
 export declare function setupTestPlatform(runner: TestRunner, options?: TestPlatformOptions & {
-    root?: string; /** The project's `@devvit/web/server`, when it isn't to be found from `root`. */
+    /** The project. Defaults to where the tests are run from. */
+    root?: string;
+    /** The project's `@devvit/web/server`, when it isn't to be found from `root`. */
     devvit?: DevvitServer;
+    /**
+     * What every test starts from, made once, inside a request as the first user: posts, people, what's in Redis,
+     * through the app's own code if it likes. Each test has a copy of what it left. Given, it's run in place of the
+     * config's `seed`; `null` runs neither.
+     */
+    seed?: ((platform: TestPlatform) => unknown) | null;
 }): Promise<TestPlatform>;
-/** The platform `setupTestPlatform` made, for a test to import. */
+/**
+ * The platform `setupTestPlatform` made, for a test to import: while a test runs, that test's own copy, and outside
+ * any test, the one every test starts from.
+ */
 export declare const platform: TestPlatform;
-export type { PostInfo, PostRef, UserRef } from "./config.ts";
+export type { Emu, EmuActor, EmuAnswer, EmuElsewhere, EmuPerson, EmuUser, EmuUserConfig, ModmailInput, NewCommentInput, NewPostInput, PostInfo, SubredditDress, PostRef, UserChanges, UserRef, When } from "./config.ts";
 export type { Limits } from "./limits.ts";
-export type { Comment, JsonObject, Post, User, World } from "./world.ts";
+export type { Comment, FlairTemplate, JsonObject, NewFlairTemplate, Post, User, UserProfile, World } from "./world.ts";

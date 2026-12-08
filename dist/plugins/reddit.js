@@ -1,9 +1,12 @@
+import { createHash } from "node:crypto";
 import { rendered } from "../html.js";
 import { byteSize, LimitError, POST_DATA_OVERHEAD, REDDIT_LIMITS } from "../limits.js";
 import { createModeration } from "./reddit-moderation.js";
 import { createPeople } from "./reddit-people.js";
+import { createModmail } from "./reddit-modmail.js";
+import { createWidgets } from "./reddit-widgets.js";
 import { createWiki } from "./reddit-wiki.js";
-import { subredditIdFor } from "../world.js";
+import { STYLES_HOST, subredditIdFor } from "../world.js";
 const RUN_AS_USER = 1;
 const seconds = (ms) => Math.floor(ms / 1000);
 const header = (metadata, name) => metadata?.[name]?.values[0];
@@ -46,6 +49,8 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
     /** A post as Reddit hands it over. `at` is the subreddit it's on, when that isn't the request's. */
     const postThing = (post, at = world) => {
         const permalink = at.permalink(post);
+        // Written by an account that's since been deleted: nobody's now, and its text gone with them.
+        const orphaned = at.userById(post.authorId)?.profile?.deleted === true;
         return {
             ...authorFlair(post.authorId, at),
             ...(post.flair
@@ -54,8 +59,8 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
             id: post.id.slice(3),
             name: post.id,
             title: post.title,
-            author: post.deleted ? "[deleted]" : post.authorName,
-            authorFullname: post.deleted ? undefined : post.authorId,
+            author: post.deleted || orphaned ? "[deleted]" : post.authorName,
+            authorFullname: post.deleted || orphaned ? undefined : post.authorId,
             subreddit: post.subredditName,
             subredditId: post.subredditId,
             subredditNamePrefixed: `r/${post.subredditName}`,
@@ -64,14 +69,14 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
             // A deleted post has no address of its own left.
             url: post.deleted ? "" : post.kind === "link" && post.link ? post.link : redditUrl(permalink),
             permalink,
-            selftext: post.deleted ? "[deleted]" : post.body,
+            selftext: post.deleted ? "[deleted]" : orphaned ? "" : post.body,
             // Only a text post has its text again as HTML.
-            selftextHtml: post.kind === "self" ? rendered(post.deleted ? "[deleted]" : post.body) : undefined,
+            selftextHtml: post.kind === "self" && !orphaned ? rendered(post.deleted ? "[deleted]" : post.body) : undefined,
             score: post.score,
             ups: post.score,
             downs: 0,
             numComments: at.commentsOf(post.id).length,
-            numReports: post.reports.length,
+            numReports: world.reportCount(post),
             over18: post.nsfw,
             spoiler: post.spoiler,
             locked: post.locked,
@@ -82,16 +87,17 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
             quarantine: false,
             ignoreReports: post.ignoreReports ?? false,
             approved: post.approved,
-            approvedAtUtc: post.approved ? seconds(post.createdAt) : 0,
+            approvedAtUtc: post.approved ? seconds(post.approvedAt ?? post.createdAt) : 0,
             // As Reddit reads it back: taken down as spam is spam, and not "removed" as well.
             removed: post.removed && !post.spam,
             spam: post.spam,
-            bannedAtUtc: post.removed ? seconds(Date.now()) : 0,
-            // Reddit doesn't say who, only what they were to the post: whoever wrote it, or a moderator.
-            removedBy: undefined,
+            // When it was taken down, for as long as it is. A post its author deleted has none, as Reddit has it.
+            bannedAtUtc: post.removed ? seconds(post.removedAt ?? Date.now()) : 0,
+            // What whoever took it down was to the post: its author, or a moderator, and then Reddit names them too.
+            removedBy: post.removed && !post.deleted && post.removedById && post.removedById !== post.authorId ? at.userById(post.removedById)?.name : undefined,
             removedByCategory: post.deleted || !post.removed ? undefined : post.removedById === post.authorId ? "author" : "moderator",
             distinguished: post.distinguished || undefined,
-            modReports: [],
+            modReports: (post.modReports ?? []).map((one) => [one.reason, one.by]),
             userReports: post.reports.map((reason) => [reason, 1]),
             gallery: [],
             thumbnail: "",
@@ -105,8 +111,9 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
             name: comment.id,
             body: comment.deleted ? "[deleted]" : comment.body,
             bodyHtml: rendered(comment.deleted ? "[deleted]" : comment.body),
-            author: comment.deleted ? "[deleted]" : comment.authorName,
-            authorFullname: comment.deleted ? undefined : comment.authorId,
+            // A comment by an account that's been deleted is nobody's now, and keeps its text.
+            author: comment.deleted || at.userById(comment.authorId)?.profile?.deleted ? "[deleted]" : comment.authorName,
+            authorFullname: comment.deleted || at.userById(comment.authorId)?.profile?.deleted ? undefined : comment.authorId,
             parentId: comment.parentId,
             linkId: comment.postId,
             permalink: at.commentPermalink(comment),
@@ -123,30 +130,55 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
             locked: comment.locked,
             removed: comment.removed && !comment.spam,
             approved: comment.approved,
+            approvedAtUtc: comment.approved ? seconds(comment.approvedAt ?? comment.createdAt) : 0,
+            bannedAtUtc: comment.removed ? seconds(comment.removedAt ?? Date.now()) : 0,
             edited: comment.edited,
             archived: false,
             spam: comment.spam,
             collapsed: false,
             scoreHidden: false,
-            numReports: comment.reports.length,
+            numReports: world.reportCount(comment),
             ignoreReports: comment.ignoreReports ?? false,
-            modReports: [],
+            modReports: (comment.modReports ?? []).map((one) => [one.reason, one.by]),
             userReports: comment.reports.map((reason) => [reason, 1]),
             replies: "",
         };
     };
-    const userThing = (user) => ({
+    const userThing = (user) => {
+        const profile = user.profile ?? {};
+        const [linkKarma, commentKarma] = [profile.linkKarma ?? 1, profile.commentKarma ?? 1];
+        // The profile is a subreddit of the user's own, which is where Reddit keeps what it says. Given only where a
+        // config said something of it, so that an account nobody dressed up reads as it was recorded.
+        const said = profile.displayName !== undefined || profile.about !== undefined || profile.nsfw !== undefined;
+        return {
+            ...userFields(user, linkKarma, commentKarma, profile),
+            ...(said
+                ? {
+                    subreddit: {
+                        displayName: `u_${user.name}`,
+                        url: `/user/${user.name}/`,
+                        ...(profile.displayName === undefined ? {} : { title: profile.displayName }),
+                        publicDescription: profile.about ?? "",
+                        over18: profile.nsfw ?? false,
+                    },
+                }
+                : {}),
+        };
+    };
+    const userFields = (user, linkKarma, commentKarma, profile) => ({
         id: user.id.slice(3),
         name: user.name,
+        // Both, as Reddit's `about` has them. Devvit reads `createdUtc`, and code that asks Reddit itself `created`.
+        created: seconds(user.createdAt),
         createdUtc: seconds(user.createdAt),
-        linkKarma: 1,
-        commentKarma: 1,
-        totalKarma: 2,
+        linkKarma,
+        commentKarma,
+        totalKarma: linkKarma + commentKarma,
         isMod: user.moderator,
-        isEmployee: false,
-        isGold: false,
+        isEmployee: profile.admin ?? false,
+        isGold: profile.premium ?? false,
         isSuspended: false,
-        hasVerifiedEmail: true,
+        hasVerifiedEmail: profile.verifiedEmail ?? true,
         over18: false,
         iconImg: user.snoovatar ?? "",
         snoovatarImg: user.snoovatar ?? "",
@@ -185,9 +217,12 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
         name: at.isHome(name) ? at.subreddit.id : subredditIdFor(name),
         displayName: at.isHome(name) ? at.subreddit.name : name,
         displayNamePrefixed: `r/${name}`,
-        title: name,
-        description: "",
-        publicDescription: "A subreddit that exists only on this machine.",
+        // Its title where it's been given one, and its name where it hasn't, as an undressed one was recorded.
+        title: (at.isHome(name) && at.subreddit.title) || name,
+        description: at.subreddit.description,
+        publicDescription: at.subreddit.description || "A subreddit that exists only on this machine.",
+        // How it's set up, which is where the client reads a subreddit's `settings` from.
+        ...at.settings,
         createdUtc: seconds(at.subreddit.createdAt),
         // Private unless the config says otherwise, as the subreddit a playtest makes is.
         subredditType: at.subreddit.type,
@@ -196,15 +231,19 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
         activeUserCount: 1,
         over18: false,
         url: `/r/${name}/`,
-        // How it's dressed. A subreddit nobody has dressed has all of these, empty.
-        bannerBackgroundColor: "",
-        bannerBackgroundImage: "",
+        // How it's dressed, as a dressed one was recorded: the banner in `bannerBackgroundImage` and not `bannerImg`,
+        // which stays empty, and the icon and banner sized, the mobile banner not. One nobody has dressed has all of
+        // these empty.
+        bannerBackgroundColor: at.subreddit.bannerBackgroundColor,
+        bannerBackgroundImage: sized(at.subreddit.banner, "width=1200"),
         bannerImg: "",
-        communityIcon: "",
+        communityIcon: sized(at.subreddit.icon, "width=256"),
         headerTitle: "",
+        // The Key color is answered as `primaryColor`, in small letters, and `keyColor` is left empty, as Reddit
+        // answered for a subreddit with one set.
         keyColor: "",
-        mobileBannerImage: "",
-        primaryColor: "",
+        mobileBannerImage: at.subreddit.mobileBanner,
+        primaryColor: at.subreddit.keyColor.toLowerCase(),
     });
     /**
      * What Reddit's newer API says of a subreddit, as two of them were recorded: a private one and a public one that
@@ -216,8 +255,8 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
         return {
             id: at.subreddit.id,
             name: at.subreddit.name,
-            title: at.subreddit.name,
-            description: "",
+            title: at.subreddit.title || at.subreddit.name,
+            description: at.subreddit.description,
             type: at.subreddit.type.toUpperCase(),
             createdAt: new Date(at.subreddit.createdAt).toISOString(),
             detectedLanguage: "en",
@@ -295,6 +334,7 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
             styles: req.customPostStyles ?? undefined,
             nsfw: !!req.nsfw,
             spoiler: !!req.spoiler,
+            flair: world.flairFrom(req.flairId || undefined, { text: req.flairText }),
         });
         world.record("reddit", `u/${post.authorName} posted "${post.title}"`, { id: post.id, postData: post.postData });
         return submitted(post);
@@ -323,6 +363,8 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
             link: req.url || undefined,
             nsfw: !!req.nsfw,
             spoiler: !!req.spoiler,
+            // Flair it's posted with is part of it from the start, and nobody changed it: nothing is sent about it.
+            flair: world.flairFrom(req.flairId || undefined, { text: req.flairText }),
         });
         world.record("reddit", `u/${post.authorName} posted "${post.title}"`, { id: post.id });
         return submitted(post);
@@ -356,8 +398,10 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
         holdPostData(req.postData?.developerData, true);
         if (req.postData)
             post.postData = req.postData.developerData;
+        // A new text fallback is an edit of the post's text, and Reddit sends PostUpdate for it as for any. Whether
+        // changing its data alone sends anything wasn't asked.
         if (req.richtextFallback !== undefined)
-            post.body = req.richtextFallback;
+            world.edit(post, req.richtextFallback);
         world.changed();
         return { json: { errors: [], data: { things: [] } } };
     };
@@ -437,9 +481,10 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
                 world.moderate(req.state ? "sticky" : "unsticky", post, world.appUser);
             return {};
         },
+        // The app's own report, which as a moderator's is said apart from everybody else's. Reddit answers it so.
         async Report(req) {
-            world.report(target(req.thingId), String(req.reason ?? ""));
-            return {};
+            world.report(target(req.thingId), String(req.reason ?? ""), world.appUser);
+            return { json: { errors: [] } };
         },
         async SetCustomPostStyles(req) {
             const post = requirePost(req.postId);
@@ -518,9 +563,29 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
             return {};
         },
         // Taken by Reddit, with nothing an app can read back afterwards. Each says in the log that it was asked.
-        SnoozeReports: noted((req) => `The app snoozed reports of ${req.id} for "${req.reason}"`),
-        UnsnoozeReports: noted((req) => `The app let reports of ${req.id} for "${req.reason}" through again`),
-        UpdateCrowdControlLevel: noted((req) => `The app set how much of ${req.id}'s comments are folded away`),
+        // Kept where the shell shows them, though the app has no way to read them back.
+        async SnoozeReports(req) {
+            const thing = target(req.id);
+            thing.snoozedReports = [...new Set([...(thing.snoozedReports ?? []), String(req.reason ?? "")])];
+            world.record("reddit", `The app snoozed reports of ${req.id} for "${req.reason}"`);
+            world.changed();
+            return {};
+        },
+        async UnsnoozeReports(req) {
+            const thing = target(req.id);
+            thing.snoozedReports = (thing.snoozedReports ?? []).filter((reason) => reason !== String(req.reason ?? ""));
+            world.record("reddit", `The app let reports of ${req.id} for "${req.reason}" through again`);
+            world.changed();
+            return {};
+        },
+        async UpdateCrowdControlLevel(req) {
+            const post = target(req.id);
+            if (!("postId" in post))
+                post.crowdControl = ["OFF", "LENIENT", "MEDIUM", "STRICT"][Number(req.level)] ?? "OFF";
+            world.record("reddit", `The app set how much of ${req.id}'s comments are folded away`);
+            world.changed();
+            return {};
+        },
         ShowComment: noted((req) => `The app showed ${req.id}, which had been folded away`),
         async IgnoreReports(req) {
             target(req.id).ignoreReports = true;
@@ -602,31 +667,39 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
             world.changed();
             return {};
         },
+        // `subreddit.updateSettings`. The client sends every setting each time, changed or not. Of those Reddit was
+        // asked to change, it took five and left the rest as they were, a minute later too, and said nothing either
+        // way. So does this, but for a line in the log naming what was left.
+        async SiteAdmin(req) {
+            if (!["public", "private", "restricted"].includes(String(req.type)))
+                throw new Error("2 UNKNOWN: Errors:\nINVALID_OPTION: that option is not valid: type");
+            const left = [];
+            const leave = (name, sent, held) => void (sent !== undefined && JSON.stringify(sent) !== JSON.stringify(held) && left.push(name));
+            world.subreddit.description = String(req.description ?? "");
+            if (typeof req.allowPolls === "boolean")
+                world.settings.allowPolls = req.allowPolls;
+            if (typeof req.allowGalleries === "boolean")
+                world.settings.allowGalleries = req.allowGalleries;
+            if (typeof req.spoilersEnabled === "boolean")
+                world.settings.spoilersEnabled = req.spoilersEnabled;
+            if (["any", "link", "self"].includes(String(req.linkType)))
+                world.settings.submissionType = String(req.linkType);
+            leave("title", req.title, world.subreddit.name);
+            leave("type", req.type, world.subreddit.type);
+            const names = { allowPostCrossposts: "isCrosspostableSubreddit" };
+            for (const name of ["acceptFollowers", "allOriginalContent", "allowChatPostCreation", "allowDiscovery", "allowImages", "allowPostCrossposts", "allowPredictionContributors", "allowPredictions", "allowPredictionsTournament", "allowTalks", "allowVideos", "originalContentTagEnabled", "restrictCommenting", "restrictPosting", "shouldArchivePosts", "wikiEnabled"])
+                leave(name === "allowPostCrossposts" ? "crosspostable" : name, req[name], world.settings[names[name] ?? name]);
+            world.record("reddit", `The app changed the subreddit's settings${left.length ? `, and Reddit would have left ${left.length} of them as they were` : ""}`, left.length ? `Left as they were, as Reddit left them when it was asked: ${left.join(", ")}.\nIt takes the description, polls, galleries, spoilers and which kind of post is allowed.` : undefined);
+            world.changed();
+            return {};
+        },
         async SubredditAbout(req, metadata) {
             const name = String(req.subreddit ?? world.subreddit.name).replace(/^r\//, "");
             const place = placeNamed(name, metadata);
             // A test may say its request is in a subreddit by any name, which is then this one by that name.
             return { kind: "t5", data: place === world ? subredditThing(name) : subredditThing(place.subreddit.name, place) };
         },
-        async AboutWhere(req, metadata) {
-            if (req.after || req.before)
-                return listing([]);
-            const wanted = req.user ? String(req.user).toLowerCase() : undefined;
-            const users = req.where === "moderators" ? placeNamed(req.subreddit, metadata).moderators : [];
-            return {
-                kind: "Listing",
-                data: {
-                    children: users
-                        .filter((user) => !wanted || user.name.toLowerCase() === wanted)
-                        .map((user) => ({
-                        kind: "t2",
-                        data: { id: user.id, name: user.name, date: seconds(user.createdAt), modPermissions: ["all"] },
-                    })),
-                    after: undefined,
-                    before: undefined,
-                },
-            };
-        },
+        // `AboutWhere`, the moderators and the lists they keep, is reddit-moderation.ts's.
         async Subscribe(req, metadata) {
             const user = actor(metadata, true);
             if (req.action === "unsub")
@@ -634,24 +707,26 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
             else
                 world.subscribers.add(user.id);
             world.record("reddit", `u/${user.name} ${req.action === "unsub" ? "left" : "joined"} r/${world.subreddit.name}`);
+            world.changed();
             return {};
         },
     };
     const Users = {
         async UserAbout(req) {
             const user = world.userByName(String(req.username ?? ""));
-            // The SDK takes these words to mean there's nobody by that name, and answers with nothing.
-            if (!user)
-                throw new Error("5 NOT_FOUND: grpc invocation failed with status 5; 404 Not Found");
+            // The SDK takes these words to mean there's nobody by that name, and answers with nothing. So did Reddit of an
+            // account it had banned, asked itself, and of one that had been deleted. A shadowbanned account is nobody too.
+            if (!user || user.profile?.shadowbanned || user.profile?.deleted || user.profile?.suspended)
+                throw new Error("5 NOT_FOUND: 404 Not Found");
             return { kind: "t2", data: userThing(user) };
         },
         async UserDataByAccountIds(req) {
             const users = {};
             for (const id of String(req.ids).split(",")) {
                 const user = world.userById(id.trim());
-                if (!user)
+                if (!user || user.profile?.shadowbanned || user.profile?.suspended || user.profile?.deleted)
                     continue;
-                users[id] = { name: user.name, createdUtc: seconds(user.createdAt), linkKarma: 1, commentKarma: 1, profileOver18: false };
+                users[id] = { name: user.name, createdUtc: seconds(user.createdAt), linkKarma: user.profile?.linkKarma ?? 1, commentKarma: user.profile?.commentKarma ?? 1, profileOver18: user.profile?.nsfw ?? false };
             }
             return { users };
         },
@@ -678,24 +753,44 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
             // subreddit and an app's account that nobody had dressed up.
             if (req.operationName === "GetThumbnailV2")
                 return { data: { postInfoById: { thumbnailV2: { attribution: null, image: null, isObfuscatedDefault: false } } }, errors: [] };
-            if (req.operationName === "GetUserSocialLinks")
-                return { data: { user: { profile: { socialLinks: [] } } }, errors: [] };
+            if (req.operationName === "GetUserSocialLinks") {
+                const links = world.userByName(String(req.variables?.name ?? ""))?.profile?.socialLinks ?? [];
+                const socialLinks = links.map((link, index) => ({ id: `emu-link-${index + 1}`, type: link.type ?? "CUSTOM", title: link.title ?? link.outboundUrl, outboundUrl: link.outboundUrl, handle: link.handle ?? null }));
+                return { data: { user: { profile: { socialLinks } } }, errors: [] };
+            }
             // A subreddit has no leaderboard unless it's been given one, which the SDK says in words of its own.
             if (req.operationName === "GetSubredditLeaderboard")
                 return { data: { subredditInfoById: {} }, errors: [] };
-            if (req.operationName === "GetSubredditStyles")
-                return { data: { subredditInfoById: { styles: Object.fromEntries(STYLES.map((name) => [name, null])) } }, errors: [] };
+            if (req.operationName === "GetSubredditStyles") {
+                // Every part is null for a subreddit nobody has dressed, as was recorded. A dressed one has its own, each
+                // picture with the query Reddit put on it there.
+                const place = world.placeById(String(req.variables?.id ?? req.variables?.subredditId ?? "")) ?? world;
+                const dressed = {
+                    icon: sized(place.subreddit.icon, "width=256&frame=1&auto=webp"),
+                    bannerBackgroundImage: sized(place.subreddit.banner, "frame=1&auto=webp&format=pjpg"),
+                    mobileBannerImage: sized(place.subreddit.mobileBanner, "frame=1&auto=webp"),
+                    bannerBackgroundColor: place.subreddit.bannerBackgroundColor.toUpperCase(),
+                    // Base, Key and Pinned post, in capitals, as Reddit answered them here.
+                    backgroundColor: place.subreddit.baseColor.toUpperCase(),
+                    primaryColor: place.subreddit.keyColor.toUpperCase(),
+                    highlightColor: place.subreddit.pinnedColor.toUpperCase(),
+                };
+                return { data: { subredditInfoById: { styles: Object.fromEntries(STYLES.map((name) => [name, dressed[name] || null])) } }, errors: [] };
+            }
             if (req.operationName === "CreateShareUrl") {
                 const url = String(req.variables?.input?.url ?? "").replace(/[?#].*$/, "").replace(/\/$/, "");
                 // A short code, different every time, as Reddit's is.
                 return { data: { createShareUrl: { ok: true, shareUrl: `${url}/s/${Math.random().toString(36).slice(2, 12)}` } }, errors: [] };
             }
             if (req.operationName === "SetSuggestedSort") {
-                // Kept nowhere the app can read it back from. It's said in the log, as the rest of that kind are.
+                // Kept where the shell's post page reads it, though the app can't read it back, as on Reddit.
                 const input = req.variables?.input ?? {};
                 const post = world.post(String(input.postId ?? ""));
-                if (post)
-                    world.record("reddit", `The app set the suggested sort of ${post.id} to ${input.sort || "none"}`, "Nothing here shows it, and the app can't read it back. On Reddit it's so.");
+                if (post) {
+                    post.suggestedSort = String(input.sort ?? "") || undefined;
+                    world.record("reddit", `The app set the suggested sort of ${post.id} to ${input.sort || "none"}`);
+                    world.changed();
+                }
                 return { data: { setSuggestedSort: { ok: !!post } }, errors: post ? [] : [{ code: "NOT_FOUND", message: `devvit-emu: no post ${input.postId}` }] };
             }
             if (req.operationName === "GetDevvitPostData") {
@@ -783,13 +878,13 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
         },
     };
     // The rest of the API is in files of its own, by what it's about. Where one adds to a service above, it joins it.
-    const kit = { world, postThing, commentThing, userThing, listing, actor, target };
+    const kit = { world, postThing, commentThing, userThing, listing, actor, target, placeNamed };
     const people = createPeople(kit);
     const moderation = createModeration(kit);
     Object.assign(Users, people.Users, moderation.Users);
     Object.assign(Moderation, moderation.Moderation);
     Object.assign(Subreddits, moderation.Subreddits);
-    return { LinksAndComments, Moderation, Subreddits, Users, GraphQL, UserActions, Listings, Flair: people.Flair, PrivateMessages: people.PrivateMessages, ModNote: moderation.ModNote, Wiki: createWiki(kit).Wiki };
+    return { LinksAndComments, Moderation, Subreddits, Users, GraphQL, UserActions, Listings, Flair: people.Flair, PrivateMessages: people.PrivateMessages, ModNote: moderation.ModNote, Wiki: createWiki(kit).Wiki, Widgets: createWidgets(kit).Widgets, NewModmail: createModmail(kit).NewModmail };
 }
 /** Every part of how a subreddit is dressed, as Reddit names them. One nobody has dressed has all of them, empty. */
 const STYLES = [
@@ -801,7 +896,16 @@ const STYLES = [
     "postUpvoteIconActive", "postUpvoteIconInactive", "postVoteIcons", "primaryColor", "secondaryBannerPositionedImage", "sidebarWidgetBackgroundColor", "sidebarWidgetHeaderColor",
     "submenuBackgroundColor", "submenuBackgroundStyle",
 ];
-export const notEmulated = (service, method) => new Error(`devvit-emu: the Reddit call ${service}.${method} isn't emulated yet. Try that path with devvit playtest, and ask for it at https://github.com/polywock/devvit-emu/issues.`);
+/**
+ * A subreddit's picture, of the emulator's keeping, with the query Reddit puts on one: its size or how it's to be
+ * served, then a signature. An address a config gave is left as it is.
+ */
+const sized = (address, query) => {
+    if (!address.startsWith(`https://${STYLES_HOST}/`) || !/_emu[0-9a-z]+\.\w+$/.test(address))
+        return address;
+    return `${address}?${query}&s=${createHash("sha1").update(address).digest("hex")}`;
+};
+export const notEmulated = (service, method) => new Error(`devvit-emu: the Reddit call ${service}.${method} isn't emulated yet. Try that path with devvit playtest, and ask for it at https://github.com/polywock/DevvitEmu/issues.`);
 /** Rich text as it was sent, read if it came as text, or nothing if it can't be. */
 export function richtextOf(richtext) {
     if (typeof richtext !== "string")

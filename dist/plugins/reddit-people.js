@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 const templateThing = (template) => ({
     id: template.id,
     text: template.text,
@@ -22,10 +21,10 @@ export function createPeople({ world, postThing, commentThing, listing }) {
         async FlairTemplate(req) {
             const existing = req.flairTemplateId ? world.flairTemplates.get(req.flairTemplateId) : undefined;
             if (req.flairTemplateId && !existing)
-                throw new Error(`devvit-emu: no flair template ${req.flairTemplateId}`);
-            const template = {
-                id: existing?.id ?? randomUUID(),
-                type: existing?.type ?? (req.flairType === "USER_FLAIR" ? "USER_FLAIR" : "LINK_FLAIR"),
+                throw new Error(`devvit-emu: r/${world.subreddit.name} has no flair template ${req.flairTemplateId} to change`);
+            const template = world.addFlairTemplate({
+                ...(existing ? { id: existing.id } : {}),
+                type: (existing?.type ?? req.flairType) === "USER_FLAIR" ? "user" : "post",
                 text: String(req.text ?? ""),
                 textColor: req.textColor || "dark",
                 backgroundColor: req.backgroundColor || "transparent",
@@ -33,9 +32,7 @@ export function createPeople({ world, postThing, commentThing, listing }) {
                 modOnly: !!req.modOnly,
                 maxEmojis: Number(req.maxEmojis ?? 10),
                 textEditable: !!req.textEditable,
-            };
-            world.flairTemplates.set(template.id, template);
-            world.changed();
+            });
             return templateThing(template);
         },
         async LinkFlair() {
@@ -52,13 +49,7 @@ export function createPeople({ world, postThing, commentThing, listing }) {
         },
         /** Gives a post or a user a flair, from a template or spelled out, or with nothing to give, takes it away. */
         async SelectFlair(req) {
-            const template = req.flairTemplateId ? world.flairTemplates.get(req.flairTemplateId) : undefined;
-            if (req.flairTemplateId && !template)
-                throw new Error(`devvit-emu: no flair template ${req.flairTemplateId}`);
-            const text = req.text || template?.text || "";
-            const flair = text || req.cssClass || template
-                ? { text, cssClass: req.cssClass || "", templateId: template?.id ?? "", backgroundColor: req.backgroundColor || template?.backgroundColor || "", textColor: req.textColor || template?.textColor || "dark" }
-                : undefined;
+            const flair = world.flairFrom(req.flairTemplateId || undefined, { text: req.text, cssClass: req.cssClass, backgroundColor: req.backgroundColor, textColor: req.textColor });
             if (req.link) {
                 const post = world.post(req.link);
                 if (!post || post.deleted)
@@ -142,14 +133,24 @@ export function createPeople({ world, postThing, commentThing, listing }) {
         },
     };
     const Users = {
-        /** What someone has posted here: their posts, their comments, or both, newest first, in one page. */
+        /**
+         * What someone has posted, as their profile lists it: their posts, their comments, or both, newest first, in one
+         * page. On every subreddit they've posted in, as a profile has it, save a private one other than this, which
+         * isn't shown to whoever isn't in it. That it's every subreddit hasn't been asked of Reddit yet: it's the
+         * `across` suite's to ask.
+         */
         async UserWhere(req) {
             if (req.after || req.before)
                 return listing([]);
             const user = userNamed(req.username);
-            const posts = req.where === "comments" ? [] : world.feed().filter((post) => post.authorId === user.id);
-            const comments = req.where === "submitted" ? [] : [...world.comments.values()].filter((comment) => comment.authorId === user.id && !comment.deleted && !comment.removed);
-            const things = [...posts.map((post) => ({ at: post.createdAt, kind: "t3", data: postThing(post) })), ...comments.map((comment) => ({ at: comment.createdAt, kind: "t1", data: commentThing(comment) }))];
+            // What a deleted, banned or shadowbanned account posted isn't theirs to list: Reddit answered asking for it with
+            // a 404. A shadowbanned one's post is still theirs when it's read by its id.
+            if (user.profile?.deleted || user.profile?.suspended || user.profile?.shadowbanned)
+                throw new Error("5 NOT_FOUND: 404 Not Found");
+            const places = world.places().filter((place) => place.subreddit.id === world.subreddit.id || place.subreddit.type !== "private");
+            const posts = req.where === "comments" ? [] : places.flatMap((place) => place.feed().filter((post) => post.authorId === user.id).map((post) => ({ post, place })));
+            const comments = req.where === "submitted" ? [] : places.flatMap((place) => [...place.comments.values()].filter((comment) => comment.authorId === user.id && !comment.deleted && !comment.removed).map((comment) => ({ comment, place })));
+            const things = [...posts.map(({ post, place }) => ({ at: post.createdAt, kind: "t3", data: postThing(post, place) })), ...comments.map(({ comment, place }) => ({ at: comment.createdAt, kind: "t1", data: commentThing(comment, place) }))];
             return listing(things.sort((a, b) => b.at - a.at).map(({ kind, data }) => ({ kind, data })));
         },
         /** A user's karma in the subreddit: the score of what they've posted and of what they've commented. */

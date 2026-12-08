@@ -1,20 +1,11 @@
-import { randomUUID } from "node:crypto";
 const seconds = (ms) => Math.floor(ms / 1000);
 /** `AboutWhere` asks for some lists by a plural the rest of the API doesn't use. */
 const LISTS = { banned: "banned", muted: "muted", contributors: "contributor", wikicontributors: "wikicontributor", wikibanned: "wikibanned" };
-export function createModeration({ world, postThing, commentThing, listing, target }) {
+export function createModeration({ world, postThing, commentThing, listing, target, placeNamed }) {
     const userNamed = (name) => world.userNamed(String(name ?? ""));
     const thing = (found) => ("postId" in found ? { kind: "t1", data: commentThing(found) } : { kind: "t3", data: postThing(found) });
     /** The queues, each a question about a post or comment. Deleted things are in none of them. */
-    const QUEUES = {
-        // Waiting on a moderator: held back by AutoModerator, or reported and not yet dealt with.
-        modqueue: (found) => found.filtered || (found.reports.length > 0 && !found.approved && !found.removed),
-        reports: (found) => found.reports.length > 0 && !found.approved && !found.removed,
-        spam: (found) => found.removed,
-        // Posts nobody has approved or removed. Comments aren't in this one.
-        unmoderated: (found) => !("postId" in found) && !found.approved && !found.removed,
-        edited: (found) => found.edited && !found.removed,
-    };
+    const QUEUES = Object.fromEntries(["modqueue", "reports", "spam", "unmoderated", "edited"].map((queue) => [queue, (found) => world.inQueue(queue, found)]));
     const Moderation = {
         async AboutLocation(req) {
             if (req.after || req.before)
@@ -85,23 +76,21 @@ export function createModeration({ world, postThing, commentThing, listing, targ
         async SetPermissions(req) {
             const user = userNamed(req.name);
             const permissions = String(req.permissions ?? "").split(",").filter((part) => part.startsWith("+")).map((part) => part.slice(1));
-            moderatorPermissions.set(user.id, permissions);
+            world.modPermissions.set(user.id, permissions);
             world.changed();
             return { json: { errors: [] } };
         },
     };
-    /** What each moderator may do, where it's been narrowed from everything. */
-    const moderatorPermissions = new Map();
     const Subreddits = {
         /** One of the lists of people moderators keep, or the moderators themselves. Everyone comes in one page. */
-        async AboutWhere(req) {
+        async AboutWhere(req, metadata) {
             if (req.after || req.before)
                 return listing([]);
             const wanted = req.user ? String(req.user).toLowerCase() : undefined;
             const named = (user) => !!user && (!wanted || user.name.toLowerCase() === wanted);
             if (req.where === "moderators") {
                 // Any subreddit's can be asked for, as anything of another's can be read.
-                return listing((world.place(String(req.subreddit ?? "")) ?? world).moderators.filter(named).map((user) => ({ kind: "t2", data: { id: user.id, name: user.name, date: seconds(user.createdAt), modPermissions: moderatorPermissions.get(user.id) ?? ["all"] } })));
+                return listing(((place) => place.moderators.filter(named).map((user) => ({ kind: "t2", data: { id: user.id, name: user.name, date: seconds(user.createdAt), modPermissions: place.modPermissions.get(user.id) ?? ["all"] } })))(placeNamed(req.subreddit, metadata)));
             }
             const kind = LISTS[String(req.where)];
             if (!kind)
@@ -160,12 +149,7 @@ export function createModeration({ world, postThing, commentThing, listing, targ
             modActionData: {},
         };
     };
-    const addNote = (input) => {
-        const note = { id: `ModNote_${randomUUID()}`, at: Date.now(), type: input.type, userId: input.user.id, operatorId: world.appUser.id, note: input.note, label: input.label, redditId: input.redditId };
-        world.modNotes.push(note);
-        world.changed();
-        return note;
-    };
+    const addNote = (input) => world.addModNote({ ...input, by: world.appUser });
     const ModNote = {
         /** The notes about a user, newest first, of one kind if asked. */
         async GetNotes(req) {
@@ -189,14 +173,8 @@ export function createModeration({ world, postThing, commentThing, listing, targ
         async PostRemovalNote(req) {
             if (req.reasonId && !world.removalReasons.has(req.reasonId))
                 throw new Error(`devvit-emu: no removal reason ${req.reasonId}`);
-            for (const id of (req.itemIds ?? [])) {
-                const found = target(id);
-                found.removalReason = req.reasonId || undefined;
-                const author = world.userById(found.authorId);
-                if (author)
-                    addNote({ type: "REMOVAL", user: author, note: String(req.modNote ?? ""), redditId: found.id });
-            }
-            world.changed();
+            for (const id of (req.itemIds ?? []))
+                world.giveRemovalReason(target(id), req.reasonId, String(req.modNote ?? ""), world.appUser);
             return {};
         },
     };

@@ -1,4 +1,3 @@
-import type { Emu } from "./config.ts";
 import { type Phase } from "./shell.ts";
 export type StartOptions = {
     /** The Devvit project. Defaults to the current directory. */
@@ -11,6 +10,15 @@ export type StartOptions = {
     configFile?: string;
     /** More env files to load after `.env.local` and `.env`, each winning over the ones before it. */
     envFiles?: string[];
+    /** The project's `devvit.json`, when it's to be tried with another: what `--config` is to Devvit's own CLI. */
+    devvitJson?: string;
+    /** Keeps what the app writes to the console out of the terminal, over the config's `quiet`. It's printed for a run that fails. */
+    quiet?: boolean;
+    /**
+     * A snapshot to take up in place of seeding: Reddit as it was when the snapshot was saved, the time included, and
+     * the app sent `onAppUpgrade`, as a new version of it is. Reset takes it up again, read afresh from the file.
+     */
+    from?: string;
 };
 /**
  * The Devvit releases the emulator's own tests pass on: from the first, through every release of the last minor.
@@ -32,8 +40,12 @@ export declare function startEmulator(options?: StartOptions): Promise<{
         phase: Phase;
         error: string | undefined;
     }>;
-    emu: Emu;
+    emu: import("./config.ts").Emu;
     reset: () => Promise<void>;
+    /** Everything this Reddit holds, as a snapshot's file, once what's being sent to the app has been answered. */
+    snapshot: () => Promise<string>;
+    /** Saves a snapshot to a file, to be taken up again with `from`, or `--from`. */
+    save(file: string): Promise<void>;
     close(): Promise<void>;
 }>;
 export type Emulator = Awaited<ReturnType<typeof startEmulator>>;

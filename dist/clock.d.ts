@@ -11,9 +11,30 @@ export declare const clock: {
     /** Moves the clock forward. It doesn't go back, short of `reset`. */
     advance(ms: number): void;
     reset(): void;
+    /**
+     * Has it be `at` now, and go on from there, as taking up a snapshot does: it was that time when the snapshot was
+     * saved, so what was due an hour after is still an hour off, however long ago that was. It may be behind the real
+     * time.
+     */
+    resume(at: number): void;
 };
 /**
  * The same shift for a page, as script to run before anything else in it: the page's `Date` follows the emulator's
  * clock, which it's told of when it loads and again whenever it moves.
  */
-export declare const pageClockScript = "\n\tvar emuOffset = 0\n\ttry { emuOffset = Number(JSON.parse(window.name).emuClock) || 0 } catch (e) {}\n\tvar RealDate = Date\n\twindow.Date = new Proxy(RealDate, {\n\t\tconstruct: function (target, args) { return args.length ? Reflect.construct(target, args) : new target(target.now() + emuOffset) },\n\t\tapply: function (target) { return new target(target.now() + emuOffset).toString() },\n\t\tget: function (target, key, receiver) { return key === \"now\" ? function () { return target.now() + emuOffset } : Reflect.get(target, key, receiver) },\n\t})\n\taddEventListener(\"message\", function (event) {\n\t\tif (event.data && event.data.type === \"devvit-emu-clock\") emuOffset = Number(event.data.offset) || 0\n\t})\n";
+declare const UNITS: {
+    second: number;
+    minute: number;
+    hour: number;
+    day: number;
+    week: number;
+    month: number;
+    year: number;
+};
+type Unit = keyof typeof UNITS;
+/** A moment: milliseconds, a `Date`, or how long ago it was, as `"3 days ago"`. */
+export type When = number | Date | `${number} ${Unit | `${Unit}s`} ago` | "now";
+/** A moment as milliseconds, by the emulator's clock. `what` names it in what's said when it can't be read. */
+export declare function whenOf(value: When, what?: string): number;
+export declare const pageClockScript = "\n\tvar emuOffset = 0\n\ttry { emuOffset = Number(JSON.parse(window.name).emuClock) || 0 } catch (e) {}\n\tvar RealDate = Date\n\tvar emuNow = function () { return RealDate.now() + emuOffset }\n\twindow.Date = new Proxy(RealDate, {\n\t\tconstruct: function (target, args, made) { return Reflect.construct(target, args.length ? args : [emuNow()], made) },\n\t\tapply: function () { return new RealDate(emuNow()).toString() },\n\t\tget: function (target, key, receiver) { return key === \"now\" ? emuNow : Reflect.get(target, key, receiver) },\n\t})\n\taddEventListener(\"message\", function (event) {\n\t\tif (event.data && event.data.type === \"devvit-emu-clock\") emuOffset = Number(event.data.offset) || 0\n\t})\n";
+export {};

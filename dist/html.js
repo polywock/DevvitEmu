@@ -5,5 +5,5 @@ import { fromMarkdown, toHtml } from "./rich.js";
  * Reddit's renderer is known to write it, and wasn't recorded.
  */
 export function rendered(text, wiki = false) {
-    return `<!-- SC_OFF --><div class="md${wiki ? " wiki" : ""}">${toHtml(fromMarkdown(text))}</div><!-- SC_ON -->`;
+    return `<!-- SC_OFF --><div class="md${wiki ? " wiki" : ""}">${toHtml(fromMarkdown(text), wiki)}</div><!-- SC_ON -->`;
 }

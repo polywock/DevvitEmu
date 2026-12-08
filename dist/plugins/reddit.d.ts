@@ -22,6 +22,12 @@ export declare function createReddit(world: World, limits?: Limits): {
     Wiki: {
         [x: string]: (req: any, metadata?: Metadata) => Promise<unknown>;
     };
+    Widgets: {
+        [x: string]: (req: any, metadata?: Metadata) => Promise<unknown>;
+    };
+    NewModmail: {
+        [x: string]: (req: any, metadata?: Metadata) => Promise<unknown>;
+    };
 };
 export declare const notEmulated: (service: string, method: string) => Error;
 /** Rich text as it was sent, read if it came as text, or nothing if it can't be. */

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { byteSize, LimitError, readable, REDDIT_LIMITS } from "../limits.js";
+import { fillInto } from "../world.js";
 const NIL = Symbol("nil");
 const WRONG_TYPE = "WRONGTYPE Operation against a key holding the wrong kind of value";
 /** What Reddit says when a string it has to hand back isn't text. `getBuffer` is how to read one. */
@@ -19,11 +20,24 @@ class Store {
     #lastScan = 0;
     /** Called whenever anything kept here changes, for the shell's view of it to keep up. */
     written;
+    /** Told each key a command looks at, and whether it changed it, while somebody's keeping note. */
+    noted;
+    /** Whose keys these are: a subreddit's name, or "global". */
+    scope;
+    constructor(scope = "") {
+        this.scope = scope;
+    }
     /** The value at a key, dropping it first if it has expired. */
     live(key) {
         const expiry = this.expires.get(key);
-        if (expiry !== undefined && Date.now() >= expiry)
+        if (expiry !== undefined && Date.now() >= expiry) {
+            // A key running out is nobody's doing, whoever happens to be looking when it's found out.
+            const noted = this.noted;
+            this.noted = undefined;
             this.remove(key);
+            this.noted = noted;
+        }
+        this.noted?.(key, false);
         return this.data.get(key);
     }
     /** Counts writes to a key, which is how a transaction knows a key it watched has changed. */
@@ -33,6 +47,7 @@ class Store {
     }
     touch(key) {
         this.#versions.set(key, (this.#versions.get(key) ?? 0) + 1);
+        this.noted?.(key, true);
         this.written?.();
     }
     remove(key) {
@@ -666,6 +681,11 @@ const asked = (run) => {
 const GROWS = new Set(["Set", "MSet", "SetRange", "Bitfield", "IncrBy", "HSet", "HSetNX", "HIncrBy", "ZAdd", "ZIncrBy"]);
 /** How long Reddit keeps a transaction from `watch()`. Measured: one left four seconds ran, one left six was gone. */
 const TRANSACTION_SECONDS = 5;
+/**
+ * `used`, where it's given, is told the keys each command read and the ones it wrote, and in which scope: it's how
+ * the emulator knows which run of the app's server read what another wrote. `parts` is the fields of a hash or the
+ * members of a sorted set that the command named, where it named any: an app may keep everybody in one hash.
+ */
 export function createRedis(limits = REDDIT_LIMITS, app = { name: "app", global: () => true }) {
     const stores = new Map();
     const transactions = new Map();
@@ -699,7 +719,7 @@ export function createRedis(limits = REDDIT_LIMITS, app = { name: "app", global:
     const store = (name) => {
         let found = stores.get(name);
         if (!found) {
-            stores.set(name, (found = new Store()));
+            stores.set(name, (found = new Store(name)));
             found.written = app.written;
         }
         return found;
@@ -710,13 +730,14 @@ export function createRedis(limits = REDDIT_LIMITS, app = { name: "app", global:
             return store(metadata?.["devvit-subreddit"]?.values[0] ?? "installation");
         // Reddit turns global keys on for very few apps, and answers every other app's use of them with this.
         if (!app.global())
-            throw new Error('9 FAILED_PRECONDITION: global redis is not supported on this app (devvit-emu: Reddit gives very few apps redis.global. If this is one, say so with "globalRedis: true".)');
+            throw new Error('9 FAILED_PRECONDITION: global redis is not supported on this app (devvit-emu: Reddit gives very few apps redis.global. If it has given it to this one, say so in the config with "granted: { globalRedis: true }".)');
         return store("global");
     };
     /**
      * A transaction by its id. Reddit keeps one for five seconds from `watch()`, used or not, and after that it's
      * as gone as one that has been run or discarded. Its words for that differ by who's asking: a command queued on
-     * the transaction is told one thing, and `multi()`, `exec()` and the rest another.
+     * the transaction is told one thing, and `multi()`, `exec()` and the rest another. One that has been run was
+     * once told something else again, and since December 2026 is told the same.
      */
     const transaction = (id, asking = "the transaction") => {
         const key = String(id?.id ?? "");
@@ -726,6 +747,32 @@ export function createRedis(limits = REDDIT_LIMITS, app = { name: "app", global:
         if (!tx || !transactions.has(key))
             throw new Error(asking === "a command" ? "13 INTERNAL: transaction not found" : "5 NOT_FOUND: transaction not found");
         return tx;
+    };
+    /** The fields of a hash or the members of a sorted set that a command names, if it names any. */
+    const partsOf = (req) => {
+        const named = req.field ?? req.member ?? req.fields ?? req.members ?? req.fv;
+        if (named === undefined)
+            return undefined;
+        const parts = [named].flat().map((one) => (typeof one === "string" ? one : (one?.field ?? one?.member)));
+        return parts.length && parts.every((one) => typeof one === "string") ? parts : undefined;
+    };
+    /** Runs a command, keeping note of the keys it reads and the ones it writes. Nothing in one waits, so no other's keys get in. */
+    const noting = (held, req, run) => {
+        if (!app.used)
+            return run();
+        const read = new Set();
+        const wrote = new Set();
+        held.noted = (key, changed) => void (changed ? wrote : read).add(key);
+        try {
+            return run();
+        }
+        finally {
+            held.noted = undefined;
+            for (const key of wrote)
+                read.delete(key);
+            if (read.size || wrote.size)
+                app.used(held.scope, [...read], [...wrote], read.size + wrote.size === 1 ? partsOf(req) : undefined);
+        }
     };
     const plugin = {
         async Watch(req, metadata) {
@@ -772,17 +819,23 @@ export function createRedis(limits = REDDIT_LIMITS, app = { name: "app", global:
             // a command that fails doesn't stop the ones after it or undo the ones before, as in Redis. But Reddit
             // then throws the whole answer away and reports the first that it couldn't pass on.
             let failed;
+            let broke;
             const response = tx.queue.map((run, index) => {
                 try {
                     return run();
                 }
                 catch (error) {
-                    if (!(error instanceof Refusal))
-                        throw error;
+                    // Whatever a command threw, the ones after it still run, and it's said once they have.
+                    if (!(error instanceof Refusal)) {
+                        broke ??= error;
+                        return nothing();
+                    }
                     failed ??= `2 UNKNOWN: unable to transform result of command ${index + 1} of ${tx.queue.length} in transaction: ${error.message}`;
                     return nothing();
                 }
             });
+            if (broke)
+                throw broke;
             if (failed)
                 throw new Error(failed);
             return { response };
@@ -804,7 +857,7 @@ export function createRedis(limits = REDDIT_LIMITS, app = { name: "app", global:
                 admit(name, tx.store, req);
                 if (tx.multi) {
                     tx.queue.push(() => {
-                        const result = command.run(tx.store, req);
+                        const result = noting(tx.store, req, () => command.run(tx.store, req));
                         // A command with nothing to answer, like a get of a key that isn't there, is one Reddit can't
                         // pass on from inside a transaction. It counts as having failed.
                         if (result === NIL)
@@ -813,12 +866,12 @@ export function createRedis(limits = REDDIT_LIMITS, app = { name: "app", global:
                     });
                     return {};
                 }
-                const result = asked(() => command.run(tx.store, req));
+                const result = noting(tx.store, req, () => asked(() => command.run(tx.store, req)));
                 return result === NIL ? command.nil : result;
             }
             const held = storeFor(req.scope ?? (typeof req.key === "object" ? req.key?.scope : undefined), metadata);
             admit(name, held, req);
-            const result = asked(() => command.run(held, req));
+            const result = noting(held, req, () => asked(() => command.run(held, req)));
             if (result !== NIL)
                 return result;
             if (metadata?.["throw-redis-nil"]?.values[0] === "true")
@@ -837,6 +890,19 @@ export function createRedis(limits = REDDIT_LIMITS, app = { name: "app", global:
     };
     return {
         plugin,
+        /** What every subreddit's keys hold, as they're held, and when each expires. A copy of it is for `load`. */
+        state: () => new Map([...stores].map(([scope, held]) => [scope, { data: held.data, expires: held.expires }])),
+        /** Makes Redis hold a copy of what `state` gave. Nothing is being watched or scanned in it yet. */
+        load(state) {
+            this.clear();
+            for (const [scope, { data, expires }] of state) {
+                const held = store(scope);
+                // A copy of bytes is a Uint8Array, which has to be a Buffer again to be used as one.
+                for (const [key, value] of data)
+                    held.data.set(key, value.t === "string" && value.raw ? { ...value, raw: Buffer.from(value.raw.buffer, value.raw.byteOffset, value.raw.length) } : value);
+                fillInto(held.expires, expires);
+            }
+        },
         clear() {
             stores.clear();
             transactions.clear();

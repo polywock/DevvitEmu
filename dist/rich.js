@@ -17,15 +17,17 @@ const decoded = (text) => text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, 
 });
 /** Where a link written in a comment goes: a whole address as it is, and one that starts at Reddit's root on Reddit. */
 const address = (to) => (to.startsWith("/") ? `https://www.reddit.com${to}` : to);
+/** A link to somewhere on Reddit, keeping how it was written. */
+const within = (to) => (to.startsWith("/") ? { href: address(to), written: to } : { href: to });
 /** What's read inside a line, most particular first: where two begin at the same place, the earlier one is it. */
 const RULES = [
     // A backslash before a mark is the mark itself.
     [/\\([\\`*_{}[\]()#+\-.!~^>|&])/, (found) => found[1]],
     // Two spaces or a backslash at the end of a line is a break. A line's end alone is only a space.
-    [/(?: {2,}|\\)\n/, () => ({ kind: "break" })],
+    [/(?: {2,}|\\)\n/, (found) => (found[0].startsWith("\\") ? { kind: "break", written: "\\" } : { kind: "break" })],
     [/(`+)([\s\S]*?[^`])\1(?!`)/, (found) => ({ kind: "code", text: found[2].replace(/\n/g, " ").trim() })],
     // A picture written as Markdown is a link to it: Reddit shows only what was uploaded to it, which comes as rich text.
-    [/!?\[((?:[^[\]\\]|\\.)*)\]\(\s*<?([^\s)>]+)>?(?:\s+"[^"]*")?\s*\)/, (found) => ({ kind: "link", href: address(found[2]), children: inline(found[1]) })],
+    [/!?\[((?:[^[\]\\]|\\.)*)\]\(\s*<?([^\s)>]+)>?(?:\s+"([^"]*)")?\s*\)/, (found) => ({ kind: "link", ...within(found[2]), children: inline(found[1]), ...(found[3] ? { title: found[3] } : {}) })],
     [/>!([\s\S]+?)!</, (found) => ({ kind: "spoiler", children: inline(found[1]) })],
     // To the last of a run of stars, so that italics ending where the bold does are inside it.
     [/\*\*(?=\S)([\s\S]+?)(?<=\S)\*\*(?!\*)/, (found) => ({ kind: "bold", children: inline(found[1]) })],
@@ -38,13 +40,14 @@ const RULES = [
     [/<(https?:\/\/[^>\s]+)>/, (found) => ({ kind: "link", href: found[1], children: [found[1]] })],
     [/https?:\/\/[^\s<>()[\]]*[^\s<>()[\].,!?:;'"*_~]/, (found) => ({ kind: "link", href: found[0], children: [found[0]] })],
     // A subreddit or a person named in passing is a link to them.
-    [/(?<![\w/])\/?(r|u)\/([A-Za-z0-9_-]{2,21})(?![\w-])/, (found) => ({ kind: "link", href: `https://www.reddit.com/${found[1] === "u" ? "user" : "r"}/${found[2]}`, children: [`${found[1]}/${found[2]}`] })],
+    [/(?<![\w/])\/?(r|u)\/([A-Za-z0-9_-]{2,21})(?![\w-])/, (found) => ({ kind: "link", href: `https://www.reddit.com/${found[1] === "u" ? "user" : "r"}/${found[2]}`, written: `/${found[1]}/${found[2]}`, children: [`${found[1]}/${found[2]}`] })],
 ];
 /** A line or a few of text, with what's written into it read: bold, links, and the rest. */
 export function inline(text) {
     const out = [];
     const say = (plain) => {
-        const told = decoded(plain.replace(/\n/g, " "));
+        // A line's end is kept as one. It reads as a space, and Reddit's own HTML has it where it was.
+        const told = decoded(plain);
         if (!told)
             return;
         if (typeof out.at(-1) === "string")
@@ -101,7 +104,7 @@ export function fromMarkdown(text) {
             for (at++; at < lines.length && !lines[at].trim().startsWith(fence[1]); at++)
                 body.push(lines[at]);
             at++;
-            blocks.push({ kind: "code", text: body.join("\n") });
+            blocks.push({ kind: "code", text: body.join("\n"), fenced: true });
             continue;
         }
         // Four spaces or a tab in front, after a gap, is code as it was typed.
@@ -338,17 +341,20 @@ const inlineHtml = (parts) => parts
         case "code":
             return `<code>${escaped(part.text)}</code>`;
         case "link":
-            return `<a href="${escaped(part.href)}">${inlineHtml(part.children)}</a>`;
+            return `<a href="${escaped(part.written ?? part.href)}"${part.title ? ` title="${escaped(part.title)}"` : ""}>${inlineHtml(part.children)}</a>`;
+        // A backslash at a line's end is a break on Reddit's page, and in this HTML it's only itself.
         case "break":
-            return "<br/>\n";
+            return part.written ? `${escaped(part.written)}\n` : "<br/>\n";
     }
 })
     .join("");
 /**
- * Blocks as the HTML Reddit makes of them. A paragraph and bold were recorded from Reddit. The rest is written as
- * Reddit's Markdown renderer is known to write it, and wasn't.
+ * Blocks as the HTML Reddit hands back in `bodyHtml`, which is its older renderer's and not what its page shows:
+ * code between backticks is a span of code and not a block, a backslash doesn't break a line, and a list never
+ * starts anywhere but one. Each kind of block here was recorded from Reddit. A list item of several paragraphs
+ * wasn't, and of a wiki page only its paragraphs were.
  */
-export function toHtml(blocks) {
+export function toHtml(blocks, wiki = false) {
     return blocks
         .map((block) => {
         switch (block.kind) {
@@ -357,19 +363,19 @@ export function toHtml(blocks) {
             case "heading":
                 return `<h${block.level}>${inlineHtml(block.children)}</h${block.level}>\n`;
             case "quote":
-                return `<blockquote>\n${toHtml(block.children)}</blockquote>\n`;
+                return `<blockquote>\n${toHtml(block.children, wiki)}</blockquote>\n`;
             case "list": {
                 const tag = block.ordered ? "ol" : "ul";
-                // An item that's one paragraph is only its text, as a list written without gaps is.
-                const item = (blocks) => (blocks.length === 1 && blocks[0].kind === "paragraph" ? inlineHtml(blocks[0].children) : `\n${toHtml(blocks)}`);
+                // An item that begins with a paragraph is its text, and whatever's under it comes after a gap.
+                const item = ([first, ...rest]) => (first?.kind === "paragraph" ? `${inlineHtml(first.children)}${rest.length ? `\n\n${toHtml(rest, wiki).trimEnd()}` : ""}` : toHtml(first ? [first, ...rest] : [], wiki).trimEnd());
                 return `<${tag}>\n${block.items.map((one) => `<li>${item(one)}</li>\n`).join("")}</${tag}>\n`;
             }
             case "code":
-                return `<pre><code>${escaped(block.text)}\n</code></pre>\n`;
+                return block.fenced ? `<p><code>\n${escaped(block.text)}\n</code></p>\n` : `<pre><code>${escaped(block.text)}\n</code></pre>\n`;
             case "rule":
                 return "<hr/>\n";
             case "table": {
-                const cell = (tag, parts, at) => `<${tag}${block.align[at] && block.align[at] !== "left" ? ` align="${block.align[at]}"` : ""}>${inlineHtml(parts)}</${tag}>\n`;
+                const cell = (tag, parts, at) => `<${tag}${block.align[at] ? ` align="${block.align[at]}"` : ""}>${inlineHtml(parts)}</${tag}>\n`;
                 return `<table><thead>\n<tr>\n${block.head.map((one, at) => cell("th", one, at)).join("")}</tr>\n</thead><tbody>\n${block.rows.map((row) => `<tr>\n${row.map((one, at) => cell("td", one, at)).join("")}</tr>\n`).join("")}</tbody></table>\n`;
             }
             // A picture is shown where it was uploaded to, which isn't something this HTML has.
@@ -378,5 +384,7 @@ export function toHtml(blocks) {
                 return "";
         }
     })
-        .join("");
+        .filter(Boolean)
+        // A gap between one block and the next, but in a wiki page, where Reddit leaves none.
+        .join(wiki ? "" : "\n");
 }

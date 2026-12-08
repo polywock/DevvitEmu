@@ -9,7 +9,9 @@ export declare function fromMarkdown(text: string): Block[];
  */
 export declare function fromRichtext(richtext: unknown, mediaAt?: (url: string) => string): Block[];
 /**
- * Blocks as the HTML Reddit makes of them. A paragraph and bold were recorded from Reddit. The rest is written as
- * Reddit's Markdown renderer is known to write it, and wasn't.
+ * Blocks as the HTML Reddit hands back in `bodyHtml`, which is its older renderer's and not what its page shows:
+ * code between backticks is a span of code and not a block, a backslash doesn't break a line, and a list never
+ * starts anywhere but one. Each kind of block here was recorded from Reddit. A list item of several paragraphs
+ * wasn't, and of a wiki page only its paragraphs were.
  */
-export declare function toHtml(blocks: Block[]): string;
+export declare function toHtml(blocks: Block[], wiki?: boolean): string;

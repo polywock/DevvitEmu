@@ -1,8 +1,10 @@
 import type { Emu } from "./config.ts";
 export { defineConfig } from "./config.ts";
-export type { Emu, EmuActor, EmuConfig, EmuSubredditConfig, EmuUserConfig, NewCommentInput, NewPostInput, PostInfo, PostRef, UserRef } from "./config.ts";
+export type { Emu, EmuActor, EmuAnswer, EmuConfig, EmuElsewhere, EmuPerson, EmuUser, EmuSubredditConfig, EmuUserConfig, SubredditDress, ModmailInput, NewCommentInput, NewPostInput, PostInfo, PostRef, SubmitInput, ThingRef, UserChanges, UserRef, When } from "./config.ts";
 export type { Limits } from "./limits.ts";
-export type { Comment, Post, SubredditType, User } from "./world.ts";
+export type { RunFilter } from "./runs.ts";
+export type { ModerationKind, ModmailConversation, Run, RunCall, RunKey, RunKeyRead, RunKind, RunSaid } from "./shell-api.ts";
+export type { Comment, FlairTemplate, NewFlairTemplate, Post, SubredditType, User, UserProfile } from "./world.ts";
 /**
  * The seed's API, for whatever a seed calls to import, so it needn't be handed down to every helper:
  *
