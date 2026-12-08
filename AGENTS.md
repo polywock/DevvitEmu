@@ -312,8 +312,8 @@ The code in `src` is TypeScript that Node runs directly, so a checkout needs no 
 the source. Only syntax that strips cleanly is allowed (`erasableSyntaxOnly`), and imports name their `.ts` file.
 
 An installed copy is different. Node won't run TypeScript from inside `node_modules`, so a project's `devvit-emu`
-command and imports use `dist`. `dist` is committed so that a tag always carries a build of its own source, and
-`npm publish` builds it again before sending anything.
+command and imports use `dist`. `dist` is committed so that a tag always carries a build of its own source, which
+`npm version` makes and `npm publish` sends.
 
 ### The shell
 
@@ -475,5 +475,7 @@ npm publish
 ```
 
 `npm version` runs the checks and tests, raises the version, rebuilds `dist`, and commits and tags the lot.
-`npm publish` checks, tests and builds again before it sends anything. Use `patch` for fixes and additions, and
-`minor` for anything a project has to change for. Rename the changelog's "Unreleased" heading to the version first.
+`npm publish` doesn't do it all again: it sends that commit as it is, and refuses anything else, a commit that isn't
+the version's tag or a change since (`tools/release-ready.js`). Use `patch` for fixes and additions, and `minor` for
+anything a project has to change for. Rename the changelog's "Unreleased" heading to the version first, and commit it,
+since `npm version` wants a clean tree.

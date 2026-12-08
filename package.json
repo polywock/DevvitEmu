@@ -59,7 +59,7 @@
 		"playground": "node bin/devvit-emu.js --root playground",
 		"preversion": "npm run check && npm run build:ui && npm test",
 		"version": "npm run build && git add -A dist shell",
-		"prepublishOnly": "npm run check && npm run build && npm test"
+		"prepublishOnly": "node tools/release-ready.js"
 	},
 	"workspaces": [
 		"ui"
