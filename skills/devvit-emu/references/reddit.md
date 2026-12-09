@@ -64,6 +64,9 @@ There's more, with the error each one throws, in [redis.md](redis.md).
   back as it was, knowing nothing of what happened meanwhile unless it looks again on `focus`. Only `localStorage`
   and the server carry over on all three. Try each with **Webview behavior** in the shell's General tab, and see
   "What a page keeps" in [shell.md](shell.md).
+- **`context.client` says which app a page is in**: `{ name: "ANDROID" | "IOS", version }` in Reddit's apps, and
+  `undefined` on its site. It's how a page can tell whether expanding will move it or load another page. The shell
+  says so by its **Behavior**.
 - **The site keeps the page only for the same address.** `requestExpandedMode` sends the entry's address from
   `devvit.entrypoints`, and Reddit's site moves the page that's showing only when that's its own address. Another
   entry, or the same with a query, is loaded as a page of its own. So a page can open its expanded view with

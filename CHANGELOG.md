@@ -24,6 +24,11 @@ additions, a minor for anything a project has to change for.
 
 ### Fixed
 
+- **A page in the shell's Android- or iOS-like Behavior is told it's in Reddit's app.** `context.client` is
+  `{ name: "ANDROID" }` or `{ name: "IOS" }`, with a version, as the apps give it, where the shell said Reddit's site
+  whatever its Behavior. An app that decides by it, whether it will be loaded again on expanding for one, does here
+  what it will there. Held to the Android record's `context.client`. Only the version's shape was recorded, so its
+  numbers are a recent release's.
 - **Expanding to the page that's showing, with a query on it, loads it with the query.** Reddit tells pages apart by
   their whole address: the same address keeps the page, and another, a different entry or the same with another
   query, loads one of its own. The shell compared only the path, so it kept the page and the query was lost. Watched

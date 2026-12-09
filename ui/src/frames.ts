@@ -64,6 +64,9 @@ const sessionFor = () => (get().way === "kept" ? undefined : crypto.randomUUID()
 /** Loads one of the app's pages into `holder` for a post, handing it the context Reddit would. */
 export async function mountFrame(holder: HTMLElement, postId: string, mode: Mode, src?: string): Promise<HTMLIFrameElement | undefined> {
 	const query: Record<string, string> = { post: postId, mode, user: viewerId() }
+	// Pages fresh are Reddit's app on Android, and stacked its app on an iPhone, and a page there is told which.
+	const way = get().way
+	if (way !== "kept") query.client = way === "fresh" ? "android" : "ios"
 	if (src) query.src = src
 	// A post opened from a link that carries share data hands it to the page, for `getShareData()`.
 	const route = topRoute()

@@ -24,7 +24,13 @@ import { waitFor } from "./latency.ts"
 export type Viewer = { user: User | undefined; post: Post | undefined; comment?: Comment | undefined }
 
 const IMMERSIVE_MODE = { inline: 1, expanded: 2 } as const
-const CLIENT_SHREDDIT = 3
+/** Reddit's site, and its apps, as a frame names them to Devvit's page script, which gives the apps' to `context.client`. */
+const CLIENT = { SITE: 3, ANDROID: 1, IOS: 2 } as const
+/**
+ * The version an app names itself with. Only its shape was recorded: these are a recent release's numbers, later than
+ * 2026.05, before which Devvit's page script takes Android to be unable to act as its user.
+ */
+const NATIVE_VERSION = { yyyy: 2026, release: 49, number: 0, attempt: 0 }
 const CONSENT_GRANTED = 2
 const CONSENT_NOT_ASKED = 0
 
@@ -198,11 +204,13 @@ export function applyContext(req: http.IncomingMessage, headers: Record<string, 
 export function bridgeContext(
 	world: World,
 	viewer: Viewer,
-	options: { mode: "inline" | "expanded"; entrypoints: Record<string, string>; asUserScopes: number[]; share?: string | undefined; experiments?: Record<string, string> | undefined; ad?: boolean },
+	options: { mode: "inline" | "expanded"; entrypoints: Record<string, string>; asUserScopes: number[]; share?: string | undefined; experiments?: Record<string, string> | undefined; ad?: boolean; client?: "ANDROID" | "IOS" | undefined },
 ): object {
 	const token = tokenFor(world, viewer)
 	return {
-		client: CLIENT_SHREDDIT,
+		// Reddit's site, unless the shell is being one of its apps, which say which they are and their version.
+		client: CLIENT[options.client ?? "SITE"],
+		...(options.client ? { nativeVersion: NATIVE_VERSION } : {}),
 		signedRequestContext: token,
 		webbitToken: token,
 		postData: viewer.post ? { developerData: viewer.post.postData } : undefined,

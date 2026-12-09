@@ -167,11 +167,12 @@ whoever's looking moves about. All three were watched on Reddit. **Behavior**, i
 | --- | --- | --- | --- |
 | From the feed to a post | A page loaded afresh | A page loaded afresh | A new page, **over the feed's** |
 | And back to the feed | A page loaded afresh | A page loaded afresh | **The feed's page, as it was left** |
-| `requestExpandedMode(event, entry)` | **The same page**, with everything it held, when the entry is the one showing. It's told its view changed and given the new size. | A page loaded afresh | A new page, **over the inline one**, which is told its view is "expanded" too |
+| `requestExpandedMode(event, entry)` | **The same page**, with everything it held, when the entry's address is the one showing, query and all. It's told its view changed and given the new size. Another address is a page loaded afresh. | A page loaded afresh | A new page, **over the inline one**, which is told its view is "expanded" too |
 | `exitExpandedMode(event)` | The same page again, told and resized back | The inline page is loaded afresh | **The inline page, as it was left** |
 | `requestExpandedMode(event)`, with no entry | As with the entry that's showing | The expanded view opens on **a blank page** | **Nothing happens** |
 | `localStorage` | Kept | Kept | Kept |
 | `sessionStorage` | Kept, and shared by every loading of the page in the tab | **Empty for every loading of the page** | **Empty for every new page.** A page that comes back has its own. |
+| `context.client` | `undefined`, as on Reddit's site | `{ name: "ANDROID", version }` | `{ name: "IOS", version }` |
 
 Each is one idea carried through:
 

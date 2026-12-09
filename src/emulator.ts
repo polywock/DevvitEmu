@@ -908,7 +908,9 @@ export async function startEmulator(options: StartOptions = {}) {
 		// A promoted post is shown as an ad only for an app that says it's one.
 		const ad = appConfig.ad === true
 		if (viewer.post?.adPayload && !ad) once("not an ad", "error", `"${viewer.post.title}" is promoted, but devvit.json doesn't say "ad": true, so Reddit wouldn't show the app as an ad, and its page isn't given the ad's payload.`)
-		const context = bridgeContext(world, asSeen(viewer), { mode, entrypoints: entrypointUrls(), asUserScopes, share: query.get("share") ?? undefined, experiments: experimentsNow(), ad })
+		// Which of Reddit's apps the shell is being, where it's being one: its pages are told so, as the apps tell theirs.
+		const client = ({ android: "ANDROID", ios: "IOS" } as const)[query.get("client") as "android" | "ios"]
+		const context = bridgeContext(world, asSeen(viewer), { mode, entrypoints: entrypointUrls(), asUserScopes, share: query.get("share") ?? undefined, experiments: experimentsNow(), ad, client })
 		// Where the shell has pages fresh or stacked, as Reddit's apps do, a frame has a sessionStorage that isn't the
 		// tab's, and this is its name: a new one for every loading of a page, so each starts empty.
 		const emuSession = /^[\w-]{1,64}$/.test(query.get("session") ?? "") ? query.get("session")! : undefined

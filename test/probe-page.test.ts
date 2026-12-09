@@ -105,8 +105,8 @@ const APART_FROM_THE_APP: Apart = {
 		why: "Being no frame in the app, the page is refused next to nothing by the browser's own rules there, and what the app then lets it have wasn't tried. The shell keeps to what the site allows, which is the less of the two, so a page that works here has asked for nothing either might refuse.",
 	},
 	"what Reddit puts in the page": {
-		leaving: ["devvit.experiments", "frameName", "devvit.entrypoints.other", "settings.entrypoints.other", "devvit.context.client", "devvit.share", ...ITS_SCRIPTS_OWN],
-		why: `As for the site, and the app says which client it is, with its version, in \`context.client\`, and gives \`share\` a shape where the site gives none. The shell being the app goes as far as what a page keeps, not as far as saying it's a phone.${ANOTHER_SCRIPT}`,
+		leaving: ["devvit.experiments", "frameName", "devvit.entrypoints.other", "settings.entrypoints.other", "devvit.share", ...ITS_SCRIPTS_OWN],
+		why: `As for the site, and the app gives \`share\` a shape where the site gives none. The app saying which it is, in \`context.client\`, is held: the shell says so too, being the app.${ANOTHER_SCRIPT}`,
 	},
 	"how big the page is": { leaving: ["width"], why: "As wide as the window lets the feed be." },
 	"what the server is told of a page's request": ITS_OWN_PLUMBING,
