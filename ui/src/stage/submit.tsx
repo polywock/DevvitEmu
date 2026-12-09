@@ -27,7 +27,7 @@ export function Submit({ s }: { s: Shell }) {
 		const form = new FormData(event.currentTarget)
 		setSending(true)
 		try {
-			const { id } = await act("post", { title, text: linking ? "" : String(form.get("text") ?? ""), link: linking ? String(form.get("link") ?? "") : "", ...(flair ? { flairTemplateId: flair } : {}) })
+			const { id } = await act("post", { title, text: String(form.get("text") ?? ""), link: linking ? String(form.get("link") ?? "") : "", ...(flair ? { flairTemplateId: flair } : {}) })
 			await loadState()
 			const post = get().data?.posts.find((one) => one.id === id)
 			if (post) go(post.permalink)
@@ -85,7 +85,7 @@ export function Submit({ s }: { s: Shell }) {
 					</button>
 				</div>
 			)}
-			{!linking && <textarea className="submit-body" name="text" aria-label="Body text" placeholder="Body text (optional)" rows={6} />}
+			<textarea className="submit-body" name="text" aria-label="Body text" placeholder="Body text (optional)" rows={6} />
 			<div className="submit-buttons">
 				<button type="submit" className="rd-button is-blue" disabled={!title.trim() || sending}>
 					Post

@@ -235,7 +235,7 @@ for nobody logged in, `emu.as(null)`, and for the first user, `emu.as()`:
 | `run(fn)` | Runs code with them as Devvit's `context`, so the app's own imports work in it: `@devvit/web/server`, or one of the app's route handlers called directly. |
 | `viewing(post)` | The same actor, looking at another post: `emu.user("alice").viewing(poll)` is `emu.as("alice", poll)`. |
 | `as(user)` | Someone else, looking at what this actor is looking at: `owner.viewing(post).as(player)`. |
-| `submit({ title, text?, link?, flair?, nsfw?, spoiler? })` | Posts, now, as Reddit's form does: a title, and text or a link. `flair` is a post flair template's id. Answers with the post. |
+| `submit({ title, text?, link?, flair?, nsfw?, spoiler? })` | Posts, now, as Reddit's form does: a title, a link if there is one, and text, under the link where there is. `flair` is a post flair template's id. Answers with the post. |
 | `comment(on, text)` | Comments on a post, or replies to a comment (`t1_…`). Answers with the comment. |
 | `edit(target, text)`, `delete(target)` | Changes the text of their own text post or comment, or deletes it. |
 | `vote(target, 1 \| 0 \| -1)`, `report(target, reason?)` | Votes, or takes a vote back, and reports. |

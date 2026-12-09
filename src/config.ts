@@ -64,9 +64,9 @@ export type NewPostInput = {
 	title: string
 	/** Its `t3_…` id, for a post an app knows by one. Made up when left out. */
 	id?: string
-	/** Makes a text post, with this as its text. */
+	/** Makes a text post, with this as its text. With `link`, the text under the link. */
 	text?: string
-	/** Makes a link post, to this address. */
+	/** Makes a link post, to this address. `text` can go under it too. */
 	link?: string
 	/** The post's `postData`, as `reddit.submitCustomPost` takes it. A post that's neither text nor a link is the app's own kind. */
 	postData?: JsonObject
@@ -117,7 +117,7 @@ export type NewCommentInput = {
 	distinguished?: "moderator" | "admin"
 }
 
-/** What someone can put in a post they make, as Reddit's form for one has it: a title, and text or a link. */
+/** What someone can put in a post they make, as Reddit's form for one has it: a title, a link if there is one, and text. */
 export type SubmitInput = {
 	title: string
 	text?: string
@@ -178,7 +178,7 @@ export type EmuActor = {
 	// What they do on Reddit, now: Reddit's rules hold, as in the shell, and the triggers for it are sent. Each
 	// resolves once the app has answered them.
 
-	/** Posts in the subreddit, as Reddit's form does: a title, and text or a link. */
+	/** Posts in the subreddit, as Reddit's form does: a title, a link if there is one, and text. */
 	submit(input: SubmitInput): Promise<PostInfo>
 	/** Comments on a post, or replies to a comment (`t1_…`). */
 	comment(on: ThingRef, text: string): Promise<Readonly<Comment>>

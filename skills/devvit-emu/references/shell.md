@@ -54,7 +54,7 @@ the tools for looking into it docked beside.
   row: the vote and its comments. A vote moves the score the app reads, and
   its author's own upvote counts from the start, as on Reddit.
 - **Create Post**, in the subreddit's header, opens Reddit's page for it, `/r/<subreddit>/submit`, and posts as
-  whoever's viewing: a title, and text or a link, with the subreddit's
+  whoever's viewing: a title, a link if one's added, and text, under the link where there is one, with the subreddit's
   post flair where it has some. The app is sent `onPostSubmit` and `onPostCreate`, and the shell goes to the post.
   Somebody banned can't post.
   `/comments/<id>` and `/?post=<id>` open a post directly, on whichever subreddit it's on, and so does the app

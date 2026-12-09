@@ -16,6 +16,9 @@ You hear about one from the nightly workflow (`.github/workflows/test.yml`, the 
 Devvit's build of what it will release, so a failure there is notice, not yet breakage. `npm view @devvit/web
 dist-tags` says what `latest` and `next` are now.
 
+Every release looked at so far is in [references/checked.md](references/checked.md), newest first, with what it
+needed of the emulator, "nothing" included. Start from the newest one there, and add each release you check.
+
 Do all four steps. Passing tests aren't the end of it: they only call what the fixtures call, and on the first
 `next` this was tried on, all 580 passed while the SDK had begun calling a service the emulator doesn't answer.
 
@@ -24,7 +27,10 @@ Do all four steps. Passing tests aren't the end of it: they only call what the f
 The tests use the `@devvit/web` in this repository's `node_modules`, so swapping it there is most of it. Blob
 storage has to be the same release, or it brings a second copy of Devvit's server with it. The probe has
 `node_modules` of its own once anything has been recorded, and there it shadows the swap: the probe's tests, which
-hold the emulator to most of Reddit's records, would go on testing the old release. Swap it there too. CI has no
+hold the emulator to most of Reddit's records, would go on testing the old release. Swap it there too, all three
+packages it pins: the `devvit` CLI pins every `@devvit/*` package to its own release, so swapping `@devvit/web` alone
+leaves the old server at the top beside the new one, and notifications, realtime and external endpoints, which find
+the top one, see no request ("No context found"). `npm ls @devvit/server` there should name one version. CI has no
 `probe/node_modules`, so it doesn't meet this.
 
 ```bash
@@ -32,7 +38,7 @@ npm install --no-save @devvit/web@next @devvit/blob@next
 ```
 
 ```bash
-(cd probe && npm install --no-save @devvit/web@next)
+(cd probe && npm install --no-save devvit@next @devvit/web@next @devvit/blob@next)
 ```
 
 ```bash
@@ -95,20 +101,7 @@ know:
 | `@devvit/shared-types` | `schemas/config-file.v1`, how `devvit.json` is read | `readAppConfig` in `src/installation.ts`, which loads `parseAppConfigJson` by that path |
 | `@devvit/build-pack` | `esbuild/templatizer/fetch-webbit.js` and `payments.js`: which answers from an app's server Reddit takes | `takeAnswer` in `src/triggers.ts`, which follows `fetch-webbit.js` line for line, and `src/installation.ts` for orders |
 
-What the first `next` after 0.15.6 came to, as a guide to weighing each line:
-
-- **`ExperimentsDefinition`, newly reached**: `experiments.experimentVariant` and `exposeExperiment` in
-  `@devvit/server`, which `@devvit/web/server` passes on. In the emulator they threw "isn't emulated yet". Work:
-  `createExperiments` in `src/plugins/platform.ts` answers them now, tested in `testing.test.ts` through the SDK's
-  own `experiments` where it has one, and as that release's SDK asks where it hasn't.
-- **`rpc Decide` added to `llm.proto`**: nothing in the SDK reaches `LLM`. Nothing to do.
-- **`devvit-global.js` reads the page's token only from `signedRequestContext`**, no longer falling back to
-  `webbitToken`. `bridgeContext` sets both, and keeps `webbitToken` for the older releases it claims. Nothing to do.
-- **`error-listener.js` and `errors.v1.js`**: on its first uncaught error, a page imports `errors.v1.min.js` from
-  beside Devvit's script, which now reports to Reddit's error tracking. The emulator doesn't serve that file, so
-  the import fails inside Devvit's own `catch`. That's right: serving it would send people's local errors to Reddit.
-- **`telemetry.js`, the form helpers in `@devvit/client`, `BundleSize.js`, `create_post.proto`**: what they do
-  doesn't reach anything the emulator answers. Nothing to do, once read.
+What each release came to is in [references/checked.md](references/checked.md), as a guide to weighing each line.
 
 ## 4. Do something about it
 
@@ -123,7 +116,8 @@ What the first `next` after 0.15.6 came to, as a guide to weighing each line:
 - **Answers that changed in a record**: record again on the new release (`npm run record`, which writes the Devvit
   version into each record), and make the emulator answer the new way. A record only holds the emulator on the
   Devvit it was made with: an older client missing a command is let off (`heldToReddit` in `test/on-reddit.ts`).
-- **Nothing**: often the case for a patch release. Say what was checked, so the next look starts from there.
+- **Nothing**: often the case for a patch release. Say so in [references/checked.md](references/checked.md), with what
+  was read, so the next look starts from there.
 
 ## 5. Claim it
 

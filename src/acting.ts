@@ -93,21 +93,21 @@ export function createActing(d: { world: World; menuItems: MenuItem[]; forms: Re
 			if (title.length > 300) throw new Error("A post's title is 300 characters at most")
 			const text = String(sent.text ?? "")
 			const link = String(sent.link ?? "").trim()
-			if (link && text.trim()) throw new Error("A post is text or a link, not both. Leave one empty.")
 			if (link && !/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(link)) throw new Error(`"${link}" isn't a link Reddit would take: it starts with https:// and has a site in it`)
 			const template = sent.flairTemplateId ? world.flairTemplates.get(String(sent.flairTemplateId)) : undefined
 			if (sent.flairTemplateId && template?.type !== "LINK_FLAIR") throw new Error("There's no post flair by that id")
 			if (template?.modOnly && !user.moderator) throw new Error("Only a moderator can give that flair")
-			const post = world.createPost({ author: user, title, ...(link ? { kind: "link" as const, link } : { kind: "self" as const, body: text }), flair: template && world.flairFrom(template.id), nsfw: Boolean(sent.nsfw), spoiler: Boolean(sent.spoiler) })
+			const post = world.createPost({ author: user, title, ...(link ? { kind: "link" as const, link, body: text } : { kind: "self" as const, body: text }), flair: template && world.flairFrom(template.id), nsfw: Boolean(sent.nsfw), spoiler: Boolean(sent.spoiler) })
 			world.record("reddit", `u/${user.name} posted "${post.title}"`, { id: post.id })
 			return { id: post.id }
 		},
 		edit(sent, user) {
 			const thing = thingNamed(sent.targetId)
-			if ("kind" in thing && thing.kind !== "self") throw new Error("Only a text post's text can be edited here. A custom post's is the app's, and a link post has none.")
+			if ("kind" in thing && thing.kind !== "self" && thing.kind !== "link") throw new Error("Only a text post's text, or what's under a link, can be edited here. A custom post's is the app's.")
 			theirs(thing, user, "edit")
 			const text = String(sent.text ?? "")
-			if (!text.trim()) throw new Error(`A ${"kind" in thing ? "post's" : "comment's"} text can't be made empty. Delete it instead.`)
+			// What's under a link can be taken away, as it could be left out. A text post's text can't.
+			if (!text.trim() && !("kind" in thing && thing.kind === "link")) throw new Error(`A ${"kind" in thing ? "post's" : "comment's"} text can't be made empty. Delete it instead.`)
 			world.edit(thing, text)
 			return {}
 		},

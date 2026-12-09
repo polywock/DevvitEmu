@@ -1,7 +1,7 @@
 // What a page keeps as Reddit moves it about: from the feed to the post's own page, into the expanded view and back.
 // Reddit's site and Reddit's apps don't do the same, and nothing says which does what, so this is for someone to
 // press and watch: a count kept three ways, and a log of everything the page was told on the way.
-import { addWebViewModeListener, exitExpandedMode, getWebViewMode, requestExpandedMode } from "@devvit/web/client"
+import { addWebViewModeListener, context, exitExpandedMode, getShareData, getWebViewMode, navigateTo, requestExpandedMode } from "@devvit/web/client"
 
 const LOG = "probe:moves"
 const COUNT = "probe:count"
@@ -86,7 +86,7 @@ export function watchMoves(show) {
 	const at = (id) => document.getElementById(id)
 	const draw = () => {
 		const expanded = mode() === "expanded"
-		at("kept").textContent = `mem ${memory} · session ${read("sessionStorage", COUNT)} · local ${read("localStorage", COUNT)} · ${mode()} · page ${page} · up ${Math.round((Date.now() - loaded) / 1000)}s`
+		at("kept").textContent = `${location.pathname.split("/").pop() || "/"} · mem ${memory} · session ${read("sessionStorage", COUNT)} · local ${read("localStorage", COUNT)} · ${mode()} · page ${page} · up ${Math.round((Date.now() - loaded) / 1000)}s`
 		at("expand").hidden = at("expand-entry").hidden = at("expand-other").hidden = expanded
 		at("inline").hidden = !expanded
 	}
@@ -94,7 +94,7 @@ export function watchMoves(show) {
 	add("sessionStorage", LOADS)
 	add("localStorage", LOADS)
 	const how = performance.getEntriesByType("navigation")[0]?.type ?? "?"
-	note(`loaded ${location.pathname} (${how}): loading ${read("sessionStorage", LOADS)} in this session, ${read("localStorage", LOADS)} in all. ${document.visibilityState}, ${document.hasFocus() ? "in focus" : "not in focus"}`)
+	note(`loaded ${location.pathname} (${how}), shared ${JSON.stringify(getShareData() ?? null)}: loading ${read("sessionStorage", LOADS)} in this session, ${read("localStorage", LOADS)} in all. ${document.visibilityState}, ${document.hasFocus() ? "in focus" : "not in focus"}`)
 
 	setInterval(() => (ran++, draw()), 1000)
 	draw()
@@ -118,6 +118,12 @@ export function watchMoves(show) {
 	at("expand").addEventListener("click", asked("asked for the expanded view, naming no entry", (event) => requestExpandedMode(event)))
 	at("expand-entry").addEventListener("click", asked('asked for the expanded view, with the entry "default", the one that\'s showing', (event) => requestExpandedMode(event, "default")))
 	at("expand-other").addEventListener("click", asked('asked for the expanded view, with the entry "other", another page', (event) => requestExpandedMode(event, "other")))
+	// What a share link's path opens: navigateToPost(id, { path }) puts it in devvitshare from Devvit 0.15.8, and this is
+	// the same link made by hand, so it can be asked on the release before.
+	at("by-path").addEventListener("click", asked('followed a link to this post naming the path "/other.html"', () => {
+		const share = JSON.stringify({ path: "/other.html", userData: "by path" })
+		navigateTo(`https://www.reddit.com/r/${context.subredditName}/comments/${context.postId.slice(3)}/?${new URLSearchParams({ devvitshare: share }).toString().replaceAll("+", "%20")}`)
+	}))
 	at("inline").addEventListener("click", asked("asked to go back inline", (event) => exitExpandedMode(event)))
 	at("moves").addEventListener("click", () => show(told(), "The log of what the page kept, ready to copy."))
 	at("forget").addEventListener("click", () => {

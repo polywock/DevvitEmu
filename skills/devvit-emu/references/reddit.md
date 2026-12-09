@@ -48,6 +48,9 @@ There's more, with the error each one throws, in [redis.md](redis.md).
 
 - **Ids carry their prefix**: `t2_` for a user, `t3_` for a post, `t1_` for a comment. The SDK refuses others.
 - **`post.delete()` only works on the app's own posts.** For a post made with `runAs: "USER"`, use `post.remove()`.
+- **A link can have a body.** `submitPost` with a `url` takes `text` or `richtext` too, which Devvit's types allow
+  from 0.15.8. It reads back as a text post's does, `bodyHtml` included, and can be edited the same way. Without
+  one, a link's `body` is empty and its `bodyHtml` undefined.
 - **A deleted post can still be read**, and only its `[deleted]` author says it's gone. This and the rest of what
   `reddit` hands back are in [emulated.md](emulated.md).
 

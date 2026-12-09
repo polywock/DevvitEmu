@@ -103,6 +103,15 @@ const making = async (attempt: () => Promise<any>): Promise<string> => {
 }
 
 const readPost = (post: any, sdk: any) => sdk.reddit.getPostById(post.id)
+/** A link with Markdown under it, handed over to be looked at, and taken down. */
+const linkWithBody = (look: (post: any, known: Known, sdk: any) => Promise<unknown>): Case => async (sdk) => {
+	const post = await sdk.reddit.submitPost({ subredditName: sdk.context.subredditName, title: "A probe's link, with words", url: "https://example.com/probe?of=bodies", text: "Worth **reading**." })
+	try {
+		return await look(post, [...called(post.id, "post"), ...(await setting(sdk))], sdk)
+	} finally {
+		await post.delete().catch(() => undefined)
+	}
+}
 const readComment = (comment: any, sdk: any) => sdk.reddit.getCommentById(comment.id)
 
 const cases: Record<string, Case> = {
@@ -110,6 +119,12 @@ const cases: Record<string, Case> = {
 	"what making a text post answers with": withPost("text", async (post, known) => shown(post, known)),
 	"a text post, read back": withPost("text", async (post, known, sdk) => shown(await readPost(post, sdk), known)),
 	"a link, read back": withPost("a link", async (post, known, sdk) => shown(await readPost(post, sdk), known)),
+	// Devvit documents a body on a link from 0.15.8, and its SDK sent one along before that.
+	"a link with a body, read back": linkWithBody(async (post, known, sdk) => ({ made: shown(post, known), read: shown(await readPost(post, sdk), known) })),
+	"a link with a body, its body edited": linkWithBody(async (post, known, sdk) => {
+		const edited = await asked(() => post.edit({ text: "Read it _twice_." }), known)
+		return { edited, read: shown(await readPost(post, sdk), known) }
+	}),
 	"a post of the app's own kind, read back": withPost("the app's own", async (post, known, sdk) => {
 		const read = await readPost(post, sdk)
 		return { post: shown(read, known), data: await read.getPostData() }

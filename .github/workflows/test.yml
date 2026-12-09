@@ -41,7 +41,7 @@ jobs:
         # The first and last release of each minor the emulator supports, and whatever is newest. When "latest"
         # moves to a new minor and passes, add that minor here and raise `through` in TESTED_DEVVIT (src/emulator.ts).
         # Dropping an old minor means raising `from` there and the peer range in package.json.
-        devvit: ["0.14.0", "0.14.8", "0.15.0", "0.15.6", "latest"]
+        devvit: ["0.14.0", "0.14.8", "0.15.0", "0.15.7", "latest"]
         node: [24]
         include:
           - devvit: latest

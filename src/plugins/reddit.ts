@@ -84,8 +84,8 @@ export function createReddit(world: World, limits: Limits = REDDIT_LIMITS) {
 			url: post.deleted ? "" : post.kind === "link" && post.link ? post.link : redditUrl(permalink),
 			permalink,
 			selftext: post.deleted ? "[deleted]" : orphaned ? "" : post.body,
-			// Only a text post has its text again as HTML.
-			selftextHtml: post.kind === "self" && !orphaned ? rendered(post.deleted ? "[deleted]" : post.body) : undefined,
+			// A text post has its text again as HTML, and so does a link with a body. A link without one has none.
+			selftextHtml: (post.kind === "self" || (post.kind === "link" && post.body)) && !orphaned ? rendered(post.deleted ? "[deleted]" : post.body) : undefined,
 			score: post.score,
 			ups: post.score,
 			downs: 0,

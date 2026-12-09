@@ -1718,6 +1718,10 @@ img.sub-icon {
 .post-body a {
 	color: var(--link);
 }
+/* A link's body, under it. */
+.post-body > a + .md {
+	margin-top: 8px;
+}
 /* What someone wrote, as Reddit draws Markdown: its paragraphs, lists, quotes, tables and pictures. */
 .md {
 	overflow-wrap: anywhere;

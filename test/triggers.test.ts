@@ -190,12 +190,16 @@ test("somebody posting and editing from the shell", async () => {
 	assert.equal((await got("PostCreate", (event) => event.post.id === made.body.id)).author.name, "player_two")
 	const link = await act({ type: "post", title: "A link", link: "https://example.com/thing", userId: player })
 	assert.equal((await got("PostSubmit", (event) => event.post.id === link.body.id)).post.url, "https://example.com/thing")
+	// A link with words under it, as Reddit's form has a body box under the link too.
+	const worded = await act({ type: "post", title: "A link, explained", link: "https://example.com/other", text: "Have a look.", userId: player })
+	assert.deepEqual(((await got("PostSubmit", (event) => event.post.id === worded.body.id)).post as Sent).selftext, "Have a look.")
+	await act({ type: "edit", targetId: worded.body.id, text: "", userId: player })
+	assert.equal(((await got("PostUpdate", (event) => event.post.id === worded.body.id)).post as Sent).selftext, "")
 
 	// What isn't a post, in the shell's words.
 	for (const [sent, error] of [
 		[{ title: "  " }, "A post needs a title"],
 		[{ title: "x".repeat(301) }, "A post's title is 300 characters at most"],
-		[{ title: "Both", text: "Some text", link: "https://example.com" }, "A post is text or a link, not both. Leave one empty."],
 	] as const) {
 		const refused = await act({ type: "post", ...sent, userId: player })
 		assert.deepEqual([refused.status, refused.body.error], [400, error])
@@ -214,7 +218,7 @@ test("somebody posting and editing from the shell", async () => {
 	// Nobody else can, and a custom post's text is the app's.
 	assert.equal((await act({ type: "edit", targetId: made.body.id, text: "Mine now", userId: "none" })).status, 400)
 	const custom = await act({ type: "edit", targetId: post.id, text: "Not text", userId: mod })
-	assert.match(custom.body.error, /^Only a text post's text can be edited here/)
+	assert.match(custom.body.error, /^Only a text post's text, or what's under a link, can be edited here/)
 })
 
 test("somebody writing to the moderators, and a moderator answering", async () => {
@@ -352,8 +356,11 @@ test("a post's flair, from the shell's picker: a moderator's on any post, its au
 
 test("what the app changes through the SDK is in the shell, the parts it has no trigger or reading for included", async () => {
 	const made = (await act({ type: "post", title: "To be moderated", text: "Some text.", userId: player })).body
-	const reason = await emulator.emu.as().run(async () => {
+	const { reason, link } = await emulator.emu.as().run(async () => {
 		const { reddit } = sdk
+		// A link with a body, which Devvit documents from 0.15.8 (the types before it have no `text` on a link), and
+		// which the shell draws under the link.
+		const link = await reddit.submitPost({ subredditName: "emu_test", title: "A link with words", url: "https://example.com/linked", text: "Worth **reading**." } as any)
 		await reddit.addWidget({ type: "textarea", subreddit: "emu_test", shortName: "Welcome", text: "Be nice in here.", styles: { backgroundColor: "", headerColor: "" } })
 		await reddit.createRule("emu_test", { shortName: "No spam", kind: "all", description: "Nothing for sale." })
 		await reddit.createPostFlairTemplate({ subredditName: "emu_test", text: "Question", backgroundColor: "#46D160" })
@@ -370,9 +377,13 @@ test("what the app changes through the SDK is in the shell, the parts it has no 
 		await post.updateCrowdControlLevel("MEDIUM")
 		await post.snoozeReports("Spam")
 		await post.ignoreReports()
-		return id
+		return { reason: id, link: { id: link.id, body: (await reddit.getPostById(link.id)).body } }
 	})
 	const state = (await ask(shell, "/__emu/state")).body
+	const linked = state.posts.find((one: Sent) => one.id === link.id)
+	assert.equal(linked.link, "https://example.com/linked")
+	assert.equal(link.body, "Worth **reading**.")
+	assert.match(JSON.stringify(linked.rich), /reading/)
 	assert.deepEqual(state.widgets.filter((one: Sent) => one.kind === "textarea").map((one: Sent) => [one.shortName, one.text]), [["Welcome", "Be nice in here."]])
 	assert.ok(state.rules.some((rule: Sent) => rule.name === "No spam" && rule.description === "Nothing for sale."))
 	assert.ok(state.postFlair.some((one: Sent) => one.text === "Question" && one.backgroundColor === "#46D160"))
@@ -536,7 +547,8 @@ test("what was already there sends nothing, and what somebody does now sends wha
 	await assert.rejects(() => emu.as("player_two").delete(reply), /only whoever wrote it can delete it, and that's u\/mod_one/)
 	await assert.rejects(() => emu.as(null).comment(now, "Hello?"), /Log in to comment/)
 	assert.throws(() => emu.createPost({ title: "From the future", createdAt: Date.now() + 86_400_000 }), /in the future/)
-	assert.throws(() => emu.createPost({ title: "Both", text: "x", link: "https://example.com" }), /text or a link, not both/)
+	const both = emu.createPost({ title: "Both", text: "Under it", link: "https://example.com" })
+	assert.deepEqual([both.kind, both.link, both.body], ["link", "https://example.com", "Under it"])
 	assert.throws(() => emu.user("x").update({ createdAt: "last tuesday" as never }), /"3 days ago"/)
 })
 

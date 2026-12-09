@@ -341,7 +341,8 @@ export function editText(thing: Post | Comment) {
 		{
 			title: `Edit ${post ? "post" : "comment"}${asAuthor}`,
 			description: `The app hears of it in ${post ? "onPostUpdate" : "onCommentUpdate"}. Reddit marks it edited only after its first three minutes.`,
-			fields: [{ type: "paragraph", name: "text", label: post ? "Body text" : "Comment", required: true }],
+			// What's under a link can be left empty, as it could be when it was posted.
+			fields: [{ type: "paragraph", name: "text", label: post ? "Body text" : "Comment", required: !(post && thing.kind === "link") }],
 			acceptLabel: "Save",
 		},
 		(values) => act("edit", { targetId: thing.id, text: String(values.text ?? "") }),
@@ -352,7 +353,7 @@ export function editText(thing: Post | Comment) {
 /** Editing something, where whoever's viewing wrote it or is a moderator, who can here as its author would. */
 export function editItems(thing: Post | Comment): MenuEntry[] {
 	const me = viewerUser()
-	if (!me || ("kind" in thing && thing.kind !== "self")) return []
+	if (!me || ("kind" in thing && thing.kind !== "self" && thing.kind !== "link")) return []
 	if (me.id === thing.authorId) return [{ label: "Edit", icon: Pencil, run: () => editText(thing) }]
 	return me.moderator ? [{ label: `Edit as u/${thing.author}`, icon: Pencil, run: () => editText(thing) }] : []
 }

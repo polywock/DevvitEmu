@@ -7,6 +7,16 @@ additions, a minor for anything a project has to change for.
 
 ### Added
 
+- **A link post's body is drawn under its link, and read back as HTML.** Reddit takes `text` or `richtext` with a
+  `url` in `submitPost`, which Devvit documents from 0.15.8. The emulator kept it, and the SDK read it back, but the
+  shell drew only the link, and `bodyHtml` was missing. Asked of Reddit: it gives `bodyHtml` for a link with a body,
+  as for a text post.
+- **Somebody posting a link can write under it**, as Reddit's form lets them: the shell's Create Post keeps its body
+  box when a link is added, and a seed's `submit`, `posted` and `createPost` take `text` with `link`, where they
+  refused "text or a link, not both". Its author can edit what's under a link, or empty it.
+- **Tested with Devvit 0.15.7**, and with the `next` build that follows it. CI's matrix has 0.15.7 as the 0.15
+  release it holds.
+
 - **A post that keeps a scroll in the feed is said to, in Activity.** When a person scrolls over a post in the feed
   and the feed, which had room to move, doesn't, it's an error, once for the post. The page still scrolls as it would
   on Reddit, which lets it happen, but Reddit's review turns the app down for it. What in the page kept it is for its

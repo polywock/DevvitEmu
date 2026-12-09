@@ -113,6 +113,8 @@ const routes: Record<string, (sent: Record<string, any>) => Promise<unknown>> = 
 				.image({ mediaUrl: image.mediaUrl }),
 		})
 		await welcome.distinguish(true)
+		// A link to how it works, with a word on it under the link. Devvit's types have no `text` on a link before 0.15.8.
+		await reddit.submitPost({ subredditName: context.subredditName!, title: "How Gatekeeper decides", url: "https://developers.reddit.com/docs", text: "What it looks at, and what to do when it's wrong. **Questions** go to modmail." } as unknown as Parameters<typeof reddit.submitPost>[0])
 		await reddit.updateWikiPage({ subredditName: context.subredditName!, page: "gatekeeper", content: "# Gatekeeper\n\nScreens every post and comment by its author's age and karma, as set in the app's settings.\n\nAnyone listed on r/botwatch's `known` page is caught whatever their numbers.", reason: "Installed" })
 		// What it screens by, kept where moderators can read it, under the page about it.
 		const thresholds = { minAgeDays: Number((await settings.get("minAgeDays")) ?? 7), minKarma: Number((await settings.get("minKarma")) ?? 10), action: [(await settings.get<string | string[]>("action")) ?? "report"].flat()[0] }

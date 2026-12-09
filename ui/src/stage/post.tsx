@@ -205,15 +205,12 @@ export function PostCard({ post, s, single }: { post: Post; s: Shell; single?: b
 				<PostFrame post={post} theme={s.theme} />
 			) : (
 				<div className="post-body">
-					{post.link ? (
+					{post.link && (
 						<a href={post.link} target="_blank" rel="noopener">
 							{post.link}
 						</a>
-					) : post.rich ? (
-						<Rich of={post.rich} />
-					) : (
-						post.body
 					)}
+					{post.rich ? <Rich of={post.rich} /> : !post.link && post.body}
 				</div>
 			)}
 			{/* Reddit's action row: the vote, its comments, and on the right what a moderator does. Reddit's Share is
