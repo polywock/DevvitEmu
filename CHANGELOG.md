@@ -21,6 +21,11 @@ additions, a minor for anything a project has to change for.
   app that answers its own reply. `limits.commentSeconds` changes it. The emulator let an app comment as fast as it
   liked, and the documentation said a dozen in a few seconds was Reddit's limit, which this recording didn't bear out.
 
+- **`setupTestPlatform` takes the app's entry**, `entry: () => import("../src/server/index")`, for an app whose entry
+  starts its server as it's imported, as Reddit's templates have it, and exports nothing to hand over as `server`.
+  The server it starts is caught, as the emulator catches it, and sent what Reddit sends. Automod Neo's tests send
+  its comments through its own rules so, unchanged.
+
 ### Changed
 
 - **A key the emulator doesn't know is refused**, in the config, a base, and the test platform's options, and in
@@ -31,6 +36,10 @@ additions, a minor for anything a project has to change for.
 
 ### Fixed
 
+- **Redis is there for an app whose devvit.json doesn't ask for it.** An app with no post and no menu that doesn't
+  say `"redis": true` was refused every call, as Devvit's own reading of devvit.json would have it. Asked of Reddit in
+  a new suite, `unasked`, with the probe uploaded so (`node tools/record.ts --unasked`): Reddit set the key and read
+  it back. Automod Neo, a published app that keeps its rules in Redis, is so, and couldn't run here.
 - **A seed's `submit`, `comment` and the rest wait for what the app sets off in answering them**, as they do in the
   tests and as the documentation says. In the emulator they waited only for the triggers they sent themselves, so a
   reply the app made to a seed's comment, and what that set off, could still be on its way when the next line ran.

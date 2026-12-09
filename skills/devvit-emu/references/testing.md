@@ -28,10 +28,10 @@ it("keeps drafts private", async () => {
 })
 ```
 
-`setupTestPlatform` takes the options below, and four of its own: `seed` and `beforeInstall` (below), `root`, when the
-project isn't where the tests are run from, and `devvit`, the project's `@devvit/web/server` itself, for a Vitest
-config that bundles the SDK into the tests (`server.deps.inline`). Vitest is handed in so that the project's own copy
-is used.
+`setupTestPlatform` takes the options below, and five of its own: `seed` and `beforeInstall` (below), `entry` (in
+"Triggers and tasks"), `root`, when the project isn't where the tests are run from, and `devvit`, the project's
+`@devvit/web/server` itself, for a Vitest config that bundles the SDK into the tests (`server.deps.inline`). Vitest is
+handed in so that the project's own copy is used.
 
 To do the same by hand, or with another runner:
 
@@ -192,6 +192,14 @@ Hand the platform the app's server, and it's sent what Reddit sends it, at the e
 import { app } from "../src/server/app" // a Hono app, or an Express app
 
 await setupTestPlatform(vitest, { server: app, users: [{ name: "alice" }] })
+```
+
+An entry that starts its server as it's imported, as Reddit's templates do, and exports nothing to hand over, is
+handed over as `entry`. `setupTestPlatform` imports it once the platform is there, and the server it starts with
+Devvit's `createServer` is caught, as the emulator catches it: it binds no port, and is sent what Reddit sends.
+
+```ts
+await setupTestPlatform(vitest, { ...base, entry: () => import("../src/server/index") })
 ```
 
 - **What the code under test does sends its triggers**, as on Reddit: a post it makes sends `onPostSubmit` and

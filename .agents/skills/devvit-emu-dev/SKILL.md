@@ -91,6 +91,7 @@ A case that has nothing to look at, or a check nobody pressed, says it wasn't as
 | `node tools/record.ts --across` | What crosses between subreddits | `DEVVIT_OTHER_SUBREDDIT` |
 | `node tools/record.ts --blob` | What an app asking for blob storage is answered | Nothing: Reddit refuses the upload unless it has let the app have it |
 | `node tools/record.ts --external` | What an app naming an external endpoint is answered | Nothing: Reddit refuses the calls unless it has enabled them |
+| `node tools/record.ts --unasked` | Whether an app with no post or menu gets Redis without asking for it | Nothing |
 | `node tools/record.ts --payments`, then `--pasted <file>` | Buying something | Somebody pressing each Buy button |
 | `node tools/record.ts --page`, then `--pasted <file> [--as page-android] --client "…"` | What only a page can find out | Somebody pressing RUN TEST, on each client |
 | `node tools/record.ts --from <log>` | Whatever a playtest's log, kept from before, has | |

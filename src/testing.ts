@@ -15,7 +15,7 @@ import type { Blob } from "./plugins/blob.ts"
 import type { orderSent } from "./plugins/payments.ts"
 import { clockMover, type Job } from "./plugins/platform.ts"
 import { createRedis, type Metadata } from "./plugins/redis.ts"
-import { contextHeaders, headersFor, installPlatform, nativeFetch, requestMetadataOf, type Viewer } from "./runtime.ts"
+import { captureAppServer, contextHeaders, headersFor, installPlatform, nativeFetch, requestMetadataOf, type Viewer } from "./runtime.ts"
 import { beginRun, during, endRun, explain, hearConsole, keysUsed, looping, outside, runNow, type Run, type RunKind } from "./runs.ts"
 import { defaultUserIn, seedApi, userIn } from "./seed.ts"
 import { readSnapshot, takeUp, withoutSecrets, writeSnapshot } from "./snapshot.ts"
@@ -972,11 +972,25 @@ export async function setupTestPlatform(
 		 * be handed here, to run the tests on the world the shell shows.
 		 */
 		seed?: (platform: TestPlatform) => unknown
+		/**
+		 * The app's server entry, imported: `entry: () => import("../src/server/index")`. The server it starts with
+		 * Devvit's \`createServer\` is caught, as the emulator catches it, and binds no port: it's what triggers, tasks
+		 * and orders are sent to. For an entry that starts its server as it's imported, as Reddit's templates do, with
+		 * nothing exported to hand over as \`server\`. Imported here, in the test runner's own way, TypeScript and all.
+		 */
+		entry?: () => Promise<unknown>
 	} = {},
 ): Promise<TestPlatform> {
 	if (!runner.aroundEach) throw new Error("setupTestPlatform needs a test runner with aroundEach, which Vitest has from 4.1. On an older one, make the platform with createTestPlatform and wrap each test in platform.run().")
-	refuseUnknownKeys(options, [...TEST_KEYS, "root", "devvit", "beforeInstall", "seed"], "setupTestPlatform's options")
-	const { root: given, devvit: handed, beforeInstall: before, seed: seeding, ...rest } = options
+	refuseUnknownKeys(options, [...TEST_KEYS, "root", "devvit", "beforeInstall", "seed", "entry"], "setupTestPlatform's options")
+	const { root: given, devvit: handed, beforeInstall: before, seed: seeding, entry, ...rest } = options
+	// The entry needs Devvit's runtime in place to start its server, so the platform is made first with a listener that
+	// stands in for the server, and the entry is imported once it's there.
+	let caught: http.Server | undefined
+	if (entry) {
+		if (rest.server) throw new Error("setupTestPlatform takes the app's `server` or its `entry`, not both: `entry` is for an entry file that starts a server and exports nothing to hand over.")
+		rest.server = ((req, res) => caught!.emit("request", req, res)) as http.RequestListener
+	}
 	const root = path.resolve(given ?? process.cwd())
 	const fromProject = async (specifier: string) => import(pathToFileURL(createRequire(path.join(root, "package.json")).resolve(specifier)).href)
 	const devvit: DevvitServer = handed ?? (await fromProject("@devvit/web/server"))
@@ -990,6 +1004,11 @@ export async function setupTestPlatform(
 		devvitJson = appConfig
 	}
 	const made = createTestPlatform(devvit, { ...rest, ...(devvitJson ? { devvitJson } : {}) })
+	if (entry) {
+		captureAppServer((server) => (caught = server))
+		await entry()
+		if (!caught) throw new Error("setupTestPlatform: the `entry` was imported and never called createServer() from @devvit/web/server. It has to start its server as it's imported, as Devvit runs it, or hand the app over as `server` instead.")
+	}
 	// From a snapshot, Reddit isn't empty and the app was installed long ago: it's told it's been upgraded instead.
 	const resuming = Boolean(rest.from)
 	const triggers = (devvitJson?.json ?? devvitJson)?.triggers

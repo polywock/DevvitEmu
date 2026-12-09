@@ -150,3 +150,18 @@ test("every test starts at the time the seed left, whatever the test before move
 		clock.reset()
 	}
 })
+
+test("an entry that starts its own server is imported, and its server caught and sent what Reddit sends", async () => {
+	const jsApp = path.join(here, "fixtures/js-app")
+	const hooks: ((runTest: () => Promise<unknown>) => Promise<unknown>)[] = []
+	const runner: TestRunner = { aroundEach: (fn) => hooks.push(fn) }
+	// Not both: one is the server, and the other starts one.
+	await assert.rejects(() => setupTestPlatform(runner, { root: jsApp, server: { fetch: () => new Response() }, entry: async () => {} }), /takes the app's `server` or its `entry`, not both/)
+	await assert.rejects(() => setupTestPlatform(runner, { root: jsApp, entry: async () => {} }), /the `entry` was imported and never called createServer\(\)/)
+	// As Devvit runs it: imported, starting its server with createServer(...).listen(getServerPort()), which binds nothing.
+	const made = await setupTestPlatform(runner, { root: jsApp, users: [{ name: "js_player" }], entry: () => import(path.join(jsApp, "src/server/index.js")) })
+	await hooks.at(-1)!(async () => {
+		assert.deepEqual(await platform.as("js_player").get("/api/visit"), { visits: 1, as: "js_player", subreddit: made.world.subreddit.name })
+		assert.deepEqual(await platform.as("js_player").get("/api/visit"), { visits: 2, as: "js_player", subreddit: made.world.subreddit.name })
+	})
+})

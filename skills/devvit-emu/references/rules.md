@@ -84,13 +84,18 @@ Failed to POST to Node.js server endpoint /internal/menu/new; server responded w
 
 ## Permissions
 
-Redis, media uploads, realtime, blob storage and the Reddit API each refuse every call unless `devvit.json` asks for
-them. Devvit works out some itself (a post brings Redis and the Reddit API, a menu brings Redis), and the emulator
-uses its answer. The error names what to add:
+Media uploads, realtime, blob storage and the Reddit API each refuse every call unless `devvit.json` asks for them.
+Devvit works out some itself (a post brings the Reddit API), and the emulator uses its answer. The error names what to
+add:
 
 ```
 This app uses realtime without asking for it. Add "realtime": true under "permissions" in devvit.json, or Reddit won't provide it.
 ```
+
+Redis isn't one of them. Devvit's reading of `devvit.json` says an app with no post and no menu hasn't asked for it,
+unless it says `"redis": true`, and Reddit gave such an app Redis all the same: the probe, uploaded with neither and
+only `"reddit": true` under its permissions, set a key and read it back (the `unasked` suite). Automod Neo is published
+so.
 
 ## The server's `fetch`
 

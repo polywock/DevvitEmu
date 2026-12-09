@@ -2,6 +2,7 @@ import { acrossSuite } from "./across.ts"
 import { api } from "./api.ts"
 import { blob } from "./blob.ts"
 import { external } from "./external.ts"
+import { unasked } from "./unasked.ts"
 import { commenting, limits, rate } from "./limits.ts"
 import { notifications } from "./notifications.ts"
 import { redis } from "./redis.ts"
@@ -45,8 +46,9 @@ export const arriving: Record<string, Suite> = { upgraded }
  * Suites that are run only when they're asked for, since they need something set up that a recording doesn't always
  * have. `across` needs the probe on a second subreddit, with a post and a wiki page laid out there. The ones in
  * `setup` change how a subreddit is set up, and need one that was given for that. `blob` and `external` each need
- * the probe uploaded asking for what they're about: blob storage, and an external endpoint.
+ * the probe uploaded asking for what they're about: blob storage, and an external endpoint. `unasked` needs it
+ * uploaded asking for less than it uses: no Redis, no post and no menu.
  */
-export const apart: Record<string, Suite> = { across: acrossSuite, blob, external, ...setup }
+export const apart: Record<string, Suite> = { across: acrossSuite, blob, external, unasked, ...setup }
 /** Every suite there is, by name. */
 export const every: Record<string, Suite> = { ...arriving, ...suites, ...apart }

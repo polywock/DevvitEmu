@@ -184,6 +184,8 @@ The tests run small apps in [test/fixtures](test/fixtures) on the real `@devvit/
 - `probe-across.test.ts` runs it on two subreddits, for the suite that asks what crosses between them.
 - `probe-blob.test.ts` runs it asking for blob storage, for the suite that asks what an app is answered then.
 - `probe-external.test.ts` runs it naming an external endpoint, for the suite that asks the same of those.
+- `probe-unasked.test.ts` runs it with no post, no menu and no Redis asked for, for the suite that asks whether Redis
+  is there all the same.
 - `probe-setup.test.ts` runs it on a subreddit it may change, for the suites about settings, widgets and modmail.
 - `shell.test.ts` holds `shell/` to what `ui/` builds to.
 - `playground.test.ts` starts the playground, and holds it to seeding cleanly and filling every panel.
@@ -230,6 +232,7 @@ errors included:
 | `settings`, `settings-two` to `-four`, `settings-later`, `settings-back`, `widgets`, `modmail` | What changes how a subreddit is set up: its settings, the widgets in its sidebar, and its modmail. Run only when asked for, on a subreddit given to be changed. | The probe in the emulator, each suite run by hand, in `probe-setup.test.ts` |
 | `across` | What crosses from one subreddit to another: the wiki, posts and comments, and what's said of a subreddit that isn't the request's. Run only when asked for. | The probe on two subreddits in the emulator, in `probe-across.test.ts` |
 | `blob` | What an app that asks for blob storage is answered, which Reddit has to let it have: the probe, which hasn't been let, is refused at upload, and that refusal is the record. Run only when asked for. | The probe in the emulator, asking for it, in `probe-blob.test.ts` |
+| `unasked` | Redis, from an app with no post and no menu that doesn't ask for it, which Devvit's reading of devvit.json calls `false`. Run only when asked for: `--unasked`. | The probe in the emulator, uploaded so, in `probe-unasked.test.ts` |
 | `external` | What an app that names an external endpoint is answered, which Reddit has to enable: the probe is installed, and each call refused. Run only when asked for. | The probe in the emulator, naming one, in `probe-external.test.ts` |
 | `payments` | What happens when somebody buys from an app: what the page is told, what the app's `fulfillOrder` is sent, and what the server reads of products and orders afterwards. Recorded by hand, in a playtest. | The probe's page in Chrome, in `probe-payments.test.ts` |
 | `page` | What only a page can find out: the policy it's sent with, what its frame may do, what Reddit puts in it, and what passes between it and its server. Three records: `page` from Reddit's site, `page-android` and `page-ios` from its app, `page-not-owner`, the site's by an account that isn't the app's owner, and `page-granted-not-owner`, the same from an app Reddit has granted notifications. | The probe's page in Chrome, in `probe-page.test.ts`, with pages kept and with pages fresh. The iPhone's record is held to Android's, and the sign-up check is asked again as somebody who isn't the owner. |
@@ -292,7 +295,7 @@ off Reddit. When the shell gets something new, give the playground a use for it.
 ### The other recordings
 
 Some suites need something set up first, or somebody there: somebody else's post, a subreddit given to be changed
-(`--setup`), a second subreddit (`--across`), blob storage asked for (`--blob`), an external endpoint named (`--external`), a purchase (`--payments`), and a
+(`--setup`), a second subreddit (`--across`), blob storage asked for (`--blob`), an external endpoint named (`--external`), less asked for than is used (`--unasked`), a purchase (`--payments`), and a
 page in a browser (`--page`). How each
 is done, and what was learned doing it, is in the `devvit-emu-dev` skill,
 [.agents/skills/devvit-emu-dev/references/recording.md](.agents/skills/devvit-emu-dev/references/recording.md).

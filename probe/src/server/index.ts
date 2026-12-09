@@ -66,11 +66,11 @@ const subject = {
  */
 declare const SETUP: Given | undefined
 /**
- * Set when the app is built with `PROBE_GRANTED`, which `node tools/record.ts --blob` and `--external` upload asking
- * for something Reddit has to let an app have: the suite about it runs and no other. In the emulator the test says
+ * Set when the app is built with `PROBE_GRANTED`, which `node tools/record.ts --blob`, `--external` and `--unasked`
+ * upload asking for something other than the usual: the suite about it runs and no other. In the emulator the test says
  * it in `globalThis.probeGranted`.
  */
-declare const GRANTED: "blob" | "external" | undefined
+declare const GRANTED: "blob" | "external" | "unasked" | undefined
 /** Set when the app is built with `PROBE_ONLY`, which `node tools/record.ts --only <suite>` does: that suite runs and no other. */
 declare const ONLY: string | undefined
 const onlyOne = (): string | undefined => (typeof ONLY !== "undefined" && ONLY ? ONLY : undefined)
@@ -450,7 +450,8 @@ const routes: Record<string, (asked: Asked) => Promise<unknown>> = {
 	"POST /api/probe/run": async ({ query }) => ({ report: await runSuite(query.get("suite") ?? names()[0]!, "button") }),
 	"POST /internal/menu/launch": async () => ({ navigateTo: `https://reddit.com/r/${context.subredditName}/comments/${(await launchPost()).id}` }),
 	// On the subreddit things are laid out in, that's all that's done, and it's done as soon as the app arrives.
-	"POST /internal/triggers/install": async ({ body }) => (await keep(body), { status: "success", message: inTheOther() ? `Laid out ${(await layOut(true)).post}` : `Launch post is ${(await launchPost()).id}` }),
+	// Uploaded with no post (`--unasked`), there's no post to make.
+	"POST /internal/triggers/install": async ({ body }) => (await keep(body), { status: "success", message: inTheOther() ? `Laid out ${(await layOut(true)).post}` : askingFor() === "unasked" ? "No post to make" : `Launch post is ${(await launchPost()).id}` }),
 	// A new version arrived. Every upload in a playtest is one, so this is what makes a recording run by itself.
 	"POST /internal/triggers/upgrade": async ({ body }) => (await keep(body), { status: "success", message: inTheOther() ? `Laid out ${(await layOut(true)).post}` : `${await arrive(body)}Suites ${await startOnce("upgrade")}` }),
 	// Every other trigger there is. What Reddit sends is kept, for the cases that ask what it sends.

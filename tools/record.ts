@@ -29,6 +29,8 @@ import { arriving, every, setup, suites, type Places } from "../test/cases/index
  *                                         what it's answered
  *   node tools/record.ts --external       the same for the `external` suite: the probe is uploaded naming an
  *                                         external endpoint under `server.externalEndpoints`
+ *   node tools/record.ts --unasked        the same for the `unasked` suite: the probe is uploaded with no post, no
+ *                                         menu and only `"reddit": true`, so asking for no Redis, and uses it
  *   node tools/record.ts --only <suite>   record one of the usual suites alone, which the probe runs as it arrives,
  *                                         leaving the others' records as they are
  *   node tools/record.ts --payments       only upload the probe with something to sell (probe/payments.json), to the
@@ -186,7 +188,7 @@ const acrossOnly = args.includes("--across")
 const setupOnly = args.includes("--setup")
 const paymentsOnly = args.includes("--payments")
 /** What the probe is uploaded asking for that Reddit has to let an app have, where that's what's asked: its suite's name. */
-const granted = args.includes("--blob") ? "blob" : args.includes("--external") ? "external" : undefined
+const granted = args.includes("--blob") ? "blob" : args.includes("--external") ? "external" : args.includes("--unasked") ? "unasked" : undefined
 const only = flag("--only")
 if (only && !(only in suites)) fail(`--only takes one of the usual suites: ${Object.keys(suites).join(", ")}. The others have flags of their own.`)
 if (paymentsOnly && !named.PROBE_THROWAWAY_SUBREDDIT) fail("To ask about payments, probe/.env has to name a subreddit nobody uses as PROBE_THROWAWAY_SUBREDDIT. probe/.env.example says what it's for.")
@@ -224,8 +226,15 @@ if (paymentsOnly) {
 const asking = path.join(probe, `devvit.${granted}.json`)
 if (granted) {
 	const usual = JSON.parse(fs.readFileSync(path.join(probe, "devvit.json"), "utf8"))
-	const changed = granted === "blob" ? { permissions: { blob: true, redis: true, reddit: true } } : { server: { ...usual.server, externalEndpoints: { probe: { endpoint: "/external/probe" } } } }
-	fs.writeFileSync(asking, `${JSON.stringify({ ...usual, ...changed }, null, "\t")}\n`)
+	// Asking for less: no post and no menu, which have Devvit ask for Redis by itself, and only the Reddit API by name.
+	const { post: _post, menu: _menu, ...unposted } = usual
+	const changed =
+		granted === "blob"
+			? { ...usual, permissions: { blob: true, redis: true, reddit: true } }
+			: granted === "unasked"
+				? { ...unposted, permissions: { reddit: true } }
+				: { ...usual, server: { ...usual.server, externalEndpoints: { probe: { endpoint: "/external/probe" } } } }
+	fs.writeFileSync(asking, `${JSON.stringify(changed, null, "\t")}\n`)
 	built.PROBE_GRANTED = JSON.stringify(granted)
 }
 if (only) built.PROBE_ONLY = JSON.stringify(only)
@@ -321,7 +330,7 @@ const wanted = acrossOnly ? ["across"] : setupOnly ? Object.keys(setup) : grante
 const waits = wanted.reduce((sum, name) => sum + (every[name]!.waitFirst ?? 0), 0)
 console.log(`Uploading the probe as ${named.DEVVIT_APP_NAME} to r/${target}, with Devvit ${devvit}.`)
 if (acrossOnly) console.log("Reddit runs the across suite when it arrives, which takes half a minute or so.")
-else if (granted) console.log(`The probe asks for ${granted === "blob" ? "blob storage" : "an external endpoint"}, and Reddit runs the ${granted} suite when it arrives.`)
+else if (granted) console.log(`The probe asks for ${granted === "blob" ? "blob storage" : granted === "external" ? "an external endpoint" : "no Redis, with no post or menu"}, and Reddit runs the ${granted} suite when it arrives.`)
 else if (only) console.log(`Reddit runs the ${only} suite when it arrives, and no other.`)
 else if (setupOnly) console.log(`Reddit runs the suites that change r/${target} when it arrives: ${wanted.join(", ")}. Each puts back what it changed.`)
 else if (!byHand) console.log(`Reddit runs the suites when it arrives: ${wanted.join(", ")}. They take a couple of minutes, ${waits} seconds of it waiting.`)

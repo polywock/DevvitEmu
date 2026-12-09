@@ -392,12 +392,15 @@ test("payments: a test buys something with the app's own handler, which decides 
 
 test("what devvit.json doesn't ask for is refused, as in the emulator, where it's read as Devvit reads it", { skip }, async () => {
 	// Devvit's reading of devvit.json says `false` of whatever wasn't asked for. As written, it says nothing, and all is allowed.
-	const strict = createTestPlatform(devvit, { devvitJson: { schema: "v1", name: "demo", permissions: { redis: false, realtime: true, reddit: { enable: true, asUser: [] } } } })
+	const strict = createTestPlatform(devvit, { devvitJson: { schema: "v1", name: "demo", permissions: { redis: false, media: false, realtime: true, reddit: { enable: true, asUser: [] } } } })
 	await strict.as().run(async () => {
-		await assert.rejects(() => devvit.redis.get("anything"), /This app uses Redis without asking for it\. Add "redis": true under "permissions" in devvit\.json/)
+		await assert.rejects(() => devvit.media.upload({ url: "https://i.redd.it/x.png", type: "image" }), /This app uses media uploads without asking for it\. Add "media": true under "permissions" in devvit\.json/)
 		await devvit.reddit.getCurrentSubreddit()
+		// Redis isn't held to it: Reddit gave an app that hadn't asked for it Redis all the same.
+		await devvit.redis.set("kept", "yes")
+		assert.equal(await devvit.redis.get("kept"), "yes")
 	})
-	assert.match(strict.world.log.at(-1)?.text ?? "", /uses Redis without asking for it/)
+	assert.ok(strict.world.log.some((entry) => /uses media uploads without asking for it/.test(entry.text)))
 	const loose = createTestPlatform(devvit, { devvitJson: { name: "demo" } })
 	await loose.as().run(() => devvit.redis.set("fine", "yes"))
 })
