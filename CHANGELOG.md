@@ -14,6 +14,10 @@ additions, a minor for anything a project has to change for.
 - **The app's server is told its port in `WEBBIT_PORT`**, as Reddit's runtime tells it. An app that starts its server
   only when that's set, so that its tests can import the file, never started here, and the emulator said it "never
   called createServer()". It's 3000, what Devvit's `getServerPort` says without it, unless the environment gives one.
+- **Every test starts at the time the seed left, as `setupTestPlatform` says.** A copy took the time the process's
+  one clock had got to, so after a test that moved it a day, every test after it was a day on too, and somebody
+  made "2 hours ago" was 26 hours old. Each platform keeps its own time now, and `clone()` starts a copy there. A
+  copy of a platform taken up from an old snapshot also keeps being behind the real time, where it lost it.
 
 ## 0.2.3
 

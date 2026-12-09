@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import path from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
+import { clock } from "../src/clock.ts"
 import { context, platform, setupTestPlatform, type TestRunner } from "../src/testing.ts"
 
 /**
@@ -121,4 +122,31 @@ test("a seed is made once, and every test starts from a copy of what it left, si
 	])
 	assert.equal(seeded, 1)
 	assert.equal(await platform.run(() => sdk.redis.get("count")), "0")
+})
+
+test("every test starts at the time the seed left, whatever the test before moved the clock to", async () => {
+	const hooks: ((runTest: () => Promise<unknown>) => Promise<unknown>)[] = []
+	const made = await setupTestPlatform(
+		{ aroundEach: (fn) => hooks.push(fn) },
+		{ root, granted: { blob: true }, users: [{ name: "alice" }, { name: "new_here", createdAt: "2 hours ago" }], seed: (seeding) => seeding.advance(3_600_000) },
+	)
+	const hoursOld = () => Math.round((Date.now() - platform.world.userNamed("new_here")!.createdAt) / 3_600_000)
+	try {
+		// The process has one clock, and a test moves it a day on.
+		await hooks[0]!(() => platform.advance(86_400_000))
+		assert.equal(clock.offset, 25 * 3_600_000)
+		// The next starts an hour on, where the seed left it, and somebody two hours old is three hours old again.
+		await hooks[0]!(async () => assert.equal(hoursOld(), 3))
+		// A copy of a copy starts where the copy had got to.
+		await hooks[0]!(async () => {
+			await platform.advance(3_600_000)
+			const own = platform.clone()
+			clock.reset()
+			own.clone()
+			assert.equal(clock.offset, 2 * 3_600_000)
+		})
+		assert.equal(made.world.feed().length, 0)
+	} finally {
+		clock.reset()
+	}
 })

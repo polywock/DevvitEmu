@@ -682,7 +682,18 @@ export function createTestPlatform(devvit: DevvitServer, options: TestPlatformOp
 		if (!made) acting.set(at, (made = createActing({ world: at.world, menuItems, forms, callInternal: (viewer, endpoint, body, as) => callServer(at, viewer, endpoint, body, { kind: as.kind, name: as.name ?? endpoint, cause: as.cause }) })))
 		return made
 	}
-	const advance = clockMover({ schedulers: () => [...places.values()].map((place) => place.scheduler), settled, note: (text) => livePlace().world.record("info", text) })
+	// The process has one clock, which every platform in it moves. So each keeps where it had got to itself, for a
+	// copy to start from: the next test's copy of the seed's platform starts where the seed left it, and not where the
+	// last test moved the clock to.
+	let time = clock.offset
+	const moveClock = clockMover({ schedulers: () => [...places.values()].map((place) => place.scheduler), settled, note: (text) => livePlace().world.record("info", text) })
+	const advance = async (ms: number) => {
+		try {
+			await moveClock(ms)
+		} finally {
+			time = clock.offset
+		}
+	}
 	const { emuAt } = seedApi<Place>({
 		appName,
 		reddit,
@@ -724,7 +735,7 @@ export function createTestPlatform(devvit: DevvitServer, options: TestPlatformOp
 		settings,
 		experiments,
 		live,
-		clock: clock.offset,
+		clock: time,
 	})
 	/** Makes the platform hold a copy of what `state` gave, made from another made with the same options. */
 	const load = (copied: ReturnType<typeof state>): void => {
@@ -741,9 +752,10 @@ export function createTestPlatform(devvit: DevvitServer, options: TestPlatformOp
 		fillInto(settings, copied.settings)
 		fillInto(experiments, copied.experiments)
 		fillInto(live, copied.live)
-		// The process has one clock: a copy starts at the time the platform it's a copy of had got to.
-		clock.reset()
-		if (copied.clock > 0) clock.advance(copied.clock)
+		// A copy starts at the time the platform it's a copy of had got to, which is behind the real time for one taken
+		// up from a snapshot saved a while ago.
+		clock.set(copied.clock)
+		time = copied.clock
 		builtFrom = ""
 	}
 
@@ -768,6 +780,7 @@ export function createTestPlatform(devvit: DevvitServer, options: TestPlatformOp
 		builtFrom = ""
 	}
 	takeUpSnapshot()
+	time = clock.offset
 	/** The settings a test has changed from what it was given, which a snapshot keeps, as the emulator keeps those saved from the shell. */
 	const changedFrom = (now: Record<string, unknown>, given: Record<string, unknown> | undefined) => Object.fromEntries(Object.entries(now).filter(([name, value]) => JSON.stringify(value) !== JSON.stringify(given?.[name])))
 	const snapshotNow = async (): Promise<string> => {
@@ -835,6 +848,7 @@ export function createTestPlatform(devvit: DevvitServer, options: TestPlatformOp
 			clock.reset()
 			builtFrom = ""
 			takeUpSnapshot()
+			time = clock.offset
 		},
 		/**
 		 * Everything the platform holds, as a snapshot's file, once what's been sent to the server is answered: every
