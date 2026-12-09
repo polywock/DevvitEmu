@@ -22,6 +22,13 @@ additions, a minor for anything a project has to change for.
   on Reddit, which lets it happen, but Reddit's review turns the app down for it. What in the page kept it is for its
   author to find. The expanded view's page has the scroll to itself, and nothing is said there.
 
+### Fixed
+
+- **Expanding to the page that's showing, with a query on it, loads it with the query.** Reddit tells pages apart by
+  their whole address: the same address keeps the page, and another, a different entry or the same with another
+  query, loads one of its own. The shell compared only the path, so it kept the page and the query was lost. Watched
+  on Reddit's site and its app on Android, with an entry added to the page's `devvit.entrypoints`, the address and query of its own.
+
 ## 0.2.2
 
 ### Added

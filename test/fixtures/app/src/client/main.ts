@@ -25,6 +25,16 @@ el("count-up").addEventListener("click", () => void api<{ count: number }>("/api
 el("expand").addEventListener("click", (event) => requestExpandedMode(event, "default"))
 // Devvit's types want an entry named. Its code doesn't, and an app written in JavaScript can leave it out.
 el("expand-plain").addEventListener("click", (event) => (requestExpandedMode as (event: MouseEvent) => void)(event))
+// The page's own address with a query on it, asked for under a name of its own: an app's way to open its expanded
+// view with something to read, which Reddit loads as a page of its own.
+el("expand-query").addEventListener("click", (event) => {
+	const devvit = (globalThis as any).devvit
+	const url = new URL(devvit.entrypoints.default)
+	url.searchParams.set("from", "query")
+	devvit.entrypoints["default?from=query"] = `${url}`
+	requestExpandedMode(event, "default?from=query")
+})
+el("query").textContent = new URLSearchParams(location.search).get("from") ?? ""
 el("collapse").addEventListener("click", (event) => exitExpandedMode(event))
 el("toast").addEventListener("click", () => showToast({ text: "Hello from the page", appearance: "success" }))
 el("visit").addEventListener("click", () => navigateTo(`https://www.reddit.com/r/${context.subredditName}/`))

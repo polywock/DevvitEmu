@@ -189,6 +189,16 @@ test("expanded mode opens at Reddit's size, and closes from either side", { skip
 	await gone(page.locator(".expanded"))
 	await sees(inline().locator("#mode"), "inline")
 	assert.equal(await inline().locator("#now").innerText(), now)
+
+	// The same page with a query on it is another address, which Reddit loads as a page of its own, query and all,
+	// and the page that was showing stays where it was.
+	await inline().locator("#expand-query").click()
+	await sees(expanded().locator("#query"), "query")
+	assert.equal(await expanded().locator("#now").innerText(), "")
+	assert.equal(await inline().locator("#query").innerText(), "")
+	await page.locator(".expanded").getByRole("button", { name: "Close" }).click()
+	await gone(page.locator(".expanded"))
+	assert.equal(await inline().locator("#now").innerText(), now)
 })
 
 test("with pages fresh, as on Android, every move loads the page again, with an empty sessionStorage", { skip }, async () => {

@@ -64,6 +64,11 @@ There's more, with the error each one throws, in [redis.md](redis.md).
   back as it was, knowing nothing of what happened meanwhile unless it looks again on `focus`. Only `localStorage`
   and the server carry over on all three. Try each with **Webview behavior** in the shell's General tab, and see
   "What a page keeps" in [shell.md](shell.md).
+- **The site keeps the page only for the same address.** `requestExpandedMode` sends the entry's address from
+  `devvit.entrypoints`, and Reddit's site moves the page that's showing only when that's its own address. Another
+  entry, or the same with a query, is loaded as a page of its own. So a page can open its expanded view with
+  something to read: add an entry there whose address has a query, and ask for it by name. It worked on the site and
+  on Android, and leans on Devvit's internals. Going back inline takes no address: Reddit brings back the page it had.
 - **In the feed, a scroll is the feed's.** A page in a post can catch the wheel or a swipe, and the browser lets it,
   but Reddit's review turns down an app whose post does: scrolling in a post is for the expanded view. (That's what
   the review holds apps to, not something recorded.) The easy way to catch it without meaning to is a box that fills

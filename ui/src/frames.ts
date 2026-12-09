@@ -157,16 +157,24 @@ export function reloadPost(holder: HTMLElement) {
 let opened = 0
 let warnedOfMoving = false
 
+/** A page's address as Reddit tells one from another: all of it, but for the token the SDK puts on a server's page. */
+const address = (src: string) => {
+	const url = new URL(src, location.href)
+	url.searchParams.delete("token")
+	url.hash = ""
+	return `${url}`
+}
+
 export function openExpanded(postId: string, { src, title, from, blank, device }: { src?: string; title?: string; from?: HTMLIFrameElement; blank?: boolean; device?: Expanded["device"] } = {}) {
 	closeExpanded()
 	const { data, way } = get()
 	const post = data?.posts.find((candidate) => candidate.id === postId)
 	if (!post) return
-	// Reddit's site keeps the page when it's the one showing that's to be expanded: the entry it was loaded from, or
-	// none named. What it does when another entry is asked for hasn't been watched yet, so that's a page loaded
-	// afresh here, as it is on the app.
+	// Reddit's site keeps the page when the address asked for is the one showing, its query and all: the entry it was
+	// loaded from, or none named. Another entry, or the same with another query, is a page loaded afresh, which is how
+	// a page has its expanded view opened with a query of its own (watched on Reddit's site and its app on Android).
 	const showing = from && frames.get(from)
-	const same = showing && (!src || new URL(src, location.href).pathname === new URL(showing.src, location.href).pathname)
+	const same = showing && (!src || address(src) === address(showing.src))
 	const home = way === "kept" && same ? (from.closest(".frame") as HTMLElement | null) : null
 	// A frame moved in the page the ordinary way is loaded again. Only a browser with moveBefore can keep it.
 	const keeps = home !== null && typeof home.moveBefore === "function"
