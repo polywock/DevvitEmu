@@ -3,6 +3,13 @@
 What changed in each release, newest first. Versions before 1.0 follow the README's rule: a patch for fixes and
 additions, a minor for anything a project has to change for.
 
+## Unreleased
+
+### Changed
+
+- **Somebody's picture opens the same menu as their name**, on a post in the feed and on a comment, where it opened
+  the post. On a post's own page, the subreddit's name and icon go back to its feed, as on Reddit.
+
 ## 0.3.1
 
 ### Fixed

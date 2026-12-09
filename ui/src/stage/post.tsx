@@ -1,5 +1,4 @@
 import { ArrowBigDown, ArrowBigUp, ArrowLeft, Bot, Braces, Ellipsis, ExternalLink, Flag, Gamepad2, Lock, Maximize2, MessageCircle, Pin, RotateCw, Trash2 } from "lucide-react"
-import { Avatar } from "@/components/avatar"
 import { useLayoutEffect, useRef } from "react"
 import { editItems, go, markItems, runMenuItem, showContent } from "@/actions"
 import { Json } from "@/components/json"
@@ -136,16 +135,21 @@ export function PostCard({ post, s, single }: { post: Post; s: Shell; single?: b
 						</button>
 					</StandardTooltip>
 				)}
-				{single && <SubredditIcon name={data.subreddit.name} className="is-small" />}
+				{single && (
+					<button type="button" className="sub-link" aria-label={`r/${data.subreddit.name}`} onClick={() => go(feedOf(shownSubreddit()))}>
+						<SubredditIcon name={data.subreddit.name} className="is-small" />
+					</button>
+				)}
 				<span className="post-credit">
-					{single ? (
+					{single && (
 						<span className="post-where">
-							<strong>r/{data.subreddit.name}</strong> • {ago(post.createdAt)}
+							<button type="button" className="sub-link" onClick={() => go(feedOf(shownSubreddit()))}>
+								r/{data.subreddit.name}
+							</button>{" "}
+							• {ago(post.createdAt)}
 						</span>
-					) : (
-						<Avatar name={post.author} />
 					)}
-					<Author id={post.authorId} name={post.author} prefixed />
+					<Author id={post.authorId} name={post.author} prefixed avatar={single ? undefined : ""} />
 					<Distinguished how={post.distinguished} />
 					{/* Reddit's feed gives a post's author without their flair, which their post's own page and their comments have. */}
 					{single && <FlairChip flair={data.userFlair[post.authorId]} title="User flair" />}

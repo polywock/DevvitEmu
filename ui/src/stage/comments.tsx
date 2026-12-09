@@ -1,5 +1,4 @@
 import { ArrowBigDown, ArrowBigUp, Bot, ChevronDown, Ellipsis, Flag, Lock, MessageCircle, MinusCircle, Pin, PlusCircle, Trash2 } from "lucide-react"
-import { Avatar } from "@/components/avatar"
 import { useRef, useState } from "react"
 import { editItems, runMenuItem } from "@/actions"
 import { StandardTooltip } from "@/components/standard-tooltip"
@@ -90,14 +89,12 @@ function CommentView({ comment, thread }: { comment: Comment; thread: Thread }) 
 	return (
 		<div className="comment" data-id={comment.id} data-folded={folded || undefined}>
 			<div className="post-meta comment-head">
-				{folded ? (
+				{folded && (
 					<button type="button" className="comment-fold" aria-label="Expand comment" onClick={() => setFolded(false)}>
 						<PlusCircle />
 					</button>
-				) : (
-					<Avatar name={comment.author} className="is-comment" />
 				)}
-				<Author id={comment.authorId} name={comment.author} />
+				<Author id={comment.authorId} name={comment.author} avatar={folded ? undefined : "is-comment"} />
 				{comment.authorId === post.authorId && <span className="badge-op">OP</span>}
 				<Distinguished how={comment.distinguished} />
 				<span>•</span>

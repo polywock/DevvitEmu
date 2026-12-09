@@ -26,7 +26,7 @@ export function Distinguished({ how }: { how: string }) {
  * Whoever wrote something, by their name alone, as Reddit gives it in a subreddit. Their name opens what can be done
  * about them, where there's anything. The app's own account is marked as one, as Reddit marks it.
  */
-export function Author({ id, name, prefixed }: { id: string; name: string; /** Said as `u/name`, as a post in a subreddit's feed has it. A comment has the name alone. */ prefixed?: boolean }) {
+export function Author({ id, name, prefixed, avatar }: { id: string; name: string; /** Said as `u/name`, as a post in a subreddit's feed has it. A comment has the name alone. */ prefixed?: boolean; /** Their picture before their name, as the avatar's class: it opens the same menu, as it does on Reddit. */ avatar?: string }) {
 	const shown = prefixed ? `u/${name}` : name
 	// Drawn again when who's viewing or who's banned changes, since what's in the menu follows from both.
 	const { data } = useShell()
@@ -36,7 +36,8 @@ export function Author({ id, name, prefixed }: { id: string; name: string; /** S
 			<Menu
 				align="start"
 				trigger={
-					<button type="button" className="author">
+					<button type="button" className={cn("author", avatar !== undefined && "has-avatar")}>
+						{avatar !== undefined && <Avatar name={name} className={avatar} />}
 						{shown}
 					</button>
 				}

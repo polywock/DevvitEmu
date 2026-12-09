@@ -1454,6 +1454,24 @@ img.sub-icon {
 .author[aria-expanded="true"] {
 	color: var(--link);
 }
+/* Their picture is part of what opens it, with the gap the credit bar puts between them. */
+.author.has-avatar {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+/* The subreddit, on a post's own page, goes back to its feed. */
+.sub-link {
+	display: inline-flex;
+	color: var(--text);
+	font-weight: 700;
+}
+.sub-link:hover {
+	text-decoration: underline;
+}
+.post-meta .sub-link:has(.sub-icon):hover {
+	text-decoration: none;
+}
 /* A round button with only an icon in it: a post's dots, and a moderator's approve, remove and shield. */
 .icon-button {
 	display: grid;
@@ -1497,9 +1515,6 @@ img.sub-icon {
 .post-where {
 	flex-basis: 100%;
 	color: var(--muted);
-}
-.post-where strong {
-	color: var(--text);
 }
 .post-meta.is-single .author {
 	color: var(--muted);
