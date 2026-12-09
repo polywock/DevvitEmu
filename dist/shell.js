@@ -224,7 +224,8 @@ export function createShell(p) {
             createdAt: post.createdAt,
             kind: post.kind,
             body: post.kind === "custom" ? richtextToText(post.body) : post.body,
-            rich: post.kind === "self" ? drawn(post) : undefined,
+            // A link can have a body too, drawn under it as Reddit does.
+            rich: post.kind === "self" || (post.kind === "link" && post.body) ? drawn(post) : undefined,
             link: post.link,
             entry: post.entry,
             height: postHeight(post),

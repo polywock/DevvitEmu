@@ -245,8 +245,6 @@ export function createFacts(where) {
             const title = String(input.title ?? "");
             if (!title.trim())
                 throw new Error("createPost: a post needs a title");
-            if (input.text !== undefined && input.link !== undefined)
-                throw new Error("createPost: a post is text or a link, not both. Leave one out.");
             if (input.link !== undefined && !/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(input.link))
                 throw new Error(`createPost: "${input.link}" isn't a link Reddit would take: it starts with https:// and has a site in it`);
             const custom = input.postData !== undefined || input.entry !== undefined || input.heightPixels !== undefined || input.adPayload !== undefined;
@@ -265,7 +263,7 @@ export function createFacts(where) {
                 ...(input.id !== undefined ? { id: (input.id.startsWith("t3_") ? input.id : `t3_${input.id}`) } : {}),
                 title,
                 author: personIn(world, author),
-                ...(input.link !== undefined ? { kind: "link", link: input.link } : input.text !== undefined || !world.app ? { kind: "self", body: input.text ?? "" } : {}),
+                ...(input.link !== undefined ? { kind: "link", link: input.link, body: input.text ?? "" } : input.text !== undefined || !world.app ? { kind: "self", body: input.text ?? "" } : {}),
                 ...(input.postData !== undefined ? { postData: input.postData } : {}),
                 ...(input.entry !== undefined ? { entry: input.entry } : {}),
                 ...(input.heightPixels ? { styles: { heightPixels: input.heightPixels } } : {}),

@@ -5,7 +5,13 @@ import { notEmulated } from "./plugins/reddit.js";
 import { called } from "./runs.js";
 import { waitFor } from "./latency.js";
 const IMMERSIVE_MODE = { inline: 1, expanded: 2 };
-const CLIENT_SHREDDIT = 3;
+/** Reddit's site, and its apps, as a frame names them to Devvit's page script, which gives the apps' to `context.client`. */
+const CLIENT = { SITE: 3, ANDROID: 1, IOS: 2 };
+/**
+ * The version an app names itself with. Only its shape was recorded: these are a recent release's numbers, later than
+ * 2026.05, before which Devvit's page script takes Android to be unable to act as its user.
+ */
+const NATIVE_VERSION = { yyyy: 2026, release: 49, number: 0, attempt: 0 };
 const CONSENT_GRANTED = 2;
 const CONSENT_NOT_ASKED = 0;
 const base64Json = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -153,7 +159,9 @@ export function applyContext(req, headers) {
 export function bridgeContext(world, viewer, options) {
     const token = tokenFor(world, viewer);
     return {
-        client: CLIENT_SHREDDIT,
+        // Reddit's site, unless the shell is being one of its apps, which say which they are and their version.
+        client: CLIENT[options.client ?? "SITE"],
+        ...(options.client ? { nativeVersion: NATIVE_VERSION } : {}),
         signedRequestContext: token,
         webbitToken: token,
         postData: viewer.post ? { developerData: viewer.post.postData } : undefined,

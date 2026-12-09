@@ -67,6 +67,7 @@ export declare function bridgeContext(world: World, viewer: Viewer, options: {
     share?: string | undefined;
     experiments?: Record<string, string> | undefined;
     ad?: boolean;
+    client?: "ANDROID" | "IOS" | undefined;
 }): object;
 type Service = Record<string, unknown>;
 /** Reads the metadata of the request Devvit is handling just now, from the SDK's own `context`. None outside a request. */
