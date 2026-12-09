@@ -1,8 +1,8 @@
 {
 	"about": "What Reddit answered for each case in test/cases, in the settings suite, run from the probe app in a playtest. `npm run record` writes this file.",
-	"recorded": "2026-12-05",
-	"devvit": "0.15.6",
-	"appVersion": "0.0.1.76",
+	"recorded": "2026-12-09",
+	"devvit": "0.15.7",
+	"appVersion": "0.0.1.152",
 	"answers": {
 		"a subreddit's settings, as they're found": "{\"settings\":{\"acceptFollowers\":true,\"allOriginalContent\":false,\"allowChatPostCreation\":false,\"allowDiscovery\":true,\"allowGalleries\":true,\"allowImages\":true,\"allowPolls\":true,\"allowPredictionContributors\":false,\"allowPredictions\":false,\"allowPredictionsTournament\":false,\"allowTalks\":false,\"allowVideoGifs\":true,\"allowVideos\":false,\"allowedMediaInComments\":[\"giphy\",\"static\",\"animated\",\"expression\",\"video\"],\"allowedPostType\":\"any\",\"bannerBackgroundColor\":\"\",\"bannerBackgroundImage\":\"https://styles.redditmedia.com/<subreddit id>/styles/bannerBackgroundImage_3fip814ipf9h1.png?width=4000&s=4834890a472aa641a1bb6c3075f43efc6a850cc1\",\"bannerImage\":\"\",\"chatPostEnabled\":false,\"collectionsEnabled\":false,\"communityIcon\":\"https://styles.redditmedia.com/<subreddit id>/styles/communityIcon_qjs7514ipf9h1.png?width=256&s=7427c37965f5e22afc0be9a908e9522b6c036214\",\"crosspostable\":true,\"emojisEnabled\":false,\"eventPostsEnabled\":false,\"headerTitle\":\"\",\"keyColor\":\"\",\"linkFlairEnabled\":false,\"mobileBannerImage\":\"https://styles.redditmedia.com/<subreddit id>/styles/mobileBannerImage_7ed7814ipf9h1.png\",\"originalContentTagEnabled\":false,\"postFlairs\":{\"enabled\":false,\"usersCanAssign\":false},\"primaryColor\":\"#5B3FFF\",\"restrictCommenting\":false,\"restrictPosting\":true,\"shouldArchivePosts\":false,\"spoilersEnabled\":true,\"url\":\"https://www.reddit.com/r/<subreddit>/\",\"userFlairs\":{\"enabled\":true,\"userFlairBackgroundColor\":\"<undefined>\",\"userFlairTextColor\":\"<undefined>\",\"usersCanAssign\":false},\"wikiEnabled\":true},\"title\":\"<a string>\",\"type\":\"private\"}",
 		"a kind of subreddit there isn't": "{\"changed\":\"REFUSED 2 UNKNOWN: Errors: / INVALID_OPTION: that option is not valid: type\",\"read back, the same as before\":true}",

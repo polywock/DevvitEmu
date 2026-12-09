@@ -226,7 +226,9 @@ await setupTestPlatform(vitest, { ...base, entry: () => import("../src/server/in
 - **So is the clock.** `Date` is the process's, and `advance` moves it for every platform. A test's copy starts at
   the time the seed left, so a test that moves the clock shouldn't run beside others with `test.concurrent`.
 - **Limits and permissions are enforced**, as in the emulator, from `devvit.json` as Devvit reads it, `asUser`
-  scopes and `hideUserFromContext` included. `fetch` isn't checked: it goes to the network unless the test stubs it.
+  scopes and `hideUserFromContext` included. `fetch` isn't checked: it goes to the network unless the test stubs it,
+  or the base's `sites` answers for the site. What the app's server sends while it's handling a trigger, a task or a
+  page's request is in `platform.fetched()`.
 - **Redis answers as Reddit's does** ([redis.md](redis.md)): a missing key is `undefined`, and a lost transaction
   throws. SDK methods need their `this` (don't pull `redis.get` off into a variable), and a call about a post or
   comment needs one that exists.

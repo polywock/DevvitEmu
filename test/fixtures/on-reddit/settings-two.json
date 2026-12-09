@@ -1,8 +1,8 @@
 {
 	"about": "What Reddit answered for each case in test/cases, in the settings-two suite, run from the probe app in a playtest. `npm run record` writes this file.",
-	"recorded": "2026-12-05",
-	"devvit": "0.15.6",
-	"appVersion": "0.0.1.76",
+	"recorded": "2026-12-09",
+	"devvit": "0.15.7",
+	"appVersion": "0.0.1.152",
 	"answers": {
 		"one more setting changed: allowGalleries": "\"<undefined>\"",
 		"one more setting changed: spoilersEnabled": "\"<undefined>\"",

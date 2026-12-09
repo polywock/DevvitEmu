@@ -194,6 +194,20 @@ const cases: Record<string, Case> = {
 		const known = await setting(sdk)
 		return { "by name": shown(await sdk.reddit.getUserByUsername(app.username), known), "by id": shown(await sdk.reddit.getUserById(app.id), known) }
 	},
+	// Apps name it: a task with nobody behind it acting as AutoModerator, a rule passing over its comments.
+	"AutoModerator": async (sdk) => {
+		const known = await setting(sdk)
+		return asked(async () => {
+			const user = await sdk.reddit.getUserByUsername("AutoModerator")
+			const { linkKarma, commentKarma, ...rest } = user.toJSON()
+			const mods = await sdk.reddit.getModerators({ subredditName: sdk.context.subredditName, username: "AutoModerator" }).all()
+			return {
+				"by name": { ...(plain(rest, known) as object), linkKarma: kinds(linkKarma), commentKarma: kinds(commentKarma), "has karma": linkKarma + commentKarma > 0 },
+				"by its id": (await sdk.reddit.getUserById(user.id))?.username,
+				"a moderator here": mods.length > 0,
+			}
+		}, known)
+	},
 	"a user who isn't there": async (sdk) => ({ "by name": await asked(() => sdk.reddit.getUserByUsername("probe_of_no_such_user_x9q7")), "by id": await asked(() => sdk.reddit.getUserById("t2_zzzzzzzzzzz")) }),
 	"the subreddit": async (sdk) => {
 		const { settings, ...rest } = (await sdk.reddit.getCurrentSubreddit()).toJSON()

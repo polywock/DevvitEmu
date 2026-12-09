@@ -18,12 +18,115 @@ pretends to be Reddit.
 4. **Move the tests** from `vi.mock("@devvit/web/server", …)` to the test platform, set up once in a setup file. See
    [testing.md](testing.md). Tests of code that never touches Reddit, which mocked the SDK only so the file would
    import, need nothing but the mock taken out: the mock of `@devvit/web/server`, of any library built on it, and a
-   `globalThis.devvit = { config: {} }` put there for the same reason.
+   `globalThis.devvit = { config: {} }` put there for the same reason. Tests that posted made-up trigger bodies at the
+   app's routes do what sets the trigger off instead: see "A mod tool" below.
 
 Expect a few tests to change: a missing Redis key is `undefined`, SDK methods need their `this`, a call about a post
 needs one that exists (`platform.createPost`), scans come a page at a time, a lost transaction throws, and
 `post.delete()` is refused for a post the app didn't write. The app may also fail where the mock was more lenient
 than Reddit, as [rules.md](rules.md) lists. Those failures are real.
+
+## A mod tool
+
+What came up moving published mod tools over, apps that act on triggers by rules about who wrote something, in the
+order a move meets it.
+
+**An entry that starts its own server.** Reddit's templates make and start the server in `src/server/index.ts` and
+export nothing. Leave it as it is: the emulator loads it, and the test platform takes it as `entry`, which catches
+the server it starts. See "Triggers and tasks" in [testing.md](testing.md).
+
+```ts
+await setupTestPlatform(vitest, { ...base, entry: () => import("../src/server/index") })
+```
+
+**Tests that post trigger JSON at the app's routes.** A test that writes an `onCommentSubmit` body by hand and posts
+it at `/internal/triggers/...` checks the app against a guess of what Reddit sends. Do what sets the trigger off
+instead, and Reddit's own event is sent, with the author as Reddit has them, and whatever the app does in answer
+sends its own triggers in turn:
+
+```ts
+const comment = await platform.as("fresh_acct").comment(thread, "First!")
+expect(platform.world.comment(comment.id)?.removed).toBe(true)
+```
+
+**The people the rules weigh** go in the base, with what the rules read of them, so the shell and the tests have the
+same people. A test changes one partway through. A deleted, suspended or shadowbanned account is in "People" in
+[config.md](config.md).
+
+```ts
+users: [
+	{ name: "mod_mia", moderator: true },
+	{ name: "regular", createdAt: "2 years ago", linkKarma: 3000, commentKarma: 800 },
+	{ name: "fresh_acct", createdAt: "2 days ago", linkKarma: 1, commentKarma: 2 },
+],
+```
+
+```ts
+platform.user("fresh_acct").update({ createdAt: "8 days ago", commentKarma: 50 })
+```
+
+**The rules themselves** are seeded where the app reads them from:
+
+- A setting: the base's `settings`.
+- A wiki page: `emu.writeWiki(page, text)` in `beforeInstall`, so `onAppInstall` finds it.
+- Redis, written by the app's dashboard or a menu item's form: through that route, as a moderator, in the seed.
+  Writing the keys by hand skips the app's own checks of them, and drifts from what it saves. Make the seed fail
+  when the app turns them down, or every test runs with no rules and passes for the wrong reason:
+
+  ```ts
+  const saved = await emu.as("mod_mia").post("/api/config", { files: RULES })
+  if (!saved.success) throw new Error(`The rules weren't saved: ${JSON.stringify(saved)}`)
+  ```
+
+A flair template the app names by id is made in `beforeInstall` with `emu.createFlairTemplate({ id, text })`. An
+app that keeps something for every subreddit in `redis.global` needs `granted: { globalRedis: true }`, and one that
+checks it's running as its own account needs `appUserId`.
+
+**What the app does comes back to it.** Its removals, replies and flair send their triggers, as on Reddit. A handler
+that doesn't pass over the app's own doing answers itself, and the tenth time in a row the emulator stops sending it
+and says so. Compare the author with `(await reddit.getAppUser()).id` and leave the app's own alone.
+
+**Work done later.** A reply queued and posted by a job, a digest on a cron line: nothing comes due until the clock
+moves, in a flow or on the test platform. `until` moves it a minute at a time until it's done. A `setTimeout` in the
+app waits in real time, whatever the clock says.
+
+```ts
+await emu.until(() => emu.modmail().some((one) => one.subject === "Daily digest"), { within: 2 * 60 * 60_000, about: "yaml-runner" })
+```
+
+**Alerts to Discord or Slack.** Without a stand-in, a test posts to the real channel. Answer for the site in the
+base's `sites`, and read what was sent with `fetched`. See "The server's `fetch`" in [rules.md](rules.md).
+
+```ts
+sites: { "discord.com": () => new Response(null, { status: 204 }) },
+```
+
+```ts
+expect(JSON.parse(emu.fetched("discord.com")[0]!.body!).content).toContain("u/regular")
+```
+
+**Reading what the app did.** In a flow, `emulator.emu` has it: `post(id)`, with `removed`, `locked`, `flair` and
+`modReports`, `comments(on?)`, `banned()`, `modmail()` and `fetched()`. On the test platform, `platform.world` has
+the rest, mod notes and the moderation log among it. `/__emu/state` is the shell's, and not to build tests on.
+
+**When nothing happened and nothing failed.** A mod tool catches each action's error and logs it, so that one
+refused action doesn't stop the rest. Then the run answers 200, Activity has no error, and a test that waited with
+`until` only runs out. Name what to ask about with `about`, and the error says why: what the app said in each run,
+its `console.error` among it, and the call that failed. Or ask `emu.why(...)` yourself. A last test that only checks
+Activity for errors misses these. Check what the app said too:
+
+```ts
+expect(emu.runs().flatMap((run) => run.said).filter((line) => line.level === "error")).toEqual([])
+```
+
+u/AutoModerator is there, as on Reddit, for an app that names it: as who a task with nobody behind it is by, or as
+an author to pass over.
+
+**Flows and unit tests apart.** Tests that start the emulator and tests on the test platform each need a process of
+their own, so they go in separate Vitest projects, or separate configs: `emu/**/*.test.ts` for the flows, and
+`*.platform.test.ts` excluded from them, say. A flows file starts the emulator in `beforeAll`, closes it in
+`afterAll`, and its tests run in order, each from where the last left Reddit. Each test on the test platform starts
+from the seed. See "Unit tests" in the skill's guide, and [testing.md](testing.md).
 
 ## From `@devvit/test`
 

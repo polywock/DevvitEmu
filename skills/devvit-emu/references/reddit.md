@@ -51,6 +51,10 @@ There's more, with the error each one throws, in [redis.md](redis.md).
 - **A link can have a body.** `submitPost` with a `url` takes `text` or `richtext` too, which Devvit's types allow
   from 0.15.8. It reads back as a text post's does, `bodyHtml` included, and can be edited the same way. Without
   one, a link's `body` is empty and its `bodyHtml` undefined.
+- **u/AutoModerator is always there**, as on Reddit, whoever the config names: `t2_6l4z3`, years old, with karma,
+  and a moderator nowhere unless a config says `{ name: "AutoModerator", moderator: true }`, which is the same
+  account. Apps name it: the author of a task with nobody behind it, a comment to pass over. Writing it modmail
+  works, as on Reddit.
 - **A deleted post can still be read**, and only its `[deleted]` author says it's gone. This and the rest of what
   `reddit` hands back are in [emulated.md](emulated.md).
 
@@ -85,7 +89,7 @@ There's more, with the error each one throws, in [redis.md](redis.md).
 
 ## How long things take
 
-Everything here answers in well under a millisecond. On Reddit, found by the probe asking one thing after another
+Everything here answers in well under a millisecond. On Reddit, found by an app asking one thing after another
 (the middle of each, with Devvit 0.15.6):
 
 | | |

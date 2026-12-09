@@ -15,8 +15,8 @@ import type { Blob } from "./plugins/blob.ts"
 import type { orderSent } from "./plugins/payments.ts"
 import { clockMover, type Job } from "./plugins/platform.ts"
 import { createRedis, type Metadata } from "./plugins/redis.ts"
-import { captureAppServer, contextHeaders, headersFor, installPlatform, nativeFetch, requestMetadataOf, type Viewer } from "./runtime.ts"
-import { beginRun, during, endRun, explain, hearConsole, keysUsed, looping, outside, runNow, type Run, type RunKind } from "./runs.ts"
+import { captureAppServer, contextHeaders, headersFor, installPlatform, nativeFetch, requestMetadataOf, sendFetch, type Sites, type Viewer } from "./runtime.ts"
+import { beginRun, during, endRun, explain, hearConsole, keysUsed, looping, outside, runNow, type Run, type RunKind, type Runs } from "./runs.ts"
 import { defaultUserIn, seedApi, userIn } from "./seed.ts"
 import { readSnapshot, takeUp, withoutSecrets, writeSnapshot } from "./snapshot.ts"
 import { takeAnswer, triggerBody, triggersOf, type Answer } from "./triggers.ts"
@@ -98,6 +98,12 @@ export type TestPlatformOptions = {
 	experiments?: Record<string, string>
 	/** Reddit's limits, which the platform holds the code under test to. Give the ones to change, or `false` for none. */
 	limits?: false | Partial<Limits>
+	/**
+	 * What answers the code under test in place of a site it fetches from, by the site's name: `{ "discord.com": () =>
+	 * new Response(null, { status: 204 }) }`. A name covers the names under it. What's sent while the platform has
+	 * the app's server running, to these or anywhere else, is in `platform.fetched()`.
+	 */
+	sites?: Sites
 	/**
 	 * Whether this version of the app has passed Reddit's review. Until it has, its notifications reach only its owner,
 	 * and it can't badge a post in the games drawer. Defaults to `false`.
@@ -196,6 +202,8 @@ type Runtime = {
 	asUserScopes: number[]
 	settings: { app: unknown[]; installation: unknown[] }
 	blob: () => Blob
+	sites: Sites | undefined
+	runs: Runs
 }
 /** The Devvit where the tests are run from, for a snapshot to say which it was saved on. */
 const devvitVersionHere = (): string | undefined => {
@@ -233,19 +241,19 @@ function register(runtime: Runtime): string {
 		asUserScopes: () => runtimeNow().asUserScopes,
 		settings: () => runtimeNow().settings,
 	})
-	answerBlob()
+	answerFetch()
 	return id
 }
 
 /**
  * `@devvit/blob` reaches its storage with `fetch`, so the blob storage of the platform the request is for answers the
- * requests made of its bucket. Everything else goes to whatever `fetch` was there, and a test that replaces `fetch`
- * replaces this too.
+ * requests made of its bucket, and its `sites` the requests made of theirs. Everything else goes to whatever `fetch`
+ * was there, and a test that replaces `fetch` replaces this too. What the app sends in a run is noted on it.
  */
-let answeringBlob = false
-function answerBlob(): void {
-	if (answeringBlob) return
-	answeringBlob = true
+let answeringFetch = false
+function answerFetch(): void {
+	if (answeringFetch) return
+	answeringFetch = true
 	const passOn = globalThis.fetch
 	globalThis.fetch = ((input: Parameters<typeof fetch>[0], init?: RequestInit) => {
 		const request = input instanceof Request ? input : undefined
@@ -255,8 +263,11 @@ function answerBlob(): void {
 		} catch {
 			// Not a URL: whatever fetch was there can say so.
 		}
-		const blob = newest && runtimeNow().blob()
-		return url && blob?.owns(url) ? blob.answer(request ?? new Request(input, init)) : passOn(input, init)
+		const runtime = newest && runtimeNow()
+		const blob = runtime?.blob()
+		if (!url || !runtime) return passOn(input, init)
+		if (blob?.owns(url)) return blob.answer(request ?? new Request(input, init))
+		return sendFetch(runtime.runs, runtime.sites, input, init, { send: () => passOn(input, init) })
 	}) as typeof fetch
 }
 
@@ -285,7 +296,7 @@ const servedOn = (): Promise<number> =>
 	}))
 
 /** What `createTestPlatform` takes, for refusing what it doesn't. */
-const TEST_KEYS = everyKey<TestPlatformOptions>()(["appName", "subreddit", "subreddits", "subredditType", "elsewhere", "users", "appUserId", "settings", "experiments", "limits", "approved", "granted", "quiet", "from", "devvitJson", "server"])
+const TEST_KEYS = everyKey<TestPlatformOptions>()(["appName", "subreddit", "subreddits", "subredditType", "elsewhere", "users", "appUserId", "settings", "experiments", "limits", "approved", "granted", "sites", "quiet", "from", "devvitJson", "server"])
 
 export function createTestPlatform(devvit: DevvitServer, options: TestPlatformOptions = {}) {
 	refuseUnknownKeys(options, TEST_KEYS, "The test platform's options")
@@ -544,6 +555,8 @@ export function createTestPlatform(devvit: DevvitServer, options: TestPlatformOp
 		asUserScopes,
 		settings: { app: settingsAsHeld(json, "global"), installation: settingsAsHeld(json, "subreddit") },
 		blob: () => placeOfRequest().blob,
+		sites: options.sites,
+		runs: reddit.runs,
 	}
 	const id = register(runtime)
 	/** A request's headers, with whose it is: this platform's. */

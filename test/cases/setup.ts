@@ -406,6 +406,19 @@ const modmail: Record<string, Case> = {
 			}
 		}, known)
 	},
+	// What an app that writes to whoever a task is "by" ends up asking, when it calls that AutoModerator.
+	"a conversation with AutoModerator as the one written to": async (sdk, key) => {
+		const known: Known = [[key, "key"], ...(await setting(sdk))]
+		return asked(async () => {
+			const made = await sdk.reddit.modMail.createConversation({ subredditName: sdk.context.subredditName, subject: `A probe's letter ${key}`, body: "Written to AutoModerator.", to: "AutoModerator" })
+			const id = made.conversation?.id as string
+			// A conversation with somebody outside the moderators has a first message in Reddit's chat, named anew each time.
+			const legacy = made.conversation?.legacyFirstMessageId as string | undefined
+			// The chat message's id first, since the emulator makes one up out of the conversation's.
+			const more: Known = [...(legacy ? ([[legacy, "chat message"]] as Known) : []), [id, "conversation"], ...known]
+			return { made: mail(made, more), archived: await asked(async () => (await sdk.reddit.modMail.archiveConversation(id), "done"), more) }
+		}, known)
+	},
 	"conversations, as they're listed": withDiscussion(async (id, known, sdk) => {
 		const list = (params: object) =>
 			asked(async () => {

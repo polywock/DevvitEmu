@@ -69,7 +69,7 @@ Failed to POST to Node.js server endpoint /internal/menu/new; server responded w
   comes due.
 - `scheduler.listJobs()` lists `devvit.json`'s own cron tasks beside the jobs the app started. Code that cancels
   everything it lists cancels those too.
-- **A job that runs every minute runs once a minute, but not as the minute begins.** Reddit ran the probe's at
+- **A job that runs every minute runs once a minute, but not as the minute begins.** Reddit ran one at
   about second 37 of each minute, in two recordings, where the emulator runs one at second 0. One started at second 28
   didn't run at second 37 of that minute, and first ran a minute later. Don't count on a cron task running on the
   minute. A six-field line, `*/10 * * * * *`, ran on the tens, within a second, and missed a few runs once.
@@ -93,9 +93,8 @@ This app uses realtime without asking for it. Add "realtime": true under "permis
 ```
 
 Redis isn't one of them. Devvit's reading of `devvit.json` says an app with no post and no menu hasn't asked for it,
-unless it says `"redis": true`, and Reddit gave such an app Redis all the same: the probe, uploaded with neither and
-only `"reddit": true` under its permissions, set a key and read it back (the `unasked` suite). Automod Neo is published
-so.
+unless it says `"redis": true`, and Reddit gave such an app Redis all the same: one uploaded with neither, and only
+`"reddit": true` under its permissions, set a key and read it back.
 
 ## The server's `fetch`
 
@@ -127,6 +126,26 @@ the project's build tools do.
 
 One thing is allowed here that Reddit refuses: `localhost` and `127.0.0.1`, so a local service can stand in for a
 real one while the app is being written.
+
+What gets through goes to the site itself, from the emulator and from tests alike, unless the config's `sites` has
+something answer for it. That's for a mod tool's alerts to Discord or Slack, or an API a test shouldn't call:
+
+```ts
+// devvit-emu.base.ts
+export default defineBase({
+	users: [/* ... */],
+	sites: { "discord.com": () => new Response(null, { status: 204 }) },
+})
+```
+
+```ts
+const [alert] = emu.fetched("discord.com")
+expect(JSON.parse(alert.body).content).toContain("Removed a shortened link")
+```
+
+A name covers the names under it, so `discord.com` answers for `ptb.discord.com` too. Reddit's rules come first: a
+site `devvit.json` doesn't let the app fetch from is refused whatever `sites` says. Every request the app's server
+sends, answered by `sites` or by the site, or refused, is kept with the run it was sent in, and `emu.why` lists it.
 
 ## What a page may load and run
 

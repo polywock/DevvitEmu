@@ -208,6 +208,7 @@ see "A page" in reddit.md.
 | --- | --- |
 | `This app uses <service> without asking for it. Add "<name>": true under "permissions" in devvit.json` | Add that permission to `devvit.json`. Reddit would refuse the call too. |
 | `7 PERMISSION_DENIED: HTTP request to domain: <host> is not allowed` | Add the host to `permissions.http.domains` in `devvit.json`. Reddit reviews each one when the app is uploaded. |
+| `sites["…"] answered nothing, where it has to answer the request with a Response` | A stand-in in the config's `sites` returned nothing. Return what the site would: `new Response(null, { status: 204 })`. |
 | `2 UNKNOWN: HTTP request to domain: www.reddit.com is not allowed` | Reddit doesn't let an app fetch reddit.com. Use `reddit` from `@devvit/web/server`. |
 | `Fetch access is only allowed for https URLs` | Use https. |
 | `ValidationErrors([(Reason="Comment cannot be empty", …)])`, `Errors: TOO_LONG: Post title cannot exceed 300 characters` | Reddit's own refusal of a comment or a title. Check the length before sending it. |
@@ -292,4 +293,4 @@ To move a file over, see "From `@devvit/test`" in [references/migrating.md](refe
 - [references/testing.md](references/testing.md): the test platform.
 - [references/snapshots.md](references/snapshots.md): saving everything to a file, and starting a new version from it.
 - [references/migrating.md](references/migrating.md): moving a project's tests over, from its own `@devvit/web` mock or
-  from `@devvit/test`.
+  from `@devvit/test`, and what a mod tool runs into on the way.

@@ -870,6 +870,8 @@ export async function startEmulator(options: StartOptions = {}) {
 		return undefined
 	}
 	const fetchRules = watchServerFetch({
+		sites: () => config.sites,
+		runs: reddit.runs,
 		enabled: appConfig.permissions?.http?.enable as boolean | undefined,
 		domains: (appConfig.permissions?.http?.domains ?? []) as string[],
 		get seconds() {

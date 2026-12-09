@@ -3,4 +3,6 @@
 export default {
 	port: 5942,
 	cron: false,
+	// The subreddit given to be changed has AutoModerator among its moderators, as one does once its rules are set.
+	users: [{ name: "dev_mod", moderator: true }, { name: "dev_user" }, { name: "AutoModerator", moderator: true }],
 }

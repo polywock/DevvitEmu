@@ -1091,6 +1091,49 @@ test("somebody writes in modmail from a test, a moderator answers, and the code 
 	await assert.rejects(() => p.writeModmail({ from: "carol", conversation: id, body: "Me too" }), /u\/carol is neither/)
 })
 
+test("AutoModerator is on every Reddit, as it is on Reddit, and can be written to", { skip }, async () => {
+	const p = createTestPlatform(devvit, { appName: "demo", users: [{ name: "alice", moderator: true }] })
+	await p.as("alice").run(async () => {
+		const automod = await devvit.reddit.getUserByUsername("AutoModerator")
+		assert.deepEqual([automod.id, automod.username, (await devvit.reddit.getUserById("t2_6l4z3")).username], ["t2_6l4z3", "AutoModerator", "AutoModerator"])
+		assert.equal((await devvit.reddit.getModerators({ subredditName: devvit.context.subredditName, username: "AutoModerator" }).all()).length, 0)
+		// As an app does when a task with nobody behind it writes to whoever it's "by".
+		const { conversation } = await devvit.reddit.modMail.createConversation({ subredditName: devvit.context.subredditName, subject: "Digest", body: "Nothing to report.", to: "AutoModerator" })
+		assert.deepEqual([conversation?.conversationType, conversation?.participant?.name], ["sr_user", "AutoModerator"])
+	})
+	// Named in the config, it's the same account, and a moderator if it says so. Who the platform is by default is
+	// still the first named.
+	const modded = createTestPlatform(devvit, { appName: "demo", users: [{ name: "alice" }, { name: "AutoModerator", moderator: true }] })
+	assert.deepEqual([modded.user("AutoModerator").id, modded.world.userByName("AutoModerator")?.moderator], ["t2_6l4z3", true])
+	await modded.as().run(async () => assert.equal(devvit.context.username, "alice"))
+	await modded.as("alice").run(async () => {
+		// Written to as a person is, moderator or not, as Reddit wrote to it where it moderates.
+		const { conversation } = await devvit.reddit.modMail.createConversation({ subredditName: devvit.context.subredditName, subject: "Hello", body: "Hi.", to: "AutoModerator" })
+		assert.deepEqual([conversation?.conversationType, conversation?.authors?.map((author: any) => author.name)], ["sr_user", ["AutoModerator", "demo"]])
+	})
+})
+
+test("what the code sends a site is answered by sites, and platform.fetched has what it sent", { skip }, async () => {
+	const server = {
+		async fetch() {
+			await fetch("https://hooks.example.org/alert", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: "a post" }) })
+			return Response.json({})
+		},
+	}
+	const p = createTestPlatform(devvit, { appName: "demo", users: [{ name: "bob" }], server, devvitJson: { name: "demo", triggers: { onPostSubmit: "/internal/triggers/post" } }, sites: { "example.org": () => new Response("ok", { status: 201 }) } })
+	await p.as("bob").submit({ title: "Hello" })
+	const [sent, ...more] = p.fetched("hooks.example.org")
+	assert.equal(more.length, 0)
+	assert.deepEqual([sent?.method, sent?.url, sent?.body, sent?.status, sent?.bySites], ["POST", "https://hooks.example.org/alert", '{"text":"a post"}', 201, true])
+	assert.match(p.why(sent!.run), /^#\d+ trigger onPostSubmit/)
+	// Answered in a test's own block too, where there's no run to note it on.
+	await p.as("bob").run(async () => assert.equal((await fetch("https://example.org/")).status, 201))
+	assert.equal(p.fetched().length, 1)
+	// A stand-in that forgets to answer is told what to answer with.
+	const forgetful = createTestPlatform(devvit, { appName: "demo", users: [{ name: "bob" }], sites: { "example.org": () => undefined as never } })
+	await forgetful.as("bob").run(async () => assert.rejects(() => fetch("https://example.org/"), /sites\["example\.org"\] answered nothing, where it has to answer the request with a Response/))
+})
+
 test("user flair with a CSS class, which the code reads back as Bot Bouncer reads an allowlist", { skip }, async () => {
 	const p = createTestPlatform(devvit, { appName: "demo", users: [{ name: "alice", moderator: true }, { name: "bob" }] })
 	p.setUserFlair("bob", { text: "Trusted", cssClass: "botbustproof" })

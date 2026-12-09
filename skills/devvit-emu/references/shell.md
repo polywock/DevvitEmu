@@ -199,7 +199,7 @@ page was there only on an iPhone. The server's `context` has it everywhere.
 
 A page that's kept learns its view has changed from `addWebViewModeListener`, or `getWebViewMode()` when resized.
 
-Not watched yet: what the site does when the entry asked for is another page of the app, and what its own close
+Not watched: what the site does when the entry asked for is another page of the app, and what its own close
 button does to a page it kept. Here, another page is loaded afresh, and the close button does what
 `exitExpandedMode` does.
 

@@ -112,7 +112,9 @@ anything.
   takes only the runs of the version it uploaded. If it stops before Reddit has finished, `npx devvit logs
   <subreddit> --since 15m` has the rest, and `node tools/record.ts --from <that log>` writes the records.
 - **A case that needs somebody isn't here**: a modmail conversation with a person who isn't a moderator, and what
-  muting, approving and banning them from it answer. The emulator follows Reddit's documentation there.
+  muting, approving and banning them from it answer. The emulator follows Reddit's documentation there. The nearest
+  asked is one written to AutoModerator, which is always there and moderates that subreddit: it was with
+  AutoModerator, as one to a person is, and not one of the moderators' own.
 - `probe-setup.test.ts` runs each suite as the probe's post runs one by hand, with no waiting, since the emulator
   reads back at once what it took.
 

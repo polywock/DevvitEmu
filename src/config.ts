@@ -1,7 +1,8 @@
 import type { When } from "./clock.ts"
 import type { Limits } from "./limits.ts"
 import type { RunFilter } from "./runs.ts"
-import type { ModerationKind, ModmailConversation, Run } from "./shell-api.ts"
+import type { Sites } from "./runtime.ts"
+import type { ModerationKind, ModmailConversation, Run, RunFetch } from "./shell-api.ts"
 import type { Comment, FlairTemplate, JsonObject, NewFlairTemplate, Post, SubredditType, User, UserProfile } from "./world.ts"
 import type { Latency } from "./latency.ts"
 
@@ -358,6 +359,12 @@ export type Emu = {
 	 */
 	runs(filter?: RunFilter): Run[]
 	/**
+	 * What the app's server sent to sites outside Reddit with `fetch`, oldest first, on every subreddit: each with
+	 * where, how and what it sent, what came back, and the `run` it was part of. `site` keeps the ones to a site or a
+	 * name under it: `emu.fetched("discord.com")`. Answered by the config's `sites` or by the site itself, or refused.
+	 */
+	fetched(site?: string): (RunFetch & { run: number })[]
+	/**
 	 * Why something is as it is, as text to print: `emu.why("alice")` is the last run that did something to alice,
 	 * what the app said and did in it, and behind it the runs it came of, by what set it off and by which Redis
 	 * keys it read that another had written. `emu.why(12)` is run 12.
@@ -513,6 +520,13 @@ export type EmuConfig = {
 	/** What Reddit has let the app have, which asking for in devvit.json isn't enough for. Each defaults to `false`. */
 	granted?: Granted
 	/**
+	 * What answers the app's server in place of a site it fetches from, by the site's name, so that a webhook or an
+	 * API is answered here and not by the real one: `{ "discord.com": () => new Response(null, { status: 204 }) }`.
+	 * Reddit's rules on `fetch` still hold first, devvit.json's `permissions.http.domains` among them. A name covers
+	 * the names under it. What was sent, answered here or by the site, is in `emu.fetched()`.
+	 */
+	sites?: Sites
+	/**
 	 * Reddit's limits, which the emulator holds the app to: the size of post data, of a request and its answer, of a
 	 * Redis command and of everything in Redis, and how many jobs an app may schedule. Give the ones to change, such
 	 * as `{ redisStorage: 5e9 }` for a published app's Redis, or `false` to drop them all.
@@ -542,10 +556,10 @@ export function defineConfig(config: EmuConfig): EmuConfig {
 
 /**
  * What Reddit is like for the app, which the emulator's config and the tests' platform both start from: who there is,
- * the subreddits it's on and the ones it isn't, its settings and experiments, Reddit's limits, and what Reddit has
- * let it have. Nothing that's the emulator's alone, like its port or its seed, so that tests take none of it.
+ * the subreddits it's on and the ones it isn't, its settings and experiments, Reddit's limits, what Reddit has let
+ * it have, and what stands in for the sites it fetches from. Nothing that's the emulator's alone, like its port or its seed, so that tests take none of it.
  */
-export type EmuBase = Pick<EmuConfig, "subreddit" | "subreddits" | "subredditType" | "elsewhere" | "users" | "settings" | "experiments" | "limits" | "approved" | "granted" | "appUserId">
+export type EmuBase = Pick<EmuConfig, "subreddit" | "subreddits" | "subredditType" | "elsewhere" | "users" | "settings" | "experiments" | "limits" | "approved" | "granted" | "sites" | "appUserId">
 
 /**
  * Types a base. Put it in `devvit-emu.base.ts` beside the config, as the default export, and spread it into both:
@@ -568,8 +582,8 @@ export const everyKey =
 	<const K extends readonly (keyof T & string)[]>(keys: K & ([Exclude<keyof T, K[number]>] extends [never] ? unknown : { missing: Exclude<keyof T, K[number]> })): readonly string[] =>
 		keys
 
-export const CONFIG_KEYS = everyKey<EmuConfig>()(["subreddit", "subreddits", "subredditType", "elsewhere", "users", "settings", "server", "port", "cron", "installTrigger", "freshStorage", "alongside", "built", "quiet", "keepServerMemory", "pagePolicy", "latency", "experiments", "approved", "granted", "limits", "beforeInstall", "seed", "appUserId"])
-export const BASE_KEYS = everyKey<EmuBase>()(["subreddit", "subreddits", "subredditType", "elsewhere", "users", "settings", "experiments", "limits", "approved", "granted", "appUserId"])
+export const CONFIG_KEYS = everyKey<EmuConfig>()(["subreddit", "subreddits", "subredditType", "elsewhere", "users", "settings", "server", "port", "cron", "installTrigger", "freshStorage", "alongside", "built", "quiet", "keepServerMemory", "pagePolicy", "latency", "experiments", "approved", "granted", "sites", "limits", "beforeInstall", "seed", "appUserId"])
+export const BASE_KEYS = everyKey<EmuBase>()(["subreddit", "subreddits", "subredditType", "elsewhere", "users", "settings", "experiments", "limits", "approved", "granted", "sites", "appUserId"])
 export const GRANTED_KEYS = everyKey<Granted>()(["notifications", "blob", "externalEndpoints", "globalRedis"])
 export const USER_KEYS = everyKey<EmuUserConfig>()(["name", "id", "moderator", "owner", "snoovatar", "createdAt", "linkKarma", "commentKarma", "displayName", "about", "nsfw", "socialLinks", "verifiedEmail", "premium", "admin", "suspended", "shadowbanned", "deleted"])
 export const LIMIT_KEYS = everyKey<Limits>()(["postData", "requestBody", "responseBody", "requestSeconds", "redisRequest", "redisStorage", "recurringJobs", "runJobsPerMinute", "commentSeconds", "settingValue", "mediaUpload", "fetchSeconds", "blobRequest", "blobPath", "blobStorage"])

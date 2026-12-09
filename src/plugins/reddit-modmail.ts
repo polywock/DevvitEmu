@@ -49,7 +49,8 @@ export function createModmail({ world }: RedditKit) {
 	})
 	const data = (conversation: Conversation) => {
 		const written = participant(conversation)
-		const authors = [...new Set(conversation.messages.map((message) => message.authorId))].flatMap((id) => world.userById(id) ?? [])
+		// Whoever it's with comes first, whether or not they've written in it, and then whoever has.
+		const authors = [...new Set([...(conversation.type === "sr_user" && written ? [written.id] : []), ...conversation.messages.map((message) => message.authorId)])].flatMap((id) => world.userById(id) ?? [])
 		return {
 			id: conversation.id,
 			subject: conversation.subject,
@@ -70,7 +71,7 @@ export function createModmail({ world }: RedditKit) {
 			lastUserUpdate: iso(conversation.lastUserAt),
 			lastModUpdate: iso(conversation.lastModAt),
 			lastUnread: iso(conversation.unreadSince),
-			legacyFirstMessageId: undefined,
+			legacyFirstMessageId: chatOpened(conversation),
 			modActions: {},
 		}
 	}
@@ -96,11 +97,25 @@ export function createModmail({ world }: RedditKit) {
 				return [action.id, { id: action.id, date: iso(action.at), actionTypeId: action.type, author: { id: number(by.id), name: by.name, isMod: true, isAdmin: false, isHidden: false, isDeleted: false } }]
 			}),
 		)
-	/** What modmail says of whoever a conversation is with. Of a moderator, or of nobody, it says nothing. */
+	/**
+	 * Where the subreddit wrote first to somebody, Reddit sends it to them in its chat, and modmail names that first
+	 * message. Not for one among the moderators, nor for one the app writes to the moderators, nor to itself.
+	 */
+	const chatOpened = (conversation: Conversation): string | undefined => {
+		const to = participant(conversation)
+		const first = conversation.messages[0]
+		if (conversation.type !== "sr_user" || !to || to.id === world.appUser.id || !first || first.authorId === to.id) return undefined
+		// Made up, as Reddit's is, and holding no other id as it is: a reader telling ids apart would find that one in it.
+		return `MATRIXCHAT_!emu${Buffer.from(conversation.id).toString("hex")}:reddit.com`
+	}
+	/**
+	 * What modmail says of whoever a conversation is with: of a moderator as of anybody, as it said of AutoModerator,
+	 * which moderates the subreddit it was asked on. Of nobody, or of the app itself, it says nothing.
+	 */
 	const about = (conversation: Conversation) => {
 		const user = participant(conversation)
 		const nothing = { recentComments: {}, recentPosts: {}, recentConvos: {} }
-		if (!user || user.moderator || user.id === world.appUser.id) return nothing
+		if (!user || user.id === world.appUser.id) return nothing
 		const muted = world.standing("muted", user)
 		const banned = world.standing("banned", user)
 		return {
@@ -113,7 +128,8 @@ export function createModmail({ world }: RedditKit) {
 			muteStatus: { isMuted: Boolean(muted), muteCount: muted ? 1 : 0, reason: muted?.note ?? "" },
 			banStatus: { isBanned: Boolean(banned), isPermanent: Boolean(banned) && banned?.until === undefined, reason: banned?.reason ?? "" },
 			approveStatus: { isApproved: Boolean(world.standing("contributor", user)) },
-			recentConvos: Object.fromEntries(world.modmail.filter((one) => one.participantId === user.id).map((one) => [one.id, { id: one.id, subject: one.subject, date: iso(one.updatedAt), permalink: `https://mod.reddit.com/mail/all/${one.id}` }])),
+			// Their other conversations: Reddit's had nothing of the one being read.
+			recentConvos: Object.fromEntries(world.modmail.filter((one) => one.participantId === user.id && one.id !== conversation.id).map((one) => [one.id, { id: one.id, subject: one.subject, date: iso(one.updatedAt), permalink: `https://mod.reddit.com/mail/all/${one.id}` }])),
 		}
 	}
 	const whole = (conversation: Conversation) => ({ conversation: data(conversation), messages: messages(conversation), modActions: actions(conversation), user: about(conversation) })
@@ -195,13 +211,14 @@ export function createModmail({ world }: RedditKit) {
 			const conversation = start({ subject: String(req.subject ?? ""), body: String(req.bodyMarkdown ?? ""), type: internal ? "internal" : "sr_user", internal, as: internal ? "moderator" : "participant_user", auto: !internal && String(req.subject ?? "").startsWith("[notification]") })
 			return { conversationId: `ModmailConversation_${conversation.id}` }
 		},
-		// The older way: from the subreddit to somebody, or among the moderators when it's to nobody. Written to a
-		// moderator, it's one of the moderators' own, as Reddit made it.
+		// The older way: from the subreddit to somebody, or among the moderators when it's to nobody. Written to the
+		// app itself, it's one of the moderators' own, as Reddit made it. Written to a moderator, it's to somebody as
+		// any other is: AutoModerator, a moderator where it was asked, was written to as a person is.
 		async CreateConversation(req) {
 			if (String(req.srName ?? "").toLowerCase() !== world.subreddit.name.toLowerCase()) throw new Error("7 PERMISSION_DENIED: grpc invocation failed with status 7; 403 Forbidden")
 			const to = req.to ? world.userByName(String(req.to).replace(/^u\//, "")) : undefined
 			if (req.to && !to) throw new Error("5 NOT_FOUND: USER_DOESNT_EXIST: that user doesn't exist")
-			const amongModerators = !to || to.moderator || to.id === world.appUser.id
+			const amongModerators = !to || to.id === world.appUser.id
 			const conversation = start({ subject: String(req.subject ?? ""), body: String(req.body ?? ""), type: amongModerators ? "internal" : "sr_user", participantId: to?.id, internal: !to, as: "moderator" })
 			// It reaches whoever it's to as a message from the subreddit.
 			if (to && !amongModerators) world.sendMessage({ from: `r/${world.subreddit.name}`, to: to.name, subject: conversation.subject, body: conversation.messages[0]!.body, conversationId: conversation.id })

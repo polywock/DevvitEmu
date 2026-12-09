@@ -13,4 +13,6 @@ export default {
 	cron: false,
 	// Reddit gives a request 30 seconds. A fifth of one lets a test go over it without waiting.
 	limits: { requestSeconds: 0.2 },
+	// What answers in place of example.com, which devvit.json lets the app fetch from: a webhook, say.
+	sites: { "example.com": async (request: Request) => new Response(`taken: ${((await request.json()) as { text: string }).text}`, { status: 202 }) },
 }

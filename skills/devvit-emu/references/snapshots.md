@@ -83,8 +83,8 @@ npx devvit-emu --root ../app-before --save before.json
 npx devvit-emu --from before.json --save after.json
 ```
 
-- **Use this project's devvit-emu on the old code.** `--root` runs the old app and its own Devvit under this
-  devvit-emu. The worktree's own devvit-emu may be older, or may not have snapshots at all.
+- **Use this project's devvit-emu on the old code.** `--root` runs the old app, with its own Devvit, under this
+  devvit-emu, whatever the worktree has installed.
 - **Filling the old Reddit:** the old version's seed fills it, from `devvit-emu.config.ts` in the worktree. To fill it
   some other way, pass `--config <file>`, which is read from the worktree's root. Or leave off `--save`, use the
   shell, and press Save snapshot.

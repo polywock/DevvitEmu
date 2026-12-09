@@ -476,6 +476,9 @@ export type SubredditLook = {
 /** Who a subreddit lets in, as Reddit names it in `subreddit.type`. */
 export type SubredditType = "public" | "private" | "restricted" | "archived" | "employees_only" | "gold_only" | "gold_restricted" | "user"
 
+/** AutoModerator's account, as Reddit has it. Made in 2012; the record keeps only that it's a date. */
+export const AUTOMODERATOR = { name: "AutoModerator", id: "t2_6l4z3", createdAt: Date.UTC(2012, 0, 5), linkKarma: 1_000, commentKarma: 1_000_000 } as const
+
 /** Reddit's state, as much of it as a Devvit app can see or change: one subreddit, its users, posts and comments. */
 export class World extends EventEmitter<WorldEvents> {
 	/** Changes whenever the world is rebuilt, so pages can tell their saved state belongs to an older one. */
@@ -583,6 +586,7 @@ export class World extends EventEmitter<WorldEvents> {
 		this.#look = options.look ?? {}
 		this.subreddit = { id: subredditIdFor(options.subreddit), name: options.subreddit, createdAt: Date.now() - 30 * 86_400_000, type: this.#type, description: "", title: "", icon: "", banner: "", mobileBanner: "", baseColor: "", keyColor: "", pinnedColor: "", bannerBackgroundColor: "" }
 		this.#dress()
+		this.#ownAccounts()
 		this.widgets.push(this.#rulesWidget())
 		this.setMaxListeners(100)
 		// Whatever a moderator does is in the log, whoever asks for it to be done.
@@ -615,7 +619,18 @@ export class World extends EventEmitter<WorldEvents> {
 		for (const [key, value] of Object.entries(state)) fields[key] = fillInto(fields[key], value)
 		// A copy of a file's bytes is a Uint8Array, which has to be a Buffer again to be read as one.
 		for (const item of this.media.values()) if (item.bytes && !Buffer.isBuffer(item.bytes)) item.bytes = Buffer.from(item.bytes as Uint8Array)
+		// A snapshot saved before Reddit's own accounts were here doesn't have them.
+		this.#ownAccounts()
 		this.changed()
+	}
+
+	/**
+	 * The accounts that are on every Reddit, whoever the config names: AutoModerator, which apps read and name, as
+	 * the author of a task with nobody behind it or a comment to pass over. As Reddit answered for it in the `api`
+	 * suite: its id, years old, with karma, and moderating nothing until a subreddit makes it a moderator.
+	 */
+	#ownAccounts(): void {
+		if (!this.userById(AUTOMODERATOR.id)) this.addUser({ ...AUTOMODERATOR })
 	}
 
 	/**
@@ -653,6 +668,7 @@ export class World extends EventEmitter<WorldEvents> {
 		this.gameBadge = undefined
 		this.realtime.length = 0
 		this.#dress()
+		this.#ownAccounts()
 		this.changed()
 	}
 
@@ -725,9 +741,15 @@ export class World extends EventEmitter<WorldEvents> {
 		// `someuser`, would come to one. The second is given the next that's free.
 		const named = (other: User | undefined) => !other || input.id !== undefined || other.name.toLowerCase() === input.name.toLowerCase()
 		for (let twin = 2; !named(this.users.get(id)); twin++) id = `${this.userId(input.name)}_${twin}` as T2
-		const existing = this.users.get(id)
+		// A name is one account, whatever id it was first given: AutoModerator's, say, which is no id made from a name.
+		const existing = this.users.get(id) ?? (input.id === undefined ? this.userByName(input.name) : undefined)
 		if (existing) {
-			if (input.listed) existing.listed = true
+			if (input.listed && !existing.listed) {
+				// Listed now, so it comes after whoever was listed before it, as the first named is who the shell views as.
+				existing.listed = true
+				this.users.delete(existing.id)
+				this.users.set(existing.id, existing)
+			}
 			if (input.moderator !== undefined) existing.moderator = input.moderator
 			return existing
 		}

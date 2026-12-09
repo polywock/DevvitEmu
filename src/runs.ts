@@ -6,7 +6,7 @@
 import { AsyncLocalStorage } from "node:async_hooks"
 import { format } from "node:util"
 
-import type { Run, RunCall, RunKey as Key, RunKind } from "./shell-api.ts"
+import type { Run, RunCall, RunFetch, RunKey as Key, RunKind } from "./shell-api.ts"
 
 export type { Run, RunKind }
 
@@ -67,7 +67,7 @@ export const during = <T>(runs: Runs, run: Run, fn: () => T): T => running.run({
 export const outside = <T>(fn: () => T): T => running.exit(fn)
 
 export function beginRun(runs: Runs, about: { subreddit: string; kind: RunKind; name: string; cause?: number | undefined; cron?: string | undefined }): Run {
-	const run: Run = { id: ++runs.last.id, at: Date.now(), took: undefined, subreddit: about.subreddit, kind: about.kind, name: about.name, cause: about.cause, cron: about.cron, status: undefined, ok: undefined, said: [], did: [], calls: [], read: [], wrote: [], unlisted: 0, lines: 0, answer: undefined, led: false }
+	const run: Run = { id: ++runs.last.id, at: Date.now(), took: undefined, subreddit: about.subreddit, kind: about.kind, name: about.name, cause: about.cause, cron: about.cron, status: undefined, ok: undefined, said: [], did: [], calls: [], fetched: [], read: [], wrote: [], unlisted: 0, lines: 0, answer: undefined, led: false }
 	const cause = about.cause === undefined ? undefined : runs.byId.get(about.cause)
 	if (cause) cause.led = true
 	if (about.kind === "trigger") runs.triggersBehind.set(run.id, [...((about.cause !== undefined && runs.triggersBehind.get(about.cause)) || []), about.name])
@@ -82,7 +82,7 @@ const began = new WeakMap<Run, number>()
 /** Whether a run is over and nothing came of it that shows: it answered well, did nothing the activity log has, and led to nothing. */
 const uneventful = (run: Run): boolean => run.took !== undefined && run.ok !== false && !run.lines && !run.led
 /** Whether it left nothing behind at all: it said nothing and wrote nothing either, and nothing it asked of the platform was refused. */
-const idle = (run: Run): boolean => uneventful(run) && !run.said.length && !run.wrote.length && !run.calls.some((call) => call.failed)
+const idle = (run: Run): boolean => uneventful(run) && !run.said.length && !run.wrote.length && !run.fetched.length && !run.calls.some((call) => call.failed)
 const forget = (runs: Runs, at: number): void => {
 	// One that isn't there, forgotten already or gone with a reset, is not the newest, which -1 would take.
 	if (at < 0) return
@@ -293,13 +293,14 @@ export function didThis(run: Run, text: string): void {
 /** A key as it's said of a run: by name where it's the run's own subreddit's, and with what was named in it. */
 const keyNamed = (run: Run, key: Key) => `${key.scope.toLowerCase() === run.subreddit.toLowerCase() ? "" : key.scope === "global" ? "global " : `r/${key.scope} `}${key.key}${key.parts.length ? ` (${key.parts.join(", ")})` : ""}`
 
-/** How a run has to do with something named, the most telling way first: it did something to it, said it, asked the platform about it, wrote it, read it, or is called it. */
-const mentions = (run: Run, about: string): "did" | "said" | "called" | "wrote" | "read" | "named" | undefined => {
+/** How a run has to do with something named, the most telling way first: it did something to it, said it, asked the platform about it, sent it to a site, wrote it, read it, or is called it. */
+const mentions = (run: Run, about: string): "did" | "said" | "called" | "fetched" | "wrote" | "read" | "named" | undefined => {
 	const has = (text: string) => text.toLowerCase().includes(about)
 	const key = (one: Key) => has(one.key) || one.parts.some(has)
 	if (run.did.some(has)) return "did"
 	if (run.said.some((line) => has(line.text))) return "said"
 	if (run.calls.some((call) => has(call.with))) return "called"
+	if (run.fetched.some((sent) => has(sent.url) || (sent.body !== undefined && has(sent.body)))) return "fetched"
 	return run.wrote.some(key) ? "wrote" : run.read.some(key) ? "read" : has(run.name) ? "named" : undefined
 }
 
@@ -317,6 +318,27 @@ export function runsThat(runs: Runs, filter: RunFilter = {}): Run[] {
 			(did === undefined || run.did.some((line) => line.toLowerCase().includes(did))) &&
 			(about === undefined || mentions(run, about) !== undefined),
 	)
+}
+
+/** A request the app sent with `fetch`, in a line: `POST https://discord.com/api/webhooks/1/x → 204, answered by sites`. */
+export const fetchLine = (sent: RunFetch): string => `${sent.method} ${sent.url} → ${sent.failed ? `failed: ${sent.failed}` : sent.status}${sent.bySites ? ", answered by sites" : ""}`
+
+/** The most of what a request sent that's kept with it. */
+const BODY_KEPT = LINE_LENGTH
+
+/**
+ * Notes a request the app sent with `fetch` on the run it's part of, if it's part of one, and says how it came out
+ * once it has. `body` is what it sent, where that was text.
+ */
+export function noteFetch(runs: Runs, sent: { method: string; url: string; body: string | undefined; bySites: boolean }): (outcome: { status?: number; failed?: string }) => void {
+	const run = runNow(runs)
+	if (!run) return () => undefined
+	const entry: RunFetch = { ...sent, body: sent.body && sent.body.length > BODY_KEPT ? `${sent.body.slice(0, BODY_KEPT)}…` : sent.body, status: undefined, failed: undefined, after: run.said.length }
+	run.fetched.push(entry)
+	return (outcome) => {
+		entry.status = outcome.status
+		entry.failed = outcome.failed
+	}
 }
 
 /** A run in a line: `#12 task handleQueue on r/pics → 200, 14 ms`. */
@@ -363,6 +385,7 @@ function chain(runs: Runs, id: number, most: number): { text: string; told: Set<
 		callsBefore(Infinity)
 		const unsaid = run.calls.length - calls.length
 		if (unsaid > 0) lines.push(`  called the platform ${calls.length ? `${unsaid} more times` : unsaid === 1 ? "once" : `${unsaid} times`}`)
+		for (const sent of run.fetched) lines.push(`  fetched ${fetchLine(sent)}`)
 		for (const line of run.did) lines.push(`  did    ${line}`)
 		const follow = (other: number | undefined, how: string) => {
 			if (other === undefined) return
@@ -426,7 +449,7 @@ export function why(runs: Runs, of: number | string): string {
 	const about = runsThat(runs, { about: of })
 	// The last that did something to it, or failing that said or wrote it, or failing that had anything to do with it.
 	const how = new Map(about.map((run) => [run, mentions(run, of.toLowerCase())]))
-	const last = about.findLast((run) => how.get(run) === "did") ?? about.findLast((run) => ["said", "called", "wrote"].includes(how.get(run)!)) ?? about.at(-1)
+	const last = about.findLast((run) => how.get(run) === "did") ?? about.findLast((run) => ["said", "called", "fetched", "wrote"].includes(how.get(run)!)) ?? about.at(-1)
 	if (!last) return `No run that's kept had to do with "${of}": none was called that, said it, did anything the activity log names it in, or read or wrote a Redis key with it in.`
 	const { text, told } = chain(runs, last.id, 12)
 	const others = about.filter((run) => !told.has(run.id) && how.get(run) !== "read")

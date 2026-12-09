@@ -20,7 +20,7 @@ The project's code runs on the real `@devvit/web`. These are the parts of Reddit
 
 ## What the Reddit API answers
 
-What `reddit` hands back was recorded from Reddit for 42 things an app can ask or do, and the emulator answers the
+What `reddit` hands back was recorded from Reddit for what an app most often asks or does, and the emulator answers the
 same, field for field, and in Reddit's words for what it refuses. Some of it isn't what you'd guess:
 
 - **An edit in the first three minutes isn't marked**: `edited` stays false.
@@ -93,13 +93,13 @@ same, field for field, and in Reddit's words for what it refuses. Some of it isn
 - **A link post takes a new text.** `post.edit({ text })` on a link isn't refused, and reads back with that text.
 - **A user's history is from every subreddit**, as their profile lists it, save private ones other than the one
   asking, which Reddit doesn't show whoever isn't in them. `getCommentsAndPostsByUser`, `getPostsByUser` and
-  `getCommentsByUser` answer so. That it's every subreddit is how Reddit's profiles have it, and hasn't been asked
-  through Devvit yet.
+  `getCommentsByUser` answer so. That it's every subreddit is how Reddit's profiles have it, and wasn't asked through
+  Devvit.
 - **A user's history isn't narrowed by `timeframe`.** Asked for the last hour, newest first or top, Reddit gave
-  older things too. An app that wants only recent ones looks at each one's `createdAt`, as Bot Bouncer does.
+  older things too. An app that wants only recent ones looks at each one's `createdAt`.
 - **An account Reddit has banned, or shadowbanned**, is nobody to `getUserByUsername` and to Reddit's `UserAbout`
   asked itself, `5 NOT_FOUND: 404 Not Found`, and asking for its posts or comments is refused the same way. Reddit's
-  profile page says "banned" of both now, which is what it used to call suspended. A shadowbanned person's post, read
+  profile page says "banned" of both. A shadowbanned person's post, read
   by its id, is still theirs: their name, their id, its text, and not removed. So an app can see who wrote something
   it's handed and still not find them by name.
 - **An account that's been deleted** is nobody to `getUserByUsername`, and asking for its posts or comments is
@@ -146,9 +146,12 @@ Each was asked of Reddit on a subreddit given to be changed, and answers here as
   - Starting one answers with `ModmailConversation_` and an id. Every other call takes that or the id alone.
   - A conversation among moderators can't be archived or muted, and isn't listed under `all`, only under `mod`.
   - Reddit's own answer to `reply` is sometimes a message behind. The emulator's isn't.
-  - Written to a moderator with `createConversation`, a conversation is one of the moderators' own.
+  - Written to the app itself with `createConversation`, a conversation is one of the moderators' own. Written to
+    anybody else, a moderator or not, it's with them: AutoModerator, which moderated the subreddit it was asked on,
+    was written to so. Whoever it's with is first in `authors`, modmail says who they are as of anybody, and its
+    first message has a `legacyFirstMessageId`, which Reddit makes up for its chat.
   - A conversation that isn't there is a bad request to read, a 404 to reply to, a 500 to archive.
-  - Not asked: a conversation with somebody who isn't a moderator, which takes somebody. Muting, approving and
+  - Not asked: a conversation with a person who isn't a moderator, which takes somebody. Muting, approving and
     banning them from one do here what Reddit's documentation says, and a message to them lands in their inbox.
   - Somebody writes in with the shell's Message Mods, and answers from their inbox. A moderator answers in Mod
     Tools' Mod Mail, or leaves a note only moderators see. What they write is what the app reads back, and each message sends `onModMail`. Somebody muted
@@ -210,8 +213,8 @@ Not here: the "Get Payments Help" item Reddit adds to the menu of an app's posts
 ## Triggers
 
 Triggers are sent as the things they're about happen, whether the app did it through the SDK or someone did it in the
-shell. What each carries was recorded from Reddit, for 27 things an app can do to a post or a comment, and the
-emulator sends the same, field for field: the user, the post, the comment and the subreddit as Reddit lays them out.
+shell. What each carries was recorded from Reddit, for what an app can do to a post or a comment, and the emulator
+sends the same, field for field: the user, the post, the comment and the subreddit as Reddit lays them out.
 
 | | Sent when |
 | --- | --- |
@@ -223,7 +226,7 @@ emulator sends the same, field for field: the user, the post, the comment and th
 | `onPostFlairUpdate` | A post's flair is set, changed or cleared. |
 | `onPostReport`, `onCommentReport` | It's reported, from the shell or with `reddit.report`. Nothing says by whom. |
 | `onModAction` | A moderator, which the app is, removes, approves, locks, stickies or distinguishes something, bans or mutes someone, or edits the wiki. The names are `removelink`, `spamlink`, `removecomment`, `spamcomment`, `approvelink`, `approvecomment`, `lock`, `sticky`, `distinguish` and so on. |
-| `onAutomoderatorFilterPost`, `onAutomoderatorFilterComment` | "Have AutoModerator hold it back" is chosen in the shell. There's no AutoModerator to do it by itself. |
+| `onAutomoderatorFilterPost`, `onAutomoderatorFilterComment` | "Have AutoModerator hold it back" is chosen in the shell, or `emu.automodFilter`. AutoModerator holds nothing back by itself here. |
 | `onMentionInCommentCreate` | A comment by someone else has `u/` and the app's name in it. |
 | `onModMail` | Somebody writes in modmail from the shell, starting a conversation or answering one, or a moderator does. Not what the app writes itself. Reddit's own wasn't recorded: `conversationState` and `messageAuthorType` are modmail's words (`new`, `inprogress`, `archived`; `participant_user`, `moderator`), and the ids come whole, `ModmailConversation_…` and `ModmailMessage_…`. Sent by hand, it's about the conversation last written in. |
 | `onAppUpgrade` | On each subreddit when a snapshot is taken up, with `--from` or a test platform's `from`, as a new version is installed. Otherwise by hand. It carries what Reddit's was recorded carrying: the installer by id alone, and the subreddit with only its id and name. |
@@ -241,7 +244,7 @@ What Reddit does that's worth knowing before writing a handler:
 - **A removed post or comment has `spam: true`**, whether or not it was removed as spam.
 - **A comment's `permalink` in a trigger** is `/r/<subreddit>/comments/<post>/comment/<comment>/`, without the post's
   title in it.
-- **An app hears of what it does itself.** Every trigger in the record was set off by the probe app's own doing: its
+- **An app hears of what it does itself.** Every trigger recorded was set off by the recording app's own doing: its
   reply came back as `onCommentCreate` with the app as the author, and so did its posts, flair, removals and reports.
   A handler that does what it's answering, replying to a comment or setting flair on a post that's had flair set,
   has to leave the app's own alone, or it answers itself for ever, a trigger every few seconds on Reddit. Reddit's
@@ -301,7 +304,7 @@ Read from what Devvit's own schema and client say, and not asked of Reddit:
 - **User progress**, which a game's server reports with a header on its answer, is noted in the activity log.
 - **A comment's menu item and its form.** Reddit's bridge passes on what Reddit sends with a menu item, and Devvit's
   `Context` reads a comment from it. So a menu item on a comment has `context.commentId`, and a form it opens has
-  it too: Bot Bouncer, which reports a comment's author from its form, depends on that on Reddit.
+  it too.
 - **Flair a post is made with.** `flairId` and `flairText` on `submitPost` and `submitCustomPost` give the post its
   flair from the start, and nothing is sent about it. A template id the subreddit has no template for is refused,
   there and in `setPostFlair`. Make one with `emu.createFlairTemplate({ id, text })`.

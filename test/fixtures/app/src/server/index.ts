@@ -41,6 +41,11 @@ const routes: Record<string, (req: IncomingMessage) => Promise<unknown>> = {
 		await new Promise((resolve) => setTimeout(resolve, Number(new URL(req.url ?? "/", "http://app").searchParams.get("ms") ?? 0)))
 		return { slow: true }
 	},
+	// A webhook, as a mod tool sends one to say what it did.
+	"POST /api/alert": async (req) => {
+		const sent = await fetch("https://example.com/hooks/alert", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: (await body(req)).text }) })
+		return { status: sent.status, said: await sent.text() }
+	},
 	"POST /internal/menu/new-counter": async () => {
 		const post = await reddit.submitCustomPost({ title: "A counter from the menu", postData: { kind: "counter" } })
 		return { navigateTo: post.url }

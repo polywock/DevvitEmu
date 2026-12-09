@@ -16,7 +16,8 @@ export default defineConfig({
 })
 ```
 
-`defineConfig` only gives the object its type. A JavaScript config can `export default { ... }`.
+`defineConfig` types the config and refuses a key nothing reads, saying where a misplaced one goes. A JavaScript config
+can `export default { ... }`.
 
 ## Options
 
@@ -44,6 +45,7 @@ export default defineConfig({
 | `approved` | `true` once Reddit has approved this version of the app. Until then it's a prerelease, as in a playtest: its notifications reach only its owner, and it can't badge a post in the games drawer. See "What Reddit has to let an app have" below. |
 | `granted` | What Reddit has let the app have, which asking in `devvit.json` isn't enough for: `{ notifications?, blob?, externalEndpoints?, globalRedis? }`, each `true` for an app that has it. See below. |
 | `limits` | Reddit's limits, to change or drop: `{ redisStorage: 5e9 }`, or `false` for none. The names are in [rules.md](rules.md). |
+| `sites` | What answers the app's server in place of a site it fetches from, by the site's name: `{ "discord.com": () => new Response(null, { status: 204 }) }`, so a webhook or an API is answered here and not by the real one. Reddit's rules on `fetch` hold first. What was sent is in `emu.fetched()`. See "The server's `fetch`" in [rules.md](rules.md). |
 | `beforeInstall` | `(emu) => void`, for what was there before the app was installed and its `onAppInstall` reads: a flair template, a wiki page, something kept in `redis.global` for every installation. Runs before any subreddit is sent `onAppInstall`, and again on Reset. Gets the same `emu` as `seed`. |
 | `seed` | `(emu) => void`, which fills the subreddit. Runs after `onAppInstall`. |
 
@@ -112,7 +114,7 @@ await setupTestPlatform(vitest, { ...base })
 ```
 
 A base takes `users`, `subreddit`, `subreddits`, `subredditType`, `elsewhere`, `settings`, `experiments`, `limits`,
-`approved`, `granted` and `appUserId`. What's the emulator's alone, its port, its seed, what runs alongside it, isn't
+`approved`, `granted`, `sites` and `appUserId`. What's the emulator's alone, its port, its seed, what runs alongside it, isn't
 a base's, and `defineBase` says so, so that the tests never take the shell's seed by mistake. In TypeScript the type is
 `EmuBase`, for `export default { ... } satisfies EmuBase`.
 
@@ -151,14 +153,13 @@ users: [
 ```
 
 What a trigger says of who did something carries the same: their `description` is the profile's `about`, their
-`karma` its two karmas added up, and `isGold` and `suspended` as given. Bot Bouncer's first look at a new comment reads
-that `description`. `emu.user(name).update(...)` changes any of it partway through a run, and `emu.user(name, { ... })`
+`karma` its two karmas added up, and `isGold` and `suspended` as given. `emu.user(name).update(...)` changes any of it partway through a run, and `emu.user(name, { ... })`
 makes somebody new with it. What they've posted before, anywhere, is in "What was already there" below.
 
 A deleted account is as Reddit answered of one: nobody by that name, its posts and comments listed as a 404, and
 what it posted read back by `[deleted]`, a post without its text and a comment with it.
 
-A suspended account, which Reddit's profile page now calls banned, and a shadowbanned one are as Reddit answered of
+A suspended account, which Reddit's profile page calls banned, and a shadowbanned one are as Reddit answered of
 each: nobody by that name, to `getUserByUsername` and to Reddit's `UserAbout` asked itself, and their posts and
 comments listed as a 404. What they posted is still there, and a post of theirs read by its id is still theirs.
 
@@ -218,6 +219,7 @@ Somebody posting can't say when they posted or what score it has: `submit` refus
 | `advance(ms)` | Moves the clock forward, stopping at each time something comes due on the way, on any subreddit, and running it then: one-off jobs, and cron tasks for each minute of their schedule. A job one run starts for later runs later in the same move, so a queue worked through a job at a time gets worked through. `Date` follows, in the server and the pages. Timers in the app don't jump. |
 | `until(condition, { within?, about? })` | Moves the clock on a minute at a time, as `advance` does, until `condition` answers with something true: `await emu.until(() => emu.banned().some((user) => user.name === "spammer"))`. For an app whose work is done by jobs minutes apart, where how many minutes is the app's business. It gives up after `within` milliseconds of the emulator's clock, an hour unless given, and throws, with why `about` is as it is if that's named. |
 | `log(text)` | A line in the terminal and the shell's activity log. |
+| `fetched(site?)` | What the app's server sent to sites outside Reddit with `fetch`, oldest first, each with its `method`, `url`, `body` where it was text, the `status` that came back or what it `failed` with, whether `sites` answered it (`bySites`), and the `run` it was sent in. `site` keeps one site's and the names under it: `emu.fetched("discord.com")`. |
 | `runs(filter?)`, `why(of)` | The runs of the app's server that are kept, each with what set it off, what the app said in it and the Redis keys it read and wrote, and why something is as it is, as text: `emu.why("alice")`. On every subreddit. See [runs.md](runs.md). |
 | `subreddits`, `in(name)` | Every subreddit the app is installed on, and the same `emu` for another of them: `emu.in("other").createPost(...)`. |
 | `elsewhere(name)` | A subreddit the app isn't installed on, to put things in: `createPost`, `addComment`, `post`, `posts`, `writeWiki` and `wikiPage`. One the config's `elsewhere` doesn't name is made. A post there is a text post by the first user unless it says otherwise. |

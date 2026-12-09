@@ -26,6 +26,16 @@ additions, a minor for anything a project has to change for.
   The server it starts is caught, as the emulator catches it, and sent what Reddit sends. Automod Neo's tests send
   its comments through its own rules so, unchanged.
 
+- **`sites` answers the app's `fetch` in place of a site**, in a config, a base and the test platform's options:
+  `sites: { "discord.com": () => new Response(null, { status: 204 }) }`. A mod tool's alert to Discord or Slack sent
+  from a test went to the real site, and nothing said it had gone. Reddit's rules on `fetch` still come first. And
+  every request the app's server sends is kept with its run now, answered by `sites`, by the site or refused, with
+  what it sent: `emu.fetched("discord.com")` and `platform.fetched()` give them, and `emu.why` lists them.
+
+- **u/AutoModerator is on every Reddit**, as Reddit answered for it: `t2_6l4z3`, years old, with karma, and a
+  moderator nowhere until a config names it as one. Modegator writes its scheduled digest to whoever its task is
+  "by", which it calls AutoModerator, and that was refused here as a user who doesn't exist.
+
 ### Changed
 
 - **A key the emulator doesn't know is refused**, in the config, a base, and the test platform's options, and in
@@ -35,6 +45,15 @@ additions, a minor for anything a project has to change for.
   tests had run on an empty Reddit for that, with nothing said.
 
 ### Fixed
+
+- **Modmail the app writes to a moderator is with that moderator**, as Reddit made one written to AutoModerator,
+  which moderated the subreddit it was asked on, and not one of the moderators' own. Only one written to the app
+  itself is that. Whoever it's with comes first in `authors`, modmail tells of them as of anybody, without the
+  conversation being read in their recent ones, and its first message has a `legacyFirstMessageId`, as Reddit's did.
+
+- **A user named in a config who was already there is the same account**, found by name, where one made with an id
+  of its own, as AutoModerator is, became a second. And one listed later comes after whoever was listed before,
+  so the first named is still who the shell and the tests act as.
 
 - **Redis is there for an app whose devvit.json doesn't ask for it.** An app with no post and no menu that doesn't
   say `"redis": true` was refused every call, as Devvit's own reading of devvit.json would have it. Asked of Reddit in

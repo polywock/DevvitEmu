@@ -233,6 +233,21 @@ test("the app's fetch goes only where devvit.json says, and only over https", as
 	assert.ok(errors.some((text) => /not-asked-for\.invalid is not allowed/.test(text)), errors.join("\n"))
 })
 
+test("what the app sends a site is answered by the config's sites, and kept with the run it was sent in", async () => {
+	const answered = await emulator.emu.as("player_two").post("/api/alert", { text: "removed a spammer" })
+	assert.deepEqual(answered, { status: 202, said: "taken: removed a spammer" })
+	const [sent, ...more] = emulator.emu.fetched("example.com")
+	assert.equal(more.length, 0)
+	assert.deepEqual({ ...sent, run: typeof sent?.run }, { method: "POST", url: "https://example.com/hooks/alert", body: '{"text":"removed a spammer"}', status: 202, failed: undefined, bySites: true, after: 0, run: "number" })
+	// A site's name, or an address, and nothing for one never fetched.
+	assert.equal(emulator.emu.fetched("https://example.com/anything").length, 1)
+	assert.deepEqual(emulator.emu.fetched("discord.com"), [])
+	// Why says it too, as part of what the run did.
+	assert.match(emulator.emu.why(sent!.run), /fetched POST https:\/\/example\.com\/hooks\/alert → 202, answered by sites/)
+	// What Reddit would refuse is refused first, sites or not, and noted as what came of it.
+	await emulator.emu.as().run(async () => assert.rejects(() => fetch("http://example.com/hooks/alert", { method: "POST" }), /Fetch access is only allowed for https URLs/))
+})
+
 test("a page is held to Reddit's policy on what it may load and run, and what it's refused is logged", async () => {
 	const page = await ask(pages, "/index.html")
 	// Reddit's own policy, as read from a page on Reddit, with the page's own domain where Reddit names the app's

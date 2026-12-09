@@ -27,8 +27,21 @@ for (const suite of Object.keys(setup)) reports[suite] = (await viewer.post<{ re
 
 /** What's the subreddit's own and not Reddit's doing: how the one that was recorded on had been dressed. */
 const DRESSED = ["bannerBackgroundImage", "communityIcon", "mobileBannerImage", "primaryColor"]
+
+/**
+ * Reddit's modmail said nothing of when the subreddit's modmail was last updated when first asked, and did, of the
+ * same subreddit, at the recording of 9 December 2026, with conversations left there by recordings before both
+ * times. What changed isn't known, so the emulator says nothing, as before.
+ */
+const MODMAIL_APART = {
+	"the subreddits whose modmail the app is given": {
+		answer: '{"communityIcon":"a string","displayName":"a string","icon":"a string","id":"a string","keyColor":"a string","lastUpdated":"a undefined","name":"a string","primaryColor":"a string","subscribers":"a number"}',
+		why: "Reddit began giving lastUpdated between two recordings, for no reason that's known",
+	},
+}
+
 for (const suite of Object.keys(setup))
-	heldToReddit(suite, reports[suite]!.answers, {}, (name, answer) => {
+	heldToReddit(suite, reports[suite]!.answers, suite === "modmail" ? MODMAIL_APART : {}, (name, answer) => {
 		if (name === "a subreddit's settings, as they're found") {
 			const found = JSON.parse(answer) as { settings: Record<string, unknown> }
 			for (const part of DRESSED) delete found.settings[part]
