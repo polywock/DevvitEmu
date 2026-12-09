@@ -8,7 +8,7 @@ import { createFacts, personOn, postInfoOf, type Facts } from "./installation.ts
 import type { Viewer } from "./runtime.ts"
 import { runsThat, why } from "./runs.ts"
 import type { Actions, Called, ModmailConversation } from "./shell-api.ts"
-import type { Comment, Post, Reddit, User, World } from "./world.ts"
+import { PLATFORM_RULES, type Comment, type Post, type Reddit, type User, type World } from "./world.ts"
 
 /** A subreddit something is done in: one the app is installed on, or one it isn't. */
 export type Where = { world: World }
@@ -226,7 +226,8 @@ export function seedApi<At extends Where>(stage: Stage<At>) {
 			report: async (target, reason) => void (await doAs(at, by, "report", { targetId: thingId(at, target, "report"), reason })),
 			moderate: async (kind, target) => void (await doAs(at, by, "moderate", { kind, targetId: thingId(at, target, "moderate") })),
 			async removalReason(target, options) {
-				const reasons = [...at.world.removalReasons.values()]
+				// The subreddit's own, and Reddit's, which every subreddit has.
+				const reasons = [...at.world.removalReasons.values(), PLATFORM_RULES]
 				const wanted = options.reason.toLowerCase()
 				const reason = reasons.find((one) => one.id === options.reason) ?? reasons.find((one) => one.title.toLowerCase() === wanted)
 				if (!reason) throw new Error(`removalReason: r/${at.world.subreddit.name} has no removal reason "${options.reason}". It has ${reasons.map((one) => `"${one.title}"`).join(", ") || "none"}: the app adds them with addSubredditRemovalReason.`)

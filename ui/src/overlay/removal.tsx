@@ -7,7 +7,10 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import { act } from "@/emu"
 import { get, viewerUser } from "@/store"
-import type { Comment, Post } from "@/types"
+import type { Comment, PlatformRules, Post } from "@/types"
+
+/** Reddit's own removal reason, which it offers whether the subreddit has any of its own or not. */
+const PLATFORM_RULES: { id: PlatformRules; title: string; message: string } = { id: "breaking-platform-rules", title: "Breaking platform rules", message: "" }
 
 type Notify = "comment" | "modmail" | "none"
 type As = "team" | "moderator"
@@ -30,7 +33,8 @@ function Pills<T extends string>({ label, choices, chosen, choose }: { label: st
 
 function RemovalForm({ thing }: { thing: Post | Comment }) {
 	const data = get().data!
-	const reasons = data.removalReasons
+	const own = data.removalReasons
+	const reasons = [PLATFORM_RULES, ...own]
 	const me = viewerUser()
 	const [reasonId, setReasonId] = useState("")
 	const [message, setMessage] = useState("")
@@ -38,15 +42,6 @@ function RemovalForm({ thing }: { thing: Post | Comment }) {
 	const [as, setAs] = useState<As>("team")
 	const [note, setNote] = useState("")
 	const [lock, setLock] = useState(true)
-	if (!reasons.length)
-		return (
-			<div className="flex flex-col gap-4 text-sm">
-				<p>r/{data.subreddit.name} has no removal reasons yet. The app adds them with addSubredditRemovalReason, and Mod Tools lists them under Removal Reasons.</p>
-				<div className="flex justify-end">
-					<Button onClick={closeDialog}>Close</Button>
-				</div>
-			</div>
-		)
 	const ready = Boolean(reasonId) && (notify === "none" || message.trim() !== "")
 	const send = async () => {
 		if (!ready) return
@@ -79,6 +74,12 @@ function RemovalForm({ thing }: { thing: Post | Comment }) {
 						{reason.title}
 					</NativeSelectOption>
 				))}
+				{/* As Reddit's list says so, under its own. The app adds a subreddit's with addSubredditRemovalReason. */}
+				{!own.length && (
+					<NativeSelectOption value="none" disabled>
+						r/{data.subreddit.name} has no removal reasons of its own yet
+					</NativeSelectOption>
+				)}
 			</NativeSelect>
 			<Textarea aria-label="Message to the user" placeholder={notify === "none" ? "Message to the user, which won't be sent" : "Message to the user"} value={message} onChange={(event) => setMessage(event.target.value)} className="min-h-28" />
 			<Pills<Notify>

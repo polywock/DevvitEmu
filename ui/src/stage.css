@@ -2259,6 +2259,18 @@ img.sub-icon {
 	height: 100%;
 	border: 0;
 }
+/* A post's page alone, filling the window: an address's `?expanded=isolated`. */
+.isolated {
+	position: fixed;
+	inset: 0;
+	background: var(--bg);
+}
+.isolated iframe {
+	display: block;
+	width: 100%;
+	height: 100%;
+	border: 0;
+}
 /* While a size is being dragged the pointer must stay the shell's, even over the page. */
 .expanded.is-resizing iframe {
 	pointer-events: none;

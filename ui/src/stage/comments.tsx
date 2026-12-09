@@ -1,7 +1,7 @@
-import { ArrowBigDown, ArrowBigUp, Bot, ChevronDown, Ellipsis, Flag, Lock, MessageCircle, MinusCircle, Pin, PlusCircle, Share, Trash2 } from "lucide-react"
+import { ArrowBigDown, ArrowBigUp, Bot, ChevronDown, Ellipsis, Flag, Lock, MessageCircle, MinusCircle, Pin, PlusCircle, Trash2 } from "lucide-react"
 import { Avatar } from "@/components/avatar"
 import { useRef, useState } from "react"
-import { editItems, runMenuItem, toast } from "@/actions"
+import { editItems, runMenuItem } from "@/actions"
 import { StandardTooltip } from "@/components/standard-tooltip"
 import { Button } from "@/components/ui/button"
 import { act } from "@/emu"
@@ -62,7 +62,7 @@ type Thread = { post: Post; all: Comment[]; s: Shell; sort: CommentSort; replyin
 
 /**
  * One comment, as Reddit draws it in a thread: its author's avatar, with a line down from it to its replies and a
- * button on that line that folds the comment away, its text, and the row under it: the vote, Reply, Share and `…`.
+ * button on that line that folds the comment away, its text, and the row under it: the vote, Reply and `…`.
  */
 function CommentView({ comment, thread }: { comment: Comment; thread: Thread }) {
 	const { post, all, s, replyingTo, setReplyingTo } = thread
@@ -87,10 +87,6 @@ function CommentView({ comment, thread }: { comment: Comment; thread: Thread }) 
 				? [{ label: `Delete as u/${comment.author}`, icon: Trash2, run: () => void act("deleteComment", { commentId: comment.id }) }]
 				: []),
 	]
-	const copyLink = () => {
-		void navigator.clipboard?.writeText(new URL(`${post.permalink}${comment.id.slice(3)}/`, location.origin).href)
-		toast("Copied link!")
-	}
 	return (
 		<div className="comment" data-id={comment.id} data-folded={folded || undefined}>
 			<div className="post-meta comment-head">
@@ -148,10 +144,6 @@ function CommentView({ comment, thread }: { comment: Comment; thread: Thread }) 
 									Reply
 								</button>
 							)}
-							<button type="button" className="reply" onClick={copyLink}>
-								<Share aria-hidden="true" />
-								Share
-							</button>
 							{more().length > 0 && (
 								<Menu
 									align="start"

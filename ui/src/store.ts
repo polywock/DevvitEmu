@@ -5,7 +5,7 @@
 import type { ReactNode } from "react"
 import { useSyncExternalStore } from "react"
 import { saved } from "./saved"
-import type { Form, MenuItem, Message, ModPage, Post, Product, Route, Shared, State, User, Way } from "./types"
+import type { Form, MenuItem, Message, ModPage, OpenedAs, Post, Product, Route, Shared, State, User, Way } from "./types"
 
 /** A place been to. There's one, except with pages stacked: then one for each place on the way here, the last showing. */
 export interface View {
@@ -27,6 +27,8 @@ export interface Expanded {
 	home?: HTMLElement
 	/** Whether that page waits beneath as it was, to be told when the view closes. */
 	waits?: boolean
+	/** The size it was asked for at, by an address's `?expanded=`, over the one this tab chose last. */
+	device?: "mobile" | "desktop" | "fullscreen"
 	holder?: HTMLElement
 	frame?: HTMLIFrameElement
 }
@@ -80,6 +82,7 @@ export interface Shell {
 	kept: { redis: number; blob: number; wiki: number; media: number }
 }
 
+const OPENED_AS: OpenedAs[] = ["mobile", "desktop", "fullscreen", "isolated"]
 const MOD_PAGES: ModPage[] = ["queue", "modmail", "banned", "moderators", "log", "rules", "removalreasons", "settings", "postflair", "userflair", "wiki"]
 
 /** What a link's `devvitshare` says, its name in any case, as Reddit reads it. Nothing, where it says nothing that can be read. */
@@ -104,8 +107,11 @@ export function parseRoute(where: { pathname: string; search: string } = locatio
 	if (subreddit && page) return { name: page as "about" | "submit", subreddit }
 	const post = /^\/r\/[^/]+\/comments\/([a-z0-9]+)/i.exec(where.pathname)
 	const share = sharedBy(where.search)
-	if (post) return { name: "post", id: `t3_${post[1]}`, ...(share ? { share } : {}), ...(subreddit ? { subreddit } : {}) }
-	const wanted = new URLSearchParams(where.search).get("post")
+	const expanded = OPENED_AS.find((one) => one === new URLSearchParams(where.search).get("expanded")?.toLowerCase())
+	if (post) return { name: "post", id: `t3_${post[1]}`, ...(share ? { share } : {}), ...(expanded ? { expanded } : {}), ...(subreddit ? { subreddit } : {}) }
+	// Reddit's address for a post with no subreddit in it, `/comments/<id>`, and the shell's own, `/?post=<id>`: the
+	// post is found wherever it is, and the address it has takes their place.
+	const wanted = /^\/comments\/([a-z0-9]+)/i.exec(where.pathname)?.[1] ?? new URLSearchParams(where.search).get("post")
 	if (wanted) return { name: "find", ref: wanted, ...(subreddit ? { subreddit } : {}) }
 	return { name: "feed", ...(subreddit ? { subreddit } : {}) }
 }
@@ -114,7 +120,8 @@ export const sameRoute = (a?: Route, b?: Route) => a?.name === b?.name && (a as 
 
 const way = saved.get("pages", "")
 let shell: Shell = {
-	viewer: saved.get("viewer", ""),
+	// Who an address names, by name or id, or else whoever this tab viewed as last.
+	viewer: new URLSearchParams(location.search).get("user") ?? saved.get("viewer", ""),
 	views: [{ key: 0, route: parseRoute() }],
 	theme: saved.get("theme", "dark") === "light" ? "light" : "dark",
 	feed: saved.get("feed", "desktop") === "mobile" ? "mobile" : "desktop",
@@ -141,7 +148,8 @@ export const useShell = (): Shell => useSyncExternalStore(subscribe, get)
 
 export function viewerId(s: Shell = shell): string {
 	if (s.viewer === "none") return "none"
-	return s.data?.users.some((user) => user.id === s.viewer) ? s.viewer : (s.data?.users[0]?.id ?? "none")
+	const named = s.data?.users.find((user) => user.id === s.viewer || user.name.toLowerCase() === s.viewer.replace(/^u\//i, "").toLowerCase())
+	return named?.id ?? s.data?.users[0]?.id ?? "none"
 }
 export const viewerUser = (s: Shell = shell): User | undefined => s.data?.users.find((user) => user.id === viewerId(s))
 /** The posts this viewer can see. What's been removed is still there for a moderator, as it is on Reddit. */

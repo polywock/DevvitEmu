@@ -6,7 +6,7 @@ import { openExpanded } from "@/frames"
 import { Menu } from "@/overlay/menu"
 import { subredditTones } from "@/lib/tone"
 import { cn } from "@/lib/utils"
-import { columnKey, isAbout, loaded, seeding, sorted, topRoute, useShell, visiblePosts, type Shell, type Sort, type View } from "@/store"
+import { columnKey, isAbout, loaded, seeding, sorted, topRoute, useShell, visiblePosts, type Expanded, type Shell, type Sort, type View } from "@/store"
 import type { Post, Shared } from "@/types"
 import { Comments } from "./comments"
 import { ModTools } from "./modtools"
@@ -90,8 +90,8 @@ function Highlights({ pinned, folded, fold }: { pinned: Post[]; folded: boolean;
  * one, opens so, under the title the link gives, or else the post's. Once for each time it's gone to: closed, it stays
  * closed.
  */
-function OpensExpanded({ postId, share, viewKey }: { postId: string; share: Shared; viewKey: number }) {
-	useEffect(() => openExpanded(postId, share.title ? { title: share.title } : {}), [postId, share.title, share.userData, viewKey])
+function OpensExpanded({ postId, share, device, viewKey }: { postId: string; share?: Shared; device?: Expanded["device"]; viewKey: number }) {
+	useEffect(() => openExpanded(postId, { ...(share?.title ? { title: share.title } : {}), ...(device ? { device } : {}) }), [postId, share?.title, share?.userData, device, viewKey])
 	return null
 }
 
@@ -119,7 +119,10 @@ function Column({ view, s }: { view: View; s: Shell }) {
 				))}
 			</div>
 			{route.name === "post" && (shown[0] ? <Comments post={shown[0]} s={s} /> : <p className="empty is-page">That post isn't here. It may have been deleted, or belong to an earlier run.</p>)}
-			{route.name === "post" && route.share?.expanded && shown[0] && <OpensExpanded postId={route.id} share={route.share} viewKey={view.key} />}
+			{/* A link the app shared that asks for its post expanded, or an address that does, with `?expanded=`. */}
+			{route.name === "post" && (route.share?.expanded || (route.expanded && route.expanded !== "isolated")) && shown[0] && (
+				<OpensExpanded postId={route.id} share={route.share} device={route.expanded === "isolated" ? undefined : route.expanded} viewKey={view.key} />
+			)}
 			{route.name === "feed" && !shown.length && <p className="empty is-page">No posts yet. Seed some in devvit-emu.config.ts, or use the app's menu, under the subreddit's ….</p>}
 		</>
 	)

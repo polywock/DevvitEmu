@@ -1,7 +1,7 @@
 import type { LatencyFigures } from "./shell-api.ts"
 
 /**
- * How long Reddit takes to answer, which the emulator waits as well when the shell's Latency is "reddit". Everything
+ * How long Reddit takes to answer, which the emulator waits as well, times the shell's Latency: 1 is Reddit's. Everything
  * local answers in well under a millisecond, which no app on Reddit sees: a route that makes forty Redis calls one
  * after another, or a page that asks its server for every little thing, is quick here and slow there.
  *

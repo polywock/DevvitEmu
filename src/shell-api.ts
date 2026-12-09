@@ -408,9 +408,9 @@ export type State = {
 	/** How far ahead of the real time the emulator's clock is, in milliseconds. Behind, where a snapshot saved earlier was taken up. */
 	clock: number
 	/**
-	 * How long the app waits for what it asks: `"none"`, as quickly as this machine can, or `"reddit"`, as long as on
-	 * Reddit. `figures` is how long that is, in milliseconds: a page's request there and back, and one call of Redis,
-	 * the Reddit API, and the rest of the platform.
+	 * How long the app waits for what it asks, as a share of how long Reddit takes: `0` not at all, `1` as long as on
+	 * Reddit. `figures` is how long Reddit takes, in milliseconds: a page's request there and back, and one call of
+	 * Redis, the Reddit API, and the rest of the platform.
 	 */
 	latency: { now: Latency; figures: LatencyFigures }
 	/** The file of the snapshot this Reddit was taken up from, where it was, which Reset takes up again. */
@@ -571,7 +571,7 @@ export type Actions = {
 	 * made not to have, so time back is Reset's, which seeds it all again at the real time.
 	 */
 	clock: { takes: { advance: number }; gives: { clock: number } }
-	/** Has the app wait for what it asks as long as on Reddit, or not at all. The seed never waits. */
+	/** Has the app wait for what it asks as long as on Reddit times `latency`: none at `0`. The seed never waits. */
 	latency: { takes: { latency: Latency }; gives: { latency: Latency } }
 	/** Saves settings. Each goes through the app's own check, and what's refused is said by name. */
 	settings: { takes: { values: Record<string, unknown> }; gives: { ok: true } | { ok: false; errors: Record<string, string> } }
@@ -690,7 +690,16 @@ export type Changed = "state" | "log" | "redis" | "blob" | "wiki" | "media"
 export type ShellEvent = { changed: Changed[] } | { realtime: RealtimeEvent }
 export type RealtimeEvent = { channel: string; data: unknown }
 
-/** How long the app waits for what it asks: as quickly as this machine can, or as long as on Reddit. */
-export type Latency = "none" | "reddit"
+/**
+ * How long the app waits for what it asks, as a share of how long Reddit takes: `0` is as quickly as this machine can,
+ * `1` as long as on Reddit, and `2` twice as long.
+ */
+export type Latency = number
 /** How long each thing waits with Reddit's latency, in milliseconds. */
 export type LatencyFigures = { request: number; redis: number; reddit: number; settings: number }
+
+/**
+ * The removal reason Reddit offers every subreddit's moderators beside their own, "Breaking platform rules", by its
+ * id here. It isn't one of the subreddit's, so it isn't in `removalReasons`, and the app doesn't read it there.
+ */
+export type PlatformRules = "breaking-platform-rules"

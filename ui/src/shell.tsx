@@ -8,8 +8,9 @@ import { Dock } from "@/dock/dock"
 import { Dialogs } from "@/overlay/dialogs"
 import { saved } from "@/saved"
 import { ExpandedView } from "@/stage/expanded"
+import { Isolated } from "@/stage/isolated"
 import { plainTones, Stage } from "@/stage/stage"
-import { useShell } from "@/store"
+import { topRoute, useShell } from "@/store"
 
 const under = matchMedia("(max-width: 860px)")
 
@@ -112,11 +113,23 @@ function SidebarButton({ label, onClick, className = "" }: { label: string; onCl
 
 /** The whole page. */
 export function ShellPage() {
-	const { data, expanded } = useShell()
+	const s = useShell()
+	const { data, expanded } = s
 	const name = data?.subreddit.name
+	const route = topRoute(s)
+	const alone = route.name === "post" && route.expanded === "isolated" ? route.id : undefined
 	useEffect(() => {
-		if (name) document.title = `r/${name} · devvit-emu`
-	}, [name])
+		if (name && !alone) document.title = `r/${name} · devvit-emu`
+	}, [name, alone])
+	// A post's page alone, with only what it may ask the shell to show over it.
+	if (alone)
+		return (
+			<TooltipProvider delay={400}>
+				<Isolated postId={alone} />
+				<Dialogs />
+				<Toaster position="bottom-center" />
+			</TooltipProvider>
+		)
 	return (
 		// A moment before anything is said of what the pointer is on, as a title waits, and none between one and the next.
 		<TooltipProvider delay={400}>

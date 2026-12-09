@@ -13,7 +13,12 @@ export type * from "../../src/shell-api"
  * whether the post opens expanded, under what title. `navigateToPost` and the share sheet make these.
  */
 export type Shared = { userData: string | undefined; expanded: boolean; title: string | undefined }
-export type Route = ({ name: "feed" } | { name: "about" } | { name: "submit" } | { name: "post"; id: string; share?: Shared } | { name: "find"; ref: string } | { name: "mod"; id: ModPage }) & { subreddit?: string }
+/**
+ * How a post's address asks for it to be opened, with `?expanded=`: in the expanded view at one of its sizes, or its
+ * page alone, filling the window, with nothing of Reddit around it.
+ */
+export type OpenedAs = "mobile" | "desktop" | "fullscreen" | "isolated"
+export type Route = ({ name: "feed" } | { name: "about" } | { name: "submit" } | { name: "post"; id: string; share?: Shared; expanded?: OpenedAs } | { name: "find"; ref: string } | { name: "mod"; id: ModPage }) & { subreddit?: string }
 
 /** A page of Mod Tools, by the last part of its address: `/mod/<subreddit>/queue`. */
 export type ModPage = "queue" | "modmail" | "banned" | "moderators" | "log" | "rules" | "removalreasons" | "settings" | "postflair" | "userflair" | "wiki"

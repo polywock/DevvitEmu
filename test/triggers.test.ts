@@ -451,6 +451,20 @@ test("a moderator gives a removal reason, and tells whoever wrote it in a commen
 	assert.deepEqual([conversation.participant.name, conversation.messages[0].author, conversation.messages[0].body], ["player_two", "mod_one", "Not here, please."])
 	assert.ok(state.messages.some((one: Sent) => one.to === "player_two" && one.body === "Not here, please."))
 	assert.equal(state.comments.find((one: Sent) => one.id === comment.id).removalReason, "Avoid reposts")
+
+	// Reddit's own reason, which every subreddit's moderators are offered beside the subreddit's, and which the app
+	// doesn't find among them. A seed gives it by name, as it does the subreddit's.
+	const breaking = (await act({ type: "post", title: "Against the rules", text: "x", userId: player })).body
+	const another = (await act({ type: "post", title: "Against them again", text: "x", userId: player })).body
+	for (const one of [breaking, another]) await act({ type: "moderate", kind: "remove", targetId: one.id, userId: mod })
+	assert.equal((await act({ type: "removalReason", targetId: breaking.id, reasonId: "breaking-platform-rules", notify: "comment", message: "This breaks Reddit's rules.", userId: mod })).status, 200)
+	await emulator.emu.as("mod_one").removalReason(another.id, { reason: "Breaking platform rules", message: "So does this." })
+	state = (await ask(shell, "/__emu/state")).body
+	for (const one of [breaking, another]) assert.equal(state.posts.find((shown: Sent) => shown.id === one.id).removalReason, "Breaking platform rules")
+	await emulator.emu.as().run(async () => {
+		const listed = (await sdk.reddit.getSubredditRemovalReasons("emu_test")).map((one: { title: string }) => one.title)
+		assert.ok(listed.includes("Avoid reposts") && !listed.includes("Breaking platform rules"), listed.join(", "))
+	})
 })
 
 /** How many triggers have arrived, once they've stopped arriving: what the test before set off is still on its way. */

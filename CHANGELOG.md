@@ -7,17 +7,34 @@ additions, a minor for anything a project has to change for.
 
 ### Added
 
-- **Latency, in the shell's General tab.** Reddit's has each of a page's requests to its server, and each call the
-  server makes of Redis, the Reddit API and the rest, wait as long as on Reddit, so an app that asks one thing after
-  another is as slow here as it will be there. The figures were recorded on Reddit by the probe: a Redis command
+- **Latency, in the shell's General tab**: None, or 25% to 500% of Reddit's. At 100% each of a page's requests to its
+  server, and each call the server makes of Redis, the Reddit API and the rest, waits as long as on Reddit, so an app
+  that asks one thing after another is as slow here as it will be there. The figures were recorded on Reddit by the probe: a Redis command
   2.6 ms, a Reddit API call 58.6 ms, reading a setting 10.9 ms, and a page's request there and back 50.2 ms.
-  The seed never waits, and unit tests never do. `latency: "reddit"` in the config starts it on. See "How long
+  The seed never waits, and unit tests never do. `latency: 1` in the config starts it at 100%. See "How long
   things take" in `references/reddit.md`.
 
 - **The skill says a post in the feed mustn't catch a scroll.** The browser lets a page in the feed keep the wheel
   or a swipe, and so does the emulator, but Reddit's review turns down an app whose post does. A box filling the
   page with `overscroll-contain` does it without meaning to: nothing scrolled in it is passed on to the feed, even
   when it has nothing to scroll. See "A page" in `references/reddit.md`.
+
+- **A post opens by its id alone**, at `/comments/<id>`, as on Reddit, and its full address works without its title.
+- **A post's address opens it as it's to be tried.** `?expanded=mobile`, `desktop` or `fullscreen` opens it in the
+  expanded view at that size, and `?expanded=isolated` shows its page alone, filling the window, with the shell still
+  answering what it asks: toasts, forms and the rest. `?user=` views it as somebody, by name or id. On a post's own
+  page the address keeps up with the expanded view, opened, resized or closed, so a bookmark opens it the same way. A post's "Open in
+  a new tab" opens it isolated, where it opened the page with nothing to answer it.
+
+### Changed
+
+- **No Share under a post or a comment.** Here it only copied an address in the shell.
+
+### Fixed
+
+- **"Breaking platform rules" is a removal reason on every subreddit**, first in the shell's list, as Reddit offers
+  it beside the subreddit's own. Where a subreddit had none of its own, the shell gave no removal reason at all. The
+  app doesn't find it among the subreddit's, with `getSubredditRemovalReasons`, and a seed gives it by name.
 
 ## 0.2.1
 

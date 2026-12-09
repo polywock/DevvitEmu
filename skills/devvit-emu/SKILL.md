@@ -75,10 +75,21 @@ behind it the runs it came of: the trigger that queued the job, the run that wro
 or a test it's `emu.why("some_user")` and `emu.runs({ about: "some_user" })`. See
 [references/runs.md](references/runs.md).
 
-In a browser, `http://localhost:5300/?post=<id>` opens a post's page directly. The app is in a frame served
-from the second port. To load an app page by itself, take its address from `entrypoints` and add
-`?post=<t3 id>&user=<t2 id>` (and `&mode=expanded`). That's easier for browser tools, but with no shell around it
-nothing answers `requestExpandedMode`, toasts or forms. Use `localhost`, `127.0.0.1` or `[::1]`: any other name gets a
+In a browser, a post opens by its id alone, wherever it is: `http://localhost:5300/comments/<id>`, as Reddit has it
+(`emu001`, or `t3_emu001`, or the id a seed gave it). Its full address, `/r/<subreddit>/comments/<id>/<title>/`,
+works with or without the title, and so does `/?post=<id>`. Each takes two more, for opening it straight into what's
+to be tried:
+
+- `?expanded=mobile`, `desktop` or `fullscreen` opens it in the expanded view at that size. `?expanded=isolated` is its
+  page alone, filling the window, with nothing of Reddit around it: the easiest for browser tools, and the shell still
+  answers what the page asks, toasts and forms and the rest. Left out, it's inline, in its post.
+- `?user=` views it as somebody, by name or `t2_` id, or `none` for logged out.
+
+```
+http://localhost:5300/comments/emu001?expanded=isolated&user=alice
+```
+
+The app is in a frame served from the second port. Use `localhost`, `127.0.0.1` or `[::1]`: any other name gets a
 403.
 
 To start it from code, for browser tests of the app say, `startEmulator` is in `devvit-emu/emulator`:

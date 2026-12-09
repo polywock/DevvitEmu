@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto"
 import { EventEmitter } from "node:events"
 import { whenOf, type When } from "./clock.ts"
 import { clearRuns, didThis, newRuns, runNow, type Run, type Runs } from "./runs.ts"
+import type { PlatformRules } from "./shell-api.ts"
 
 export type T1 = `t1_${string}`
 export type T2 = `t2_${string}`
@@ -192,6 +193,11 @@ export type LoggedAction = { id: string; at: number; action: string; moderator: 
 /** A note moderators keep about a user. `type` is `NOTE` for one written by hand, and `REMOVAL` for one left with a removal. */
 export type ModNote = { id: string; at: number; type: string; userId: T2; operatorId: T2; note: string; label: string | undefined; redditId: string | undefined }
 export type RemovalReason = { id: string; title: string; message: string }
+/**
+ * The removal reason Reddit offers every subreddit's moderators beside their own, whether the subreddit has any or
+ * not. It isn't one of the subreddit's: the app doesn't find it with `getSubredditRemovalReasons`.
+ */
+export const PLATFORM_RULES: RemovalReason & { id: PlatformRules } = { id: "breaking-platform-rules", title: "Breaking platform rules", message: "" }
 /** A page of the subreddit's wiki, with every version it has had, oldest first. */
 export type WikiPage = { name: string; revisions: { id: string; at: number; authorId: T2; content: string; reason: string }[]; listed: boolean; permLevel: number; editors: Set<T2> }
 
@@ -1273,12 +1279,17 @@ export class World extends EventEmitter<WorldEvents> {
 	 * Says why something was removed: the reason goes on it, and a note about it on its author, as the SDK's
 	 * `addRemovalNote` and a moderator's "Add removal reason" both do.
 	 */
+	/** One of the subreddit's removal reasons by its id, or Reddit's own, which every subreddit has. */
+	removalReasonNamed(id: string): RemovalReason | undefined {
+		return this.removalReasons.get(id) ?? (id === PLATFORM_RULES.id ? PLATFORM_RULES : undefined)
+	}
+
 	giveRemovalReason(thing: Post | Comment, reasonId: string | undefined, note: string, by: User): void {
-		if (reasonId && !this.removalReasons.has(reasonId)) throw new Error(`devvit-emu: r/${this.subreddit.name} has no removal reason ${reasonId}`)
+		if (reasonId && !this.removalReasonNamed(reasonId)) throw new Error(`devvit-emu: r/${this.subreddit.name} has no removal reason ${reasonId}`)
 		thing.removalReason = reasonId || undefined
 		const author = this.userById(thing.authorId)
 		if (author) this.addModNote({ type: "REMOVAL", user: author, note, redditId: thing.id, by })
-		this.record("reddit", `u/${by.name} gave a removal reason for ${"kind" in thing ? `"${thing.title}"` : thing.id}: ${(reasonId && this.removalReasons.get(reasonId)?.title) || "none"}`, note || undefined)
+		this.record("reddit", `u/${by.name} gave a removal reason for ${"kind" in thing ? `"${thing.title}"` : thing.id}: ${(reasonId && this.removalReasonNamed(reasonId)?.title) || "none"}`, note || undefined)
 		this.changed()
 	}
 

@@ -86,7 +86,8 @@ Everything here answers in well under a millisecond. On Reddit, found by the pro
 So a route that makes forty Redis calls one after another takes a tenth of a second on Reddit, and one that looks
 up the subreddit, the post and the user in turn takes about 180 ms before it does anything. Ask Redis several things
 at once (`Promise.all`, or `mGet` and `hGetAll` in one call), and don't ask the Reddit API for what `context` already
-says. **Latency** in the shell's General tab, or `latency: "reddit"` in the config, has the emulator wait as long.
+says. **Latency** in the shell's General tab, or `latency: 1` in the config, has the emulator wait as long, and 200% or
+500% (`2`, `5`) as long as a slow connection might.
 
 ## Between a page and the app's server
 

@@ -89,6 +89,67 @@ test("a post's page runs in the shell with Devvit's context, as whoever is viewi
 	await sees(inline().locator("#who"), "mod_one on")
 })
 
+test("a post's address opens it expanded at a size, or its page alone, and as whoever it names", { skip }, async () => {
+	// Fullscreen, as player_two, with the post under it.
+	await page.goto(`${emulator.url}${post.permalink}?expanded=fullscreen&user=player_two`)
+	await sees(expanded().locator("#mode"), "expanded")
+	await sees(expanded().locator("#who"), `player_two on ${post.id}`)
+	assert.equal(await page.locator(".expanded").getAttribute("data-device"), "fullscreen")
+	await page.locator(".expanded").getByRole("button", { name: "Close" }).click()
+	await sees(inline().locator("#who"), `player_two on ${post.id}`)
+
+	// The page alone: nothing of Reddit around it, and the shell still answering it.
+	await page.goto(`${emulator.url}${post.permalink}?expanded=isolated&user=t2_mod_one`)
+	const alone = page.frameLocator(".isolated iframe")
+	await sees(alone.locator("#who"), `mod_one on ${post.id}`)
+	await sees(alone.locator("#mode"), "expanded")
+	assert.equal(await page.locator(".post, #dock").count(), 0)
+	await alone.locator("#toast").click()
+	await sees(page.locator("[data-sonner-toast]"), /./)
+
+	// Without either, inline, as whoever this tab viewed as.
+	await page.goto(`${emulator.url}${post.permalink}`)
+	await sees(inline().locator("#mode"), "inline")
+	assert.equal(await page.locator(".expanded").count(), 0)
+
+	// The shorter addresses Reddit has, with no title, or no subreddit either, and the shell's `?post=`: each opens
+	// the post, and what it asked for goes on with it.
+	const id = post.id.slice(3)
+	for (const [address, device] of [
+		[`/r/emu_test/comments/${id}?expanded=desktop`, "desktop"],
+		[`/comments/${id}?expanded=mobile&user=player_two`, "mobile"],
+		[`/?post=${id}&expanded=fullscreen`, "fullscreen"],
+	] as const) {
+		await page.goto(`${emulator.url}${address}`)
+		await sees(expanded().locator("#mode"), "expanded")
+		assert.equal(await page.locator(".expanded").getAttribute("data-device"), device, address)
+		if (address.includes("player_two")) await sees(expanded().locator("#who"), `player_two on ${post.id}`)
+		// A post found by its id alone goes to the address it has, still asking for the same.
+		if (!address.startsWith("/r/")) assert.match(page.url(), new RegExp(`${post.permalink}\\?.*expanded=${device}`), address)
+	}
+	await page.goto(`${emulator.url}/comments/${id}?expanded=isolated`)
+	await sees(page.frameLocator(".isolated iframe").locator("#mode"), "expanded")
+
+	// On the post's own page the address keeps up with the view, to be kept and opened the same way again: the size
+	// it's at, and nothing once it's closed.
+	const says = () => new URL(page.url()).searchParams.get("expanded")
+	await page.goto(`${emulator.url}${post.permalink}?expanded=mobile`)
+	await sees(expanded().locator("#mode"), "expanded")
+	await page.selectOption('.expanded select[aria-label="Size"]', { label: "Fullscreen" })
+	await page.waitForURL((url) => url.searchParams.get("expanded") === "fullscreen")
+	await page.selectOption('.expanded select[aria-label="Size"]', { label: "Desktop" })
+	await page.waitForURL((url) => url.searchParams.get("expanded") === "desktop")
+	await page.locator(".expanded").getByRole("button", { name: "Close" }).click()
+	await gone(page.locator(".expanded"))
+	assert.equal(says(), null)
+	assert.equal(new URL(page.url()).pathname, post.permalink)
+	// A size chosen is remembered for the tab, so the phone's, as the tests after this one expect.
+	await page.goto(`${emulator.url}${post.permalink}?expanded=desktop`)
+	await page.selectOption('.expanded select[aria-label="Size"]', { label: "Mobile" })
+	await page.locator(".expanded").getByRole("button", { name: "Close" }).click()
+	await gone(page.locator(".expanded"))
+})
+
 test("expanded mode opens at Reddit's size, and closes from either side", { skip }, async () => {
 	await openPost()
 	await inline().locator("#clock").click()

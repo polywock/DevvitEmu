@@ -1,7 +1,7 @@
-import { ArrowBigDown, ArrowBigUp, ArrowLeft, Bot, Braces, Ellipsis, ExternalLink, Flag, Gamepad2, Link, Lock, Maximize2, MessageCircle, Pin, RotateCw, Share, Trash2 } from "lucide-react"
+import { ArrowBigDown, ArrowBigUp, ArrowLeft, Bot, Braces, Ellipsis, ExternalLink, Flag, Gamepad2, Lock, Maximize2, MessageCircle, Pin, RotateCw, Trash2 } from "lucide-react"
 import { Avatar } from "@/components/avatar"
 import { useLayoutEffect, useRef } from "react"
-import { editItems, go, markItems, runMenuItem, showContent, toast } from "@/actions"
+import { editItems, go, markItems, runMenuItem, showContent } from "@/actions"
 import { Json } from "@/components/json"
 import { cn } from "@/lib/utils"
 import { StandardTooltip } from "@/components/standard-tooltip"
@@ -9,7 +9,7 @@ import { act } from "@/emu"
 import { holdPost, openExpanded, reloadPost } from "@/frames"
 import { Menu } from "@/overlay/menu"
 import { report } from "@/overlay/report"
-import { ago, feedOf, get, menuItemsFor, shownSubreddit, topRoute, viewerId, viewerUser, type Shell } from "@/store"
+import { ago, feedOf, menuItemsFor, shownSubreddit, topRoute, viewerId, viewerUser, type Shell } from "@/store"
 import type { Flair, MenuEntry, Post } from "@/types"
 import { Flags, flagged } from "./flags"
 import { Author, Distinguished, ModActions } from "./people"
@@ -58,12 +58,6 @@ function Vote({ post, s }: { post: Post; s: Shell }) {
 	)
 }
 
-/** Copies the post's address here, in the shell, where Reddit copies its own. */
-const copyLink = (post: Post) => {
-	void navigator.clipboard?.writeText(new URL(post.permalink, location.origin).href)
-	toast("Copied link!")
-}
-
 /** What on a card does something of its own, which a click on it is for, and not for opening the post. */
 const OWN_CLICK = "a, button, input, textarea, select, label, summary, [role='menu'], [role='menuitem'], [role='dialog'], .frame"
 
@@ -100,7 +94,6 @@ function postEntries(post: Post, article: HTMLElement | null): MenuEntry[] {
 	const holder = article?.querySelector<HTMLElement>(".frame") ?? null
 	const custom = post.kind === "custom"
 	const appItems = menuItemsFor("post").map((item) => ({ label: item.label, icon: Bot, run: () => void runMenuItem(item, "post", post.id), what: item.description }))
-	const entrypoints = get().data?.entrypoints ?? {}
 	const gone = () => void act("deletePost", { postId: post.id }).then(() => topRoute().name === "post" && go(feedOf(shownSubreddit())))
 	const forAnyone: MenuEntry[] = [
 		...editItems(post),
@@ -117,7 +110,8 @@ function postEntries(post: Post, article: HTMLElement | null): MenuEntry[] {
 		...(appItems.length ? [null] : []),
 		...(custom && holder ? [{ label: "Reload this post", icon: RotateCw, run: () => reloadPost(holder) }] : []),
 		...(custom ? [{ label: "Open expanded", icon: Maximize2, run: () => openExpanded(post.id, { from: holder?.querySelector("iframe") ?? undefined }) }] : []),
-		...(custom ? [{ label: "Open in a new tab", icon: ExternalLink, run: () => void window.open(`${entrypoints[post.entry] ?? entrypoints.default}?${new URLSearchParams({ post: post.id, user: viewerId() })}`, "_blank") }] : []),
+		// The page alone, filling a tab, as whoever's viewing, with the shell still answering it.
+		...(custom ? [{ label: "Open in a new tab", icon: ExternalLink, run: () => void window.open(`${post.permalink}?${new URLSearchParams({ expanded: "isolated", user: viewerId() })}`, "_blank") }] : []),
 		{ label: "See post data", icon: Braces, run: () => showContent("Post data", <Json className="max-h-[60vh] text-xs" value={post.postData ?? null} />, { description: `${post.id} · what context.postData holds for this post`, wide: true }) },
 		...(forAnyone.length ? [null, ...forAnyone] : []),
 	]
@@ -222,7 +216,8 @@ export function PostCard({ post, s, single }: { post: Post; s: Shell; single?: b
 					)}
 				</div>
 			)}
-			{/* Reddit's action row: the vote, its comments, sharing it, and on the right what a moderator does. */}
+			{/* Reddit's action row: the vote, its comments, and on the right what a moderator does. Reddit's Share is
+			    left out: here it would only copy an address in the shell. */}
 			<div className="post-footer">
 				<Vote post={post} s={s} />
 				<StandardTooltip text="Comments">
@@ -232,15 +227,6 @@ export function PostCard({ post, s, single }: { post: Post; s: Shell; single?: b
 						<span className="sr-only">{post.comments === 1 ? "comment" : "comments"}</span>
 					</a>
 				</StandardTooltip>
-				<Menu
-					align="start"
-					trigger={
-						<button type="button" className="pill">
-							<Share aria-hidden="true" /> Share
-						</button>
-					}
-					entries={() => [{ label: "Copy link", icon: Link, run: () => copyLink(post) }]}
-				/>
 				<span className="flex-1" />
 				{moderator && <ModActions thing={post} />}
 			</div>

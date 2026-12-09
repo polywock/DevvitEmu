@@ -53,8 +53,12 @@ function settle() {
 	const route = s.views.at(-1)!.route
 	if (!s.data || !loaded(s) || seeding(s) || route.name !== "find") return
 	const wanted = route.ref.toLowerCase()
+	// What else the address asked for, `?expanded=` and `?user=`, goes on to the post's own.
+	const asked = new URLSearchParams(location.search)
+	asked.delete("post")
+	const carried = asked.size ? `?${asked}` : ""
 	const found = s.data.posts.find((post) => post.id === wanted || post.id === `t3_${wanted}`)
-	if (found) return go(found.permalink, true)
+	if (found) return go(`${found.permalink}${carried}`, true)
 	if (finding === route.ref) return
 	finding = route.ref
 	void fetch(about("/__emu/find", { post: route.ref }))
@@ -62,7 +66,7 @@ function settle() {
 		.catch((): Found => ({ permalink: undefined }))
 		.then(({ permalink }) => {
 			finding = undefined
-			if (permalink) return go(permalink, true)
+			if (permalink) return go(`${permalink}${carried}`, true)
 			showRoute({ name: "feed", ...(route.subreddit ? { subreddit: route.subreddit } : {}) })
 			toast(`There's no post ${wanted}`)
 		})

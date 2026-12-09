@@ -304,8 +304,8 @@ export async function startEmulator(options: StartOptions = {}) {
 	hearConsole()
 	let phase: Phase = "starting"
 	/** How long the app waits for what it asks, which the shell may change while it runs. The seed never waits. */
-	let latency: Latency = "none"
-	const waiting = () => latency === "reddit" && phase === "ready"
+	let latency: Latency = 0
+	const waiting = () => latency > 0 && phase === "ready"
 	let bootError: string | undefined
 	let shellPort = 0
 	let webviewPort = 0
@@ -415,7 +415,7 @@ export async function startEmulator(options: StartOptions = {}) {
 			return sendWords(res, 400, "failed to read request body")
 		}
 		// The time a page's request takes to reach the app on Reddit and come back, waited at once.
-		if (from === "page" && waiting()) await waitFor(REDDIT_LATENCY.request)
+		if (from === "page" && waiting()) await waitFor(REDDIT_LATENCY.request * latency)
 
 		const real = { writeHead: res.writeHead.bind(res), end: res.end.bind(res) as (...args: unknown[]) => http.ServerResponse }
 		let over = false
@@ -841,7 +841,7 @@ export async function startEmulator(options: StartOptions = {}) {
 	installPlatform({
 		// The subreddit's own, for whichever one the app's code is running for.
 		services: () => at().services,
-		latency: (service) => (waiting() ? serviceLatency(service) : 0),
+		latency: (service) => (waiting() ? serviceLatency(service) * latency : 0),
 		metadata: () => requestMetadata() ?? handling.getStore(),
 		appConfig: () => appConfig,
 		asUserScopes: () => asUserScopes,
@@ -1613,7 +1613,7 @@ export async function startEmulator(options: StartOptions = {}) {
 	}
 	reddit.runs.quiet = options.quiet ?? config.quiet ?? false
 	// As the config starts it. The shell changes it from there, and a config loaded again with the server leaves it be.
-	latency = config.latency ?? "none"
+	latency = config.latency ?? 0
 	// The subreddits the config names, or the one there's always been.
 	const named = config.subreddits?.length ? config.subreddits.map((one) => (typeof one === "string" ? { name: one } : one)) : [{ name: config.subreddit ?? devvitJson.dev?.subreddit ?? `${appName}_dev` }]
 	try {

@@ -15,12 +15,13 @@ import { InboxButton } from "../inbox"
 /** How wide the feed is shown: as Reddit shows it on a computer, or on a phone. */
 const FEEDS: Record<Shell["feed"], string> = { desktop: "Desktop", mobile: "Mobile" }
 
-/** How long the app waits for what it asks. */
-const LATENCIES: Record<Latency, string> = { none: "None", reddit: "Reddit's" }
+/** How long the app waits for what it asks, as a share of how long Reddit takes. */
+const LATENCIES: Latency[] = [0, 0.25, 0.5, 1, 2, 5]
+const latencyNamed = (latency: Latency) => (latency === 0 ? "None" : `${Math.round(latency * 100)}%`)
 
-/** Reddit's figures, as a line under its entry. */
-const reddits = (figures: LatencyFigures) =>
-	`A request ${ms(figures.request)}, a Redis call ${ms(figures.redis)}, a Reddit API call ${ms(figures.reddit)}, any other ${ms(figures.settings)}`
+/** What the row says when the pointer rests on it, with how long Reddit takes, which is 100%. */
+const latencyTip = (figures: LatencyFigures) =>
+	`How long the app waits for a page's request, and for each call to Redis, the Reddit API and the rest. 100% is as on Reddit: a request ${ms(figures.request)}, a Redis call ${ms(figures.redis)}, a Reddit API call ${ms(figures.reddit)}, any other ${ms(figures.settings)}. The seed never waits.`
 const ms = (figure: number) => `${figure < 10 ? figure.toFixed(1) : Math.round(figure)} ms`
 
 /** How far the clock can be moved on at once. */
@@ -92,20 +93,19 @@ export function Inspector({ errors, show }: PanelProps) {
 			</Row>
 
 			{/* How long the app waits for what it asks: as quickly as this machine can, or as long as on Reddit. */}
-			<Row label="Latency" labelId="latency-label" tip="How long the app waits for a page's request, and for each call to Redis, the Reddit API and the rest. The seed never waits.">
+			<Row label="Latency" labelId="latency-label" tip={latencyTip(data.latency.figures)}>
 				<Menu
 					trigger={
 						<ValueButton id="latency" aria-labelledby="latency-label latency" data-value={data.latency.now}>
-							{LATENCIES[data.latency.now]}
+							{latencyNamed(data.latency.now)}
 						</ValueButton>
 					}
 					entries={() =>
-						(Object.keys(LATENCIES) as Latency[]).map((latency) => ({
-							label: LATENCIES[latency],
-							what: latency === "reddit" ? reddits(data.latency.figures) : "As quickly as this machine can",
+						LATENCIES.map((latency) => ({
+							label: latencyNamed(latency),
 							chosen: latency === data.latency.now,
 							run: () => void act("latency", { latency }),
-							data: { value: latency },
+							data: { value: String(latency) },
 						}))
 					}
 				/>

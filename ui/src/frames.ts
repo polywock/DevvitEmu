@@ -6,7 +6,7 @@
 // box a page goes in, with nothing inside, and what's inside is put there, moved and taken away here.
 
 import { bridge, note } from "./emu"
-import { get, set, shownSubreddit, topRoute, viewerId } from "./store"
+import { get, set, shownSubreddit, topRoute, viewerId, type Expanded } from "./store"
 import type { Way } from "./types"
 
 export const IMMERSIVE = { inline: 1, expanded: 2 } as const
@@ -157,7 +157,7 @@ export function reloadPost(holder: HTMLElement) {
 let opened = 0
 let warnedOfMoving = false
 
-export function openExpanded(postId: string, { src, title, from, blank }: { src?: string; title?: string; from?: HTMLIFrameElement; blank?: boolean } = {}) {
+export function openExpanded(postId: string, { src, title, from, blank, device }: { src?: string; title?: string; from?: HTMLIFrameElement; blank?: boolean; device?: Expanded["device"] } = {}) {
 	closeExpanded()
 	const { data, way } = get()
 	const post = data?.posts.find((candidate) => candidate.id === postId)
@@ -176,7 +176,7 @@ export function openExpanded(postId: string, { src, title, from, blank }: { src?
 	}
 	// With pages stacked the inline page isn't touched: it waits beneath the view, and is told the view is "expanded".
 	const waits = !keeps && way === "stacked" && Boolean(from?.isConnected) && frames.has(from!)
-	set({ expanded: { key: ++opened, postId, title: title || post.title, src, blank, from, home: keeps ? home : undefined, waits } })
+	set({ expanded: { key: ++opened, postId, title: title || post.title, src, blank, from, home: keeps ? home : undefined, waits, device } })
 }
 
 /** The expanded view's box has been drawn: this puts in it what it was opened for. */

@@ -1,18 +1,32 @@
 import { Moon, Sun, X } from "lucide-react"
-import { type PointerEvent, useLayoutEffect, useRef, useState } from "react"
+import { type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { toggleTheme } from "@/actions"
 import { StandardTooltip } from "@/components/standard-tooltip"
 import { Button } from "@/components/ui/button"
 import { closeExpanded, fillExpanded } from "@/frames"
 import { cn } from "@/lib/utils"
 import { saved } from "@/saved"
-import { useShell, type Expanded } from "@/store"
+import { parseRoute, useShell, type Expanded } from "@/store"
 
 /** The sizes the expanded view offers. The first two are Reddit's own; Custom is dragged to whatever's wanted. */
 const DEVICES = ["mobile", "desktop", "fullscreen", "custom"] as const
 type Device = (typeof DEVICES)[number]
 const CUSTOM_SMALLEST = { width: 200, height: 160 }
 type Axis = "x" | "y" | "xy"
+
+/**
+ * On a post's own page, its address says how it's open, `?expanded=` and the size, so that it can be kept and opened
+ * the same way again. A Custom size can't be said, and nor can closed: both leave it out. The feed's address says
+ * nothing of the view, and an address that has gone on elsewhere is left alone.
+ */
+function addressSays(postId: string, device: Device | undefined) {
+	const here = parseRoute()
+	if (here.name !== "post" || here.id !== postId || here.expanded === "isolated") return
+	const address = new URL(location.href)
+	if (device && device !== "custom") address.searchParams.set("expanded", device)
+	else address.searchParams.delete("expanded")
+	if (address.href !== location.href) history.replaceState(history.state, "", address)
+}
 
 /**
  * The expanded view, as Reddit shows it: a title bar with a close button, and the size picker app owners get. This
@@ -26,6 +40,7 @@ export function ExpandedView({ expanded }: { expanded: Expanded }) {
 	const box = useRef<HTMLDivElement>(null)
 	const holder = useRef<HTMLDivElement>(null)
 	const [device, setDevice] = useState<Device>(() => {
+		if (expanded.device) return expanded.device
 		const last = saved.get("device", "mobile") as Device
 		return DEVICES.includes(last) ? last : "mobile"
 	})
@@ -55,6 +70,9 @@ export function ExpandedView({ expanded }: { expanded: Expanded }) {
 		const shown = showing.width >= CUSTOM_SMALLEST.width && showing.height >= CUSTOM_SMALLEST.height
 		fitCustom(width || (shown ? showing.width : 375), height || (shown ? showing.height : 596))
 	}
+
+	useEffect(() => addressSays(expanded.postId, device), [expanded.postId, device])
+	useEffect(() => () => addressSays(expanded.postId, undefined), [expanded.postId])
 
 	useLayoutEffect(() => {
 		const element = holder.current!

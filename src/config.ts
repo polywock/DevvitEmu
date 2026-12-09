@@ -492,10 +492,10 @@ export type EmuConfig = {
 	 */
 	pagePolicy?: boolean
 	/**
-	 * How long the app waits for what it asks. `"reddit"` has each of a page's requests to its server, and each call
-	 * the server makes of Redis, the Reddit API and the rest, wait as long as it does on Reddit, as recorded there.
-	 * Left out, everything is answered as quickly as this machine can. The shell's General tab changes it while the
-	 * emulator runs. The seed never waits.
+	 * How long the app waits for what it asks, as a share of how long Reddit takes: `1` has each of a page's requests
+	 * to its server, and each call the server makes of Redis, the Reddit API and the rest, wait as long as it does on
+	 * Reddit, as recorded there, `0.5` half that, and `2` twice. Left out, or `0`, everything is answered as quickly
+	 * as this machine can. The shell's General tab changes it while the emulator runs. The seed never waits.
 	 */
 	latency?: Latency
 	/**

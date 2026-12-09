@@ -473,23 +473,28 @@ test("a promoted post is shown as one, and its page is given the ad's payload on
 	assert.throws(() => emulator.emu.createPost({ title: "Too much", adPayload: { blob: "x".repeat(3000) } }), /an ad's payload is 2 KB at most/)
 })
 
-test("with Reddit's latency, a page's request waits as one does on Reddit, and so does each call its route makes", async () => {
-	const latency = (chosen: "none" | "reddit") => ask(shell, "/__emu/act", { body: { type: "latency", latency: chosen, userId: "t2_mod_one" } })
+test("with latency, a page's request waits as one does on Reddit, times the share chosen, and so does each call its route makes", async () => {
+	const latency = (chosen: unknown) => ask(shell, "/__emu/act", { body: { type: "latency", latency: chosen, userId: "t2_mod_one" } })
 	const timed = async () => {
 		const started = performance.now()
 		assert.equal((await ask(pages, "/api/count")).status, 200)
 		return performance.now() - started
 	}
 	try {
-		assert.deepEqual((await latency("reddit")).body, { latency: "reddit" })
-		assert.equal(((await ask(shell, "/__emu/state")).body as { latency: { now: string } }).latency.now, "reddit")
+		assert.deepEqual((await latency(1)).body, { latency: 1 })
+		assert.equal(((await ask(shell, "/__emu/state")).body as { latency: { now: number } }).latency.now, 1)
 		// The request there and back, and the one Redis command the route makes.
+		const once = REDDIT_LATENCY.request + REDDIT_LATENCY.redis
 		const waited = await timed()
-		assert.ok(waited >= REDDIT_LATENCY.request + REDDIT_LATENCY.redis - 1, `waited ${waited} ms`)
+		assert.ok(waited >= once - 1, `waited ${waited} ms`)
+		// Twice as long.
+		await latency(2)
+		const twice = await timed()
+		assert.ok(twice >= 2 * once - 1, `waited ${twice} ms`)
 		// Anything else is refused, in words that say what it may be.
-		assert.equal((await ask(shell, "/__emu/act", { body: { type: "latency", latency: "slow", userId: "t2_mod_one" } })).status, 400)
+		for (const refused of ["slow", -1, 11]) assert.equal((await latency(refused)).status, 400, String(refused))
 	} finally {
-		await latency("none")
+		await latency(0)
 	}
 	assert.ok((await timed()) < REDDIT_LATENCY.request + REDDIT_LATENCY.redis, "with none, it's answered at once")
 })

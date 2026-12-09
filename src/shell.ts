@@ -235,7 +235,7 @@ export function createShell(p: ShellPlatform) {
 	}
 	/** The moderator who removed something, where one did: not AutoModerator holding it, nor its author deleting it. */
 	const removerOf = (thing: Post | Comment): string | undefined => (thing.removed && !thing.filtered && !thing.deleted && thing.removedById ? p.world.userById(thing.removedById)?.name : undefined)
-	const reasonOf = (thing: Post | Comment): string | undefined => (thing.removalReason ? (p.world.removalReasons.get(thing.removalReason)?.title ?? thing.removalReason) : undefined)
+	const reasonOf = (thing: Post | Comment): string | undefined => (thing.removalReason ? (p.world.removalReasonNamed(thing.removalReason)?.title ?? thing.removalReason) : undefined)
 
 	/** Who has voted on a post or a comment, by id, and which way: its author, and whoever else has. */
 	const votesOn = (thing: Post | Comment): Record<string, 1 | -1> => {
@@ -450,7 +450,7 @@ export function createShell(p: ShellPlatform) {
 			return { clock: clock.offset }
 		},
 		latency(sent) {
-			if (sent.latency !== "none" && sent.latency !== "reddit") throw new Error(`Latency is "none" or "reddit", not ${JSON.stringify(sent.latency)}`)
+			if (typeof sent.latency !== "number" || !(sent.latency >= 0 && sent.latency <= 10)) throw new Error(`Latency is a share of Reddit's, from 0 for none to 10 for ten times as long: not ${JSON.stringify(sent.latency)}`)
 			p.latency.set(sent.latency)
 			p.world.changed("state")
 			return { latency: p.latency.get() }

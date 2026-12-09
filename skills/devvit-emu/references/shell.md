@@ -23,8 +23,8 @@ the tools for looking into it docked beside.
 - **Community highlights**: what moderators have pinned, over the feed, under a heading that folds them away. One
   is shown whole, at the top of the feed, so pinning a post never loads its page again; more are cards to open.
 - **A post's page** is Reddit's: a way back, the subreddit over its author, and its comments in threads, each
-  reply hung on its parent's line, with a button on the line that folds a comment away, and a vote, Reply, Share
-  and `…` under each. Comments are ordered Best, Top, New or Old.
+  reply hung on its parent's line, with a button on the line that folds a comment away, and a vote, Reply and `…`
+  under each. Reddit's Share isn't there, on a comment or a post: here it would only copy an address in the shell. Comments are ordered Best, Top, New or Old.
 - **Mod Tools**, for a moderator, are a place of their own, at `/mod/<subreddit>/queue`, with Reddit's left nav:
   - **Queues**: Needs Review, Reported, Removed, Edited and Unmoderated, each what the app reads with
     `getModQueue` and the rest, with Approve, Remove, Spam, Flair (Reddit's picker, which sends
@@ -51,14 +51,17 @@ the tools for looking into it docked beside.
 - **Feed and post pages.** Every post made through `reddit.submitCustomPost` shows up, at the height it asked for.
   A post's title opens its page, where comments the app makes appear and you can comment yourself. Over the feed,
   Best, Hot, New and Top order it, with what's pinned on top whatever the order. Under each post, Reddit's action
-  row: the vote, its comments, and Share, which copies its address here. A vote moves the score the app reads, and
+  row: the vote and its comments. A vote moves the score the app reads, and
   its author's own upvote counts from the start, as on Reddit.
 - **Create Post**, in the subreddit's header, opens Reddit's page for it, `/r/<subreddit>/submit`, and posts as
   whoever's viewing: a title, and text or a link, with the subreddit's
   post flair where it has some. The app is sent `onPostSubmit` and `onPostCreate`, and the shell goes to the post.
   Somebody banned can't post.
-  `/?post=<id>` opens a post directly, on whichever subreddit it's on, and so does the app sending you
-  to one with `navigateTo`.
+  `/comments/<id>` and `/?post=<id>` open a post directly, on whichever subreddit it's on, and so does the app
+  sending you to one with `navigateTo`. A post's own address works without its title too. Each takes `?expanded=mobile`, `desktop` or `fullscreen`, which opens
+  it in the expanded view at that size, or `isolated`, its page alone, filling the window, with the shell still
+  answering it. `?user=` views it as somebody, by name or `t2_` id, or `none`. On a post's own page the address keeps
+  up with the expanded view, the size it's at or nothing once it's closed, so it can be bookmarked to open that way.
 - **Links into the app.** `navigateToPost(id, { presentation: "expanded", title })` opens the post expanded, under
   that title. `showShareSheet({ data })` copies a link, as Reddit's site does, and its toast has **Open it**: the
   link opens the post with `data` for the page there to read with `getShareData()`. Both are a `devvitshare` on the
@@ -83,14 +86,15 @@ the tools for looking into it docked beside.
 - **Menu items and forms** from `devvit.json`, on posts and comments, shown to whoever they're for. A `showForm`
   answer opens the form and posts it to the form's endpoint.
 - **A post's dots** have the app's own menu items for a post, then what the emulator does with its page: reload it,
-  open it expanded, open it in a new tab (for the browser's tools), and see its post data. Then editing a text
+  open it expanded, open it in a new tab (`?expanded=isolated`, as whoever's viewing), and see its post data. Then editing a text
   post's text, which sends `onPostUpdate`, reporting it, and deleting it. A moderator can edit and delete it too, as its
   author would ("Edit as u/…", "Delete as u/…"), which is how an app is shown one of its own posts going. A comment
   has the same, and its edit sends `onCommentUpdate`.
 - **Moderating.** Under a post or comment, a moderator has approve, remove, and a shield with the rest: spam,
   highlights (Reddit's word for stickying), lock, NSFW, spoiler, and having AutoModerator hold it back. What a
   moderator removed stays visible to moderators, as Reddit shows it: who removed it, and its reason, or **Add
-  removal reason**, which picks one of the subreddit's, writes its message in, and tells whoever wrote it in a
+  removal reason**, which picks Reddit's own, **Breaking platform rules**, which every subreddit has, or one of the
+  subreddit's, writes its message in, and tells whoever wrote it in a
   comment under it or in modmail, as the Mod Team or as the moderator. Approving it again is behind the shield.
   What a moderator approved says who did and when, where the buttons were, and removing it is behind the shield.
   On the mobile feed each is only who, marked red or green, with the rest in its tooltip. What it's been reported
@@ -124,9 +128,10 @@ underline says more when the pointer rests on it:
   bans run out, and `Date` in the app's server and pages follows. Timers in the app don't jump. It only goes on:
   what's happened, a trigger sent or a key gone, can't be made not to have. **Reset** puts it back, with the rest.
   Taken up from a snapshot, it goes on from when the snapshot was saved, and says how far behind real time that is.
-- **Latency: None or Reddit's.** Reddit's has each of a page's requests, and each call the app's server makes of
-  Redis, the Reddit API and the rest, wait as long as it does on Reddit, as recorded there: see "How long things
-  take" in [reddit.md](reddit.md). The seed never waits. `latency` in the config says which it starts as.
+- **Latency: None, 25%, 50%, 100%, 200% or 500%** of Reddit's. At 100% each of a page's requests, and each call the
+  app's server makes of Redis, the Reddit API and the rest, waits as long as it does on Reddit, as recorded there:
+  see "How long things take" in [reddit.md](reddit.md). The seed never waits. `latency` in the config says what it
+  starts as, `1` for 100%.
 - **Width**, the feed's: Reddit's 756px column on the desktop, which leaves an app's post 724px wide, as Reddit's are, or a
   phone's 375px, where what's posted goes from edge to edge, as in Reddit's apps.
 - **Behavior: Web-like, Android-like or iOS-like.** See "What a page keeps" below, where the three are kept,

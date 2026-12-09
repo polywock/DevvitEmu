@@ -152,7 +152,7 @@ export function ModActions({ thing }: { thing: Post | Comment }) {
 					<Check />
 				</button>
 			</StandardTooltip>
-			<StandardTooltip text="Remove: take it out of the subreddit">
+			<StandardTooltip text="Remove">
 				<button type="button" className="icon-button is-filled" aria-label="Remove" onClick={() => remove(thing)}>
 					<X />
 				</button>
