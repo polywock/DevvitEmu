@@ -4,6 +4,7 @@ import { syncBuiltinESMExports } from "node:module"
 import { notEmulated } from "./plugins/reddit.ts"
 import { called } from "./runs.ts"
 import type { Comment, Post, User, World } from "./world.ts"
+import { waitFor } from "./latency.ts"
 
 /**
  * The seams Devvit itself uses, filled in by the emulator rather than Reddit:
@@ -260,6 +261,8 @@ export function installPlatform(options: {
 	appConfig: () => unknown
 	asUserScopes: () => number[]
 	settings: () => { app: unknown[]; installation: unknown[] }
+	/** How long a call of a service waits before it's answered, in milliseconds, as Reddit's would. None, if left out. */
+	latency?: (service: string) => number
 }): void {
 	const proxies = new Map<string, Service>()
 	/** What a call of a decoded service answers, read as Devvit reads what Reddit sends. */
@@ -282,7 +285,14 @@ export function installPlatform(options: {
 						// request it is all the same, so those calls are told here.
 						// Every call the app makes of the platform comes through here, and is noted to the run it's made in.
 						if (typeof implementation === "function") {
-							const call = (request: unknown, metadata?: unknown) => called(definition.name, method, request, () => implementation.call(service, request, metadata ?? options.metadata()))
+							const answer = (request: unknown, metadata?: unknown) => called(definition.name, method, request, () => implementation.call(service, request, metadata ?? options.metadata()))
+							// The metadata is read now, while the request it belongs to is still the one being handled.
+							const call = (request: unknown, metadata?: unknown) => {
+								const wait = options.latency?.(definition.name) ?? 0
+								if (!wait) return answer(request, metadata)
+								const given = metadata ?? options.metadata()
+								return waitFor(wait).then(() => answer(request, given))
+							}
 							if (!DECODED.has(definition.name)) return call
 							return async (request: unknown, metadata?: unknown) => decoded(definition, method, await call(request, metadata))
 						}

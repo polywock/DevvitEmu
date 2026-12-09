@@ -44,6 +44,7 @@ import { seedApi } from "./seed.ts"
 import { createShell, type Phase } from "./shell.ts"
 import { readSnapshot, takeUp, withoutSecrets, writeSnapshot } from "./snapshot.ts"
 import { newReddit, redditState, resetReddit, STYLES_HOST, World, type Comment, type Post, type Product, type SubredditType, type User } from "./world.ts"
+import { REDDIT_LATENCY, serviceLatency, waitFor, type Latency } from "./latency.ts"
 
 export type StartOptions = {
 	/** The Devvit project. Defaults to the current directory. */
@@ -302,6 +303,9 @@ export async function startEmulator(options: StartOptions = {}) {
 	const scopeNamed = (scope: string) => [...installations.values()].find((one) => one.world.subreddit.id === scope)?.world.subreddit.name ?? scope
 	hearConsole()
 	let phase: Phase = "starting"
+	/** How long the app waits for what it asks, which the shell may change while it runs. The seed never waits. */
+	let latency: Latency = "none"
+	const waiting = () => latency === "reddit" && phase === "ready"
 	let bootError: string | undefined
 	let shellPort = 0
 	let webviewPort = 0
@@ -410,6 +414,8 @@ export async function startEmulator(options: StartOptions = {}) {
 			req.resume()
 			return sendWords(res, 400, "failed to read request body")
 		}
+		// The time a page's request takes to reach the app on Reddit and come back, waited at once.
+		if (from === "page" && waiting()) await waitFor(REDDIT_LATENCY.request)
 
 		const real = { writeHead: res.writeHead.bind(res), end: res.end.bind(res) as (...args: unknown[]) => http.ServerResponse }
 		let over = false
@@ -835,6 +841,7 @@ export async function startEmulator(options: StartOptions = {}) {
 	installPlatform({
 		// The subreddit's own, for whichever one the app's code is running for.
 		services: () => at().services,
+		latency: (service) => (waiting() ? serviceLatency(service) : 0),
 		metadata: () => requestMetadata() ?? handling.getStore(),
 		appConfig: () => appConfig,
 		asUserScopes: () => asUserScopes,
@@ -1547,6 +1554,10 @@ export async function startEmulator(options: StartOptions = {}) {
 		fireTrigger,
 		reset,
 		advanceClock,
+		latency: {
+			get: () => latency,
+			set: (chosen: Latency) => void (latency = chosen),
+		},
 		snapshot: snapshotNow,
 		snapshotFile,
 		within(subreddit, run) {
@@ -1601,6 +1612,8 @@ export async function startEmulator(options: StartOptions = {}) {
 		throw new Error(`Couldn't load ${path.relative(root, configFile ?? "")}:\n${describe(error)}`)
 	}
 	reddit.runs.quiet = options.quiet ?? config.quiet ?? false
+	// As the config starts it. The shell changes it from there, and a config loaded again with the server leaves it be.
+	latency = config.latency ?? "none"
 	// The subreddits the config names, or the one there's always been.
 	const named = config.subreddits?.length ? config.subreddits.map((one) => (typeof one === "string" ? { name: one } : one)) : [{ name: config.subreddit ?? devvitJson.dev?.subreddit ?? `${appName}_dev` }]
 	try {

@@ -3,6 +3,7 @@ import type { Limits } from "./limits.ts"
 import type { RunFilter } from "./runs.ts"
 import type { ModerationKind, ModmailConversation, Run } from "./shell-api.ts"
 import type { Comment, FlairTemplate, JsonObject, NewFlairTemplate, Post, SubredditType, User, UserProfile } from "./world.ts"
+import type { Latency } from "./latency.ts"
 
 export type { When }
 
@@ -490,6 +491,13 @@ export type EmuConfig = {
 	 * same and the browser holds the page to it. `false` has the browser only say what it would have blocked.
 	 */
 	pagePolicy?: boolean
+	/**
+	 * How long the app waits for what it asks. `"reddit"` has each of a page's requests to its server, and each call
+	 * the server makes of Redis, the Reddit API and the rest, wait as long as it does on Reddit, as recorded there.
+	 * Left out, everything is answered as quickly as this machine can. The shell's General tab changes it while the
+	 * emulator runs. The seed never waits.
+	 */
+	latency?: Latency
 	/**
 	 * Which variant of each experiment a page is given, by the experiment's name: `{ new_onboarding: "enabled" }`.
 	 * It's what `experimentVariant(name)` answers in the page. Only an experiment `devvit.json` names under

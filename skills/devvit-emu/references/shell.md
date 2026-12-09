@@ -124,6 +124,9 @@ underline says more when the pointer rests on it:
   bans run out, and `Date` in the app's server and pages follows. Timers in the app don't jump. It only goes on:
   what's happened, a trigger sent or a key gone, can't be made not to have. **Reset** puts it back, with the rest.
   Taken up from a snapshot, it goes on from when the snapshot was saved, and says how far behind real time that is.
+- **Latency: None or Reddit's.** Reddit's has each of a page's requests, and each call the app's server makes of
+  Redis, the Reddit API and the rest, wait as long as it does on Reddit, as recorded there: see "How long things
+  take" in [reddit.md](reddit.md). The seed never waits. `latency` in the config says which it starts as.
 - **Width**, the feed's: Reddit's 756px column on the desktop, which leaves an app's post 724px wide, as Reddit's are, or a
   phone's 375px, where what's posted goes from edge to edge, as in Reddit's apps.
 - **Behavior: Web-like, Android-like or iOS-like.** See "What a page keeps" below, where the three are kept,

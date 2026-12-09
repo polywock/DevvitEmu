@@ -47,6 +47,7 @@ const NOT_ASKED: Record<string, string> = {
 	"a request, how much may be sent": "Reddit gives a body only so long to arrive, so what gets through is a matter of the connection, which one machine can't stand in for. The emulator holds to the 4 MB of Reddit's documentation, in Reddit's words. http.test.ts holds it to that.",
 	"an answer, how much may come back": "Reddit ended the app over what it held, not over how much it answered. http.test.ts sends a long answer through.",
 	"how much the server may hold": "The app's server runs in the emulator's own process, with whatever memory the machine has, where Reddit gives it 512 MB.",
+	"how long a request to its server takes": "It's a time, which no two recordings agree on, and the emulator answers in a millisecond unless its Latency is Reddit's. latency.test.ts holds what that waits to the middle of what was recorded.",
 }
 
 /**
@@ -88,6 +89,13 @@ const APART_FROM_THE_SITE: Apart = {
 	"what the server is told of a page's request": ITS_OWN_PLUMBING,
 	"what the server runs on": { why: "The app's server runs on the Node the emulator was started with, on this machine." },
 	"a request sent slowly": { why: "A browser sends a request a piece at a time only over HTTP/2, and the emulator's pages are served over HTTP/1.1. Nor is there anything slow about one machine." },
+	"a request, how long it may take": {
+		answer: JSON.stringify({
+			"one that takes 20 seconds": "answered, after about 20 seconds",
+			"one that takes 35 seconds": "refused with 500 (text/plain; charset=utf-8): failed to call devvit application: rpc error: code = Code(36) desc = DEADLINE_EXCEEDED\n, after about 30 seconds",
+		}),
+		why: "Reddit refused the 35-second request in these words on 2026-12-08, and the next day as `code = Internal desc = http request failed: Post \"http://private-ingress…`, naming one of its own hosts. The emulator keeps the first until another recording says which Reddit means: record the page again, and if it says the second, have the emulator say it (src/emulator.ts, http.test.ts, SKILL.md's table, reddit.md) and take this out.",
+	},
 }
 
 const APART_FROM_THE_APP: Apart = {
@@ -165,7 +173,7 @@ if (browser) {
 	answers = {
 		site: await pressed("kept", Object.keys(NOT_ASKED)),
 		// Whatever the app's record has no answer for wasn't answered there, so it isn't asked here.
-		app: await pressed("fresh", every.filter((name) => !(name in inTheApp) || name in NOT_ASKED)),
+		app: await pressed("fresh", [...every.filter((name) => !(name in inTheApp)), ...Object.keys(NOT_ASKED)]),
 	}
 	// The check's own request, as somebody who isn't the owner, the first user: what the page would have shown them.
 	signedUpAsAnother = JSON.stringify(await emulator.emu.as("dev_user").post("/api/probe/signing-up"))

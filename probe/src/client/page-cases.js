@@ -189,6 +189,23 @@ export const pageCases = {
 		measured["what the server runs on"] = itself
 		return { node: String(itself.node).split(".")[0], platform: itself.platform, arch: itself.arch }
 	},
+	// How long a request to the page's own server takes to come back, asked one after another: the quickest, the
+	// quarters and the slowest, in milliseconds. The route answers at once, so it's the time there and back. The
+	// emulator's Latency, set to Reddit's, delays each request from a page by the middle of it.
+	"how long a request to its server takes": async () => {
+		const ask = () => fetch("/api/probe/nothing", { cache: "no-store" }).then((res) => res.json())
+		// The first may set up a connection the rest share.
+		await ask()
+		const took = []
+		for (let index = 0; index < 15; index++) {
+			const started = performance.now()
+			await ask()
+			took.push(performance.now() - started)
+		}
+		took.sort((a, b) => a - b)
+		const at = (share) => Math.round(took[Math.min(took.length - 1, Math.floor(share * took.length))] * 10) / 10
+		return { asked: took.length, quickest: at(0), quarter: at(0.25), middle: at(0.5), threeQuarters: at(0.75), slowest: at(1) }
+	},
 	"a request that doesn't carry what says whose it is": async () => {
 		// Reddit's script in the page puts a token on every `fetch` the page makes to its own server. Nothing else
 		// that can ask gets one: not this older way of asking, nor a beacon, an image or a form.

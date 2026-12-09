@@ -131,7 +131,7 @@ any devvit-emu has to be read by every later one:
 | `src/installation.ts` | What the app is on a subreddit, which both of those make: how devvit.json is read, the plugins and what it asks for of them, its settings, and selling something. Change it here and both answer alike. |
 | `src/triggers.ts` | What each trigger carries and what sets it off, and the rules Reddit's bridge takes an answer by. Both of those send triggers with it. |
 | `src/testing.ts` | `devvit-emu/testing`: the same platform with no shell or HTTP. |
-| `src/config.ts`, `limits.ts`, `guard.ts`, `clock.ts` | The config's types, Reddit's limits, who gets answered, the movable clock. |
+| `src/config.ts`, `limits.ts`, `latency.ts`, `guard.ts`, `clock.ts` | The config's types, Reddit's limits, how long Reddit takes to answer, who gets answered, the movable clock. |
 | `ui/` | The shell's source: the page in the browser, in React, TypeScript, Tailwind and shadcn's components. An npm workspace with its own `package.json`, never published. See "The shell" below. |
 | `shell/` | What `ui/` builds to, which is what the emulator serves and the package ships. Committed. Don't edit it. |
 | `skills/devvit-emu/` | The documentation, as an agent skill. Shipped in the package. |
@@ -171,6 +171,8 @@ The tests run small apps in [test/fixtures](test/fixtures) on the real `@devvit/
 - `subreddits.test.ts` installs the first fixture on two subreddits, and holds each to what's its own.
 - `testing-subreddits.test.ts` is the same for the test platform.
 - `redis.test.ts` holds the emulator's Redis to what Reddit's own answered. See "Asking Reddit" below.
+- `latency.test.ts` holds what the shell's Latency waits to the middle of what Reddit took, in the `timing` and
+  `page` records. `http.test.ts` holds the emulator to waiting it.
 - `rich.test.ts` holds the reading of Markdown and rich text that the shell draws comments from.
 - `tone.test.ts` holds the colours the shell gives a subreddit's page to the ones Reddit's page was sent.
 - `hidden-user.test.ts` starts an emulator on a fixture that hides its user and names an experiment.
@@ -215,6 +217,7 @@ errors included:
 | --- | --- | --- |
 | `redis` | Every Redis command, and transactions | The test platform, in `redis.test.ts` |
 | `limits` | Post data, Redis command size, transactions, recurring jobs, `fetch` | The probe app in the emulator, in `probe.test.ts` |
+| `timing` | How long a Redis command, a call to the Reddit API and reading a setting take, one after another | Not word for word, being times: what the shell's Latency waits is held to the middle of it, in `latency.test.ts` |
 | `scenes`, `triggers` | What Reddit sends when a post or a comment is made, changed, moderated or taken down | The same |
 | `api` | What `reddit` hands back: posts, comments, users, the subreddit, the wiki, and what's refused | The same |
 | `tail` | The rarer calls of the Reddit API: a subreddit's rules, holding something for moderators, snoozing reports, crowd control, highlights, search, and what's asked of Reddit's newer API | The same |

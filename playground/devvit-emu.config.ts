@@ -25,6 +25,8 @@ export default {
 	// has to ask Reddit for: notifications to anybody, and blob storage.
 	approved: true,
 	granted: { notifications: true, blob: true },
+	// The board answers as slowly as it would on Reddit, so it shows what a mod tool feels like there.
+	latency: "reddit",
 	users: [
 		{ name: "mod_mia", moderator: true, createdAt: "8 years ago", linkKarma: 18_400, commentKarma: 52_000, about: "Moderating since forever.", premium: true },
 		{ name: "regular_rae", createdAt: "3 years ago", linkKarma: 5400, commentKarma: 1200, about: "Here for the puzzles." },

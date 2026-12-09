@@ -9,6 +9,7 @@ import type { Suite } from "./run.ts"
 import { setup } from "./setup.ts"
 import { tail } from "./tail.ts"
 import { ticked, ticking } from "./ticking.ts"
+import { timing } from "./timing.ts"
 import { traces } from "./traces.ts"
 import { scenesPlayed, triggers } from "./triggers.ts"
 import { upgraded, upgrading } from "./upgrade.ts"
@@ -28,9 +29,9 @@ export { setup, setupOn, type Given } from "./setup.ts"
  * `notifications` is after those, since it makes posts that would otherwise be among what they look at.
  * `ticking` and `ticked` are a pair, the second two and a half minutes after the first, with nothing between them.
  * `upgrading` leaves jobs for the next version, so it's after everything that counts jobs, and before `rate`, which
- * waits a minute after it.
+ * waits a minute after it. `timing` is early, before the suites that leave Reddit busy.
  */
-export const suites: Record<string, Suite> = { redis, limits, scenes: scenesPlayed, api, triggers, tail, traces, notifications, ticking, ticked, upgrading, rate }
+export const suites: Record<string, Suite> = { redis, timing, limits, scenes: scenesPlayed, api, triggers, tail, traces, notifications, ticking, ticked, upgrading, rate }
 
 /**
  * Suites a new version runs as it arrives, in its upgrade trigger, before any other and once: `upgraded` says what

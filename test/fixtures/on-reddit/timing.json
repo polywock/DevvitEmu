@@ -1,0 +1,11 @@
+{
+	"about": "What Reddit answered for each case in test/cases, in the timing suite, run from the probe app in a playtest. `npm run record` writes this file.",
+	"recorded": "2026-12-09",
+	"devvit": "0.15.6",
+	"appVersion": "0.0.1.124",
+	"answers": {
+		"a Redis command": "{\"asked\":30,\"middle\":2.6,\"quarter\":2.4,\"quickest\":1.9,\"slowest\":4.1,\"threeQuarters\":3.1}",
+		"a call to the Reddit API": "{\"asked\":15,\"middle\":58.6,\"quarter\":56.1,\"quickest\":52.2,\"slowest\":68.9,\"threeQuarters\":64.2}",
+		"reading a setting": "{\"asked\":15,\"middle\":10.9,\"quarter\":10.2,\"quickest\":9.4,\"slowest\":18.1,\"threeQuarters\":12.9}"
+	}
+}

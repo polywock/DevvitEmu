@@ -86,6 +86,7 @@ A case that has nothing to look at, or a check nobody pressed, says it wasn't as
 | Command | Records | Needs |
 | --- | --- | --- |
 | `npm run record` | Every ordinary suite, about five minutes | `probe/.env`, and `npx devvit login` in `probe/` |
+| `node tools/record.ts --only <suite>` | One ordinary suite alone, the others' records left as they are | The same |
 | `node tools/record.ts --setup` | Settings, widgets, modmail | `PROBE_THROWAWAY_SUBREDDIT` |
 | `node tools/record.ts --across` | What crosses between subreddits | `DEVVIT_OTHER_SUBREDDIT` |
 | `node tools/record.ts --blob` | What an app asking for blob storage is answered | Nothing: Reddit refuses the upload unless it has let the app have it |

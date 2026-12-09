@@ -29,6 +29,8 @@ import { arriving, every, setup, suites, type Places } from "../test/cases/index
  *                                         what it's answered
  *   node tools/record.ts --external       the same for the `external` suite: the probe is uploaded naming an
  *                                         external endpoint under `server.externalEndpoints`
+ *   node tools/record.ts --only <suite>   record one of the usual suites alone, which the probe runs as it arrives,
+ *                                         leaving the others' records as they are
  *   node tools/record.ts --payments       only upload the probe with something to sell (probe/payments.json), to the
  *                                         subreddit given to be changed, with its suites left alone, for someone to
  *                                         buy from its post. What they copy is recorded with --pasted
@@ -185,6 +187,8 @@ const setupOnly = args.includes("--setup")
 const paymentsOnly = args.includes("--payments")
 /** What the probe is uploaded asking for that Reddit has to let an app have, where that's what's asked: its suite's name. */
 const granted = args.includes("--blob") ? "blob" : args.includes("--external") ? "external" : undefined
+const only = flag("--only")
+if (only && !(only in suites)) fail(`--only takes one of the usual suites: ${Object.keys(suites).join(", ")}. The others have flags of their own.`)
 if (paymentsOnly && !named.PROBE_THROWAWAY_SUBREDDIT) fail("To ask about payments, probe/.env has to name a subreddit nobody uses as PROBE_THROWAWAY_SUBREDDIT. probe/.env.example says what it's for.")
 if (setupOnly && !named.PROBE_THROWAWAY_SUBREDDIT) fail("To record what changes a subreddit, probe/.env has to name one that may be changed as PROBE_THROWAWAY_SUBREDDIT. probe/.env.example says what it's for.")
 // Where the probe is uploaded: the usual subreddit, or the one that was given to be changed.
@@ -224,6 +228,7 @@ if (granted) {
 	fs.writeFileSync(asking, `${JSON.stringify({ ...usual, ...changed }, null, "\t")}\n`)
 	built.PROBE_GRANTED = JSON.stringify(granted)
 }
+if (only) built.PROBE_ONLY = JSON.stringify(only)
 // Somebody else's post that they've since deleted, if the recorder has one to ask about.
 if (named.PROBE_DELETED_POST) built.PROBE_DELETED = JSON.stringify(named.PROBE_DELETED_POST)
 // An account somebody made, posted and commented with once, and deleted, if the recorder has one to ask about.
@@ -312,11 +317,12 @@ if (acrossOnly) {
 inProbe("npm", ["run", "build"])
 
 // A new version runs the arriving ones in its upgrade trigger, and then the rest.
-const wanted = acrossOnly ? ["across"] : setupOnly ? Object.keys(setup) : granted ? [granted] : [...Object.keys(arriving), ...Object.keys(suites)]
+const wanted = acrossOnly ? ["across"] : setupOnly ? Object.keys(setup) : granted ? [granted] : only ? [only] : [...Object.keys(arriving), ...Object.keys(suites)]
 const waits = wanted.reduce((sum, name) => sum + (every[name]!.waitFirst ?? 0), 0)
 console.log(`Uploading the probe as ${named.DEVVIT_APP_NAME} to r/${target}, with Devvit ${devvit}.`)
 if (acrossOnly) console.log("Reddit runs the across suite when it arrives, which takes half a minute or so.")
 else if (granted) console.log(`The probe asks for ${granted === "blob" ? "blob storage" : "an external endpoint"}, and Reddit runs the ${granted} suite when it arrives.`)
+else if (only) console.log(`Reddit runs the ${only} suite when it arrives, and no other.`)
 else if (setupOnly) console.log(`Reddit runs the suites that change r/${target} when it arrives: ${wanted.join(", ")}. Each puts back what it changed.`)
 else if (!byHand) console.log(`Reddit runs the suites when it arrives: ${wanted.join(", ")}. They take a couple of minutes, ${waits} seconds of it waiting.`)
 const started = Date.now()
@@ -347,7 +353,7 @@ const finish = (code: number, text?: string) => {
 	log.end()
 	// When the run ended, whichever way: the next one counts from here.
 	// The suite that reaches across starts no jobs to speak of, and leaves the allowance as it found it.
-	if (!byHand && !acrossOnly && !setupOnly && !granted) fs.writeFileSync(stamp, "")
+	if (!byHand && !acrossOnly && !setupOnly && !granted && !only) fs.writeFileSync(stamp, "")
 	if (text) fail(text)
 	process.exit(code)
 }

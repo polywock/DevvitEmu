@@ -71,6 +71,23 @@ There's more, with the error each one throws, in [redis.md](redis.md).
   site but Reddit's media and Google's fonts, and no `fetch` from the page to anywhere but its own server. No
   fullscreen, and no sound before something is pressed. See [rules.md](rules.md).
 
+## How long things take
+
+Everything here answers in well under a millisecond. On Reddit, found by the probe asking one thing after another
+(the middle of each, with Devvit 0.15.6):
+
+| | |
+| --- | --- |
+| A page's request to its server, there and back | 50.2 ms, from the recorder's connection |
+| A Redis command | 2.6 ms |
+| A call to the Reddit API | 58.6 ms |
+| Reading a setting | 10.9 ms |
+
+So a route that makes forty Redis calls one after another takes a tenth of a second on Reddit, and one that looks
+up the subreddit, the post and the user in turn takes about 180 ms before it does anything. Ask Redis several things
+at once (`Promise.all`, or `mGet` and `hGetAll` in one call), and don't ask the Reddit API for what `context` already
+says. **Latency** in the shell's General tab, or `latency: "reddit"` in the config, has the emulator wait as long.
+
 ## Between a page and the app's server
 
 Found by a page on Reddit asking its own server, with Devvit 0.15.6, on Reddit's site and in its app on Android and

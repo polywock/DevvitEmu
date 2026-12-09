@@ -170,7 +170,7 @@ test("a new version runs every suite once, and logs what a recording reads", asy
 	assert.match(logged[0]!, /^@@PROBE-BEGIN \{"run":"[a-z0-9]+","suite":"upgraded","why":"upgrade","appVersion":"/)
 	assert.equal(logged.filter((line) => line.startsWith("@@PROBE {") && line.includes('"piece":1,')).length, Object.values({ ...arriving, ...suites }).reduce((sum, suite) => sum + Object.keys(suite.cases).length, 0))
 	assert.ok(logged.every((line) => line.length < 600), "a line of the log is too long to trust Reddit's logs with")
-	assert.match(logged.at(-1)!, /^@@PROBE-DONE \{"appVersion":"[^"]+","suites":\["redis","limits","scenes","api","triggers","tail","traces","notifications","ticking","ticked","upgrading","rate"\]\}$/)
+	assert.match(logged.at(-1)!, /^@@PROBE-DONE \{"appVersion":"[^"]+","suites":\["redis","timing","limits","scenes","api","triggers","tail","traces","notifications","ticking","ticked","upgrading","rate"\]\}$/)
 
 	// The cron task asks every minute, in case the trigger never came. For a version that has run, it's told so.
 	logged.length = 0
@@ -182,7 +182,7 @@ test("a new version runs every suite once, and logs what a recording reads", asy
 })
 
 test("the post's button runs a suite by hand", async () => {
-	assert.deepEqual((await viewer.get<{ suites: { name: string; waitFirst: number }[] }>("/api/probe/suites")).suites.map((suite) => [suite.name, suite.waitFirst]), [["redis", 0], ["limits", 0], ["scenes", 0], ["api", 0], ["triggers", 60], ["tail", 0], ["traces", 0], ["notifications", 0], ["ticking", 0], ["ticked", 150], ["upgrading", 0], ["rate", 65]])
+	assert.deepEqual((await viewer.get<{ suites: { name: string; waitFirst: number }[] }>("/api/probe/suites")).suites.map((suite) => [suite.name, suite.waitFirst]), [["redis", 0], ["timing", 0], ["limits", 0], ["scenes", 0], ["api", 0], ["triggers", 60], ["tail", 0], ["traces", 0], ["notifications", 0], ["ticking", 0], ["ticked", 150], ["upgrading", 0], ["rate", 65]])
 	await emulator.emu.advance(66_000)
 	const { report } = await viewer.post<{ report: Report }>("/api/probe/run?suite=rate")
 	assert.equal(report.why, "button")

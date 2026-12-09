@@ -25,6 +25,7 @@ import { modmailOf } from "./seed.ts"
 import { runsThat, why, type Run, type RunFilter, type RunKind } from "./runs.ts"
 import type { ActionName, Actions, Block, Moderating, OrderResult, BlobObjects, Bridge, Changed, Found, HistoryItem, MediaUploads, WikiPageContents, WikiPages, LogLines, Phase, RedisContents, RedisKeys, RedisValue, RunListed, RunsKept, RunWhole, Setting, ShellEvent, State } from "./shell-api.ts"
 import { STYLES_HOST, type Comment, type LogKind, type Post, type Product, type User, type World } from "./world.ts"
+import { REDDIT_LATENCY, type Latency } from "./latency.ts"
 
 export type { Phase }
 
@@ -87,6 +88,8 @@ export type ShellPlatform = {
 	fireTrigger(name: string, payload: () => Json): Promise<void>
 	reset(): Promise<void>
 	advanceClock(ms: number): Promise<unknown>
+	/** How long the app waits for what it asks, to read and to change. */
+	latency: { get(): Latency; set(latency: Latency): void }
 	/** Everything this Reddit holds, as a snapshot's file. */
 	snapshot(): Promise<string>
 	/** The snapshot it was taken up from, where it was. */
@@ -263,6 +266,7 @@ export function createShell(p: ShellPlatform) {
 		history: historyOf([...p.world.users.values()].filter((user) => user.listed)),
 		// How far ahead of the real time the emulator's clock is.
 		clock: clock.offset,
+		latency: { now: p.latency.get(), figures: { ...REDDIT_LATENCY } },
 		takenUpFrom: p.snapshotFile && path.basename(p.snapshotFile),
 		// The settings devvit.json declares, each with what it's set to. A secret says only whether it's set.
 		settings: (["subreddit", "global"] as const).flatMap((scope) => {
@@ -444,6 +448,12 @@ export function createShell(p: ShellPlatform) {
 			p.world.changed("state")
 			p.world.changed("redis")
 			return { clock: clock.offset }
+		},
+		latency(sent) {
+			if (sent.latency !== "none" && sent.latency !== "reddit") throw new Error(`Latency is "none" or "reddit", not ${JSON.stringify(sent.latency)}`)
+			p.latency.set(sent.latency)
+			p.world.changed("state")
+			return { latency: p.latency.get() }
 		},
 		async settings(sent, user) {
 			// What a moderator sets for the installation, and what the developer sets for the app, from one form.

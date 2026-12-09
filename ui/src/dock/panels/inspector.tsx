@@ -8,12 +8,20 @@ import { many } from "@/format"
 import { WAYS } from "@/frames"
 import { Menu } from "@/overlay/menu"
 import { ahead, emuNow, useShell, viewerId, type Shell } from "@/store"
-import type { Way } from "@/types"
+import type { Latency, LatencyFigures, Way } from "@/types"
 import type { PanelProps } from "../dock"
 import { InboxButton } from "../inbox"
 
 /** How wide the feed is shown: as Reddit shows it on a computer, or on a phone. */
 const FEEDS: Record<Shell["feed"], string> = { desktop: "Desktop", mobile: "Mobile" }
+
+/** How long the app waits for what it asks. */
+const LATENCIES: Record<Latency, string> = { none: "None", reddit: "Reddit's" }
+
+/** Reddit's figures, as a line under its entry. */
+const reddits = (figures: LatencyFigures) =>
+	`A request ${ms(figures.request)}, a Redis call ${ms(figures.redis)}, a Reddit API call ${ms(figures.reddit)}, any other ${ms(figures.settings)}`
+const ms = (figure: number) => `${figure < 10 ? figure.toFixed(1) : Math.round(figure)} ms`
 
 /** How far the clock can be moved on at once. */
 const STEPS: [string, number][] = [
@@ -80,6 +88,26 @@ export function Inspector({ errors, show }: PanelProps) {
 						</ValueButton>
 					}
 					entries={() => STEPS.map(([label, ms]) => ({ label, run: () => void act("clock", { advance: ms }) }))}
+				/>
+			</Row>
+
+			{/* How long the app waits for what it asks: as quickly as this machine can, or as long as on Reddit. */}
+			<Row label="Latency" labelId="latency-label" tip="How long the app waits for a page's request, and for each call to Redis, the Reddit API and the rest. The seed never waits.">
+				<Menu
+					trigger={
+						<ValueButton id="latency" aria-labelledby="latency-label latency" data-value={data.latency.now}>
+							{LATENCIES[data.latency.now]}
+						</ValueButton>
+					}
+					entries={() =>
+						(Object.keys(LATENCIES) as Latency[]).map((latency) => ({
+							label: LATENCIES[latency],
+							what: latency === "reddit" ? reddits(data.latency.figures) : "As quickly as this machine can",
+							chosen: latency === data.latency.now,
+							run: () => void act("latency", { latency }),
+							data: { value: latency },
+						}))
+					}
 				/>
 			</Row>
 

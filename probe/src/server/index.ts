@@ -71,6 +71,9 @@ declare const SETUP: Given | undefined
  * it in `globalThis.probeGranted`.
  */
 declare const GRANTED: "blob" | "external" | undefined
+/** Set when the app is built with `PROBE_ONLY`, which `node tools/record.ts --only <suite>` does: that suite runs and no other. */
+declare const ONLY: string | undefined
+const onlyOne = (): string | undefined => (typeof ONLY !== "undefined" && ONLY ? ONLY : undefined)
 const askingFor = (): string | undefined => (typeof GRANTED !== "undefined" && GRANTED) || (globalThis as { probeGranted?: string }).probeGranted
 const givenToChange =(): Given | undefined => (typeof SETUP !== "undefined" && SETUP ? SETUP : (globalThis as { probeSetup?: Given }).probeSetup)
 setupOn(givenToChange)
@@ -90,7 +93,7 @@ const LAUNCH = "probe:launchPost"
 const PIECE = 300
 const last = (suite: string) => `probe:last:${suite}`
 /** The suites this installation runs: every usual one, or only the ones it was built for. */
-const names = () => (across()?.other ? ["across"] : givenToChange() ? Object.keys(setup) : askingFor() ? [askingFor()!] : Object.keys(suites))
+const names = () => (onlyOne() ? [onlyOne()!] : across()?.other ? ["across"] : givenToChange() ? Object.keys(setup) : askingFor() ? [askingFor()!] : Object.keys(suites))
 
 /** Runs a suite, keeps the report, and logs it a line to a case between a BEGIN and an END. */
 async function runSuite(name: string, why: string): Promise<Report> {
@@ -169,7 +172,7 @@ async function startOnce(why: string): Promise<string> {
  * never comes, the cron task starts the rest without them, and a recording leaves their record as it was.
  */
 async function arrive(sent: unknown): Promise<string> {
-	if ((typeof QUIET !== "undefined" && QUIET) || givenToChange() || across()?.other || askingFor()) return ""
+	if ((typeof QUIET !== "undefined" && QUIET) || givenToChange() || across()?.other || askingFor() || onlyOne()) return ""
 	// Reddit sends a trigger twice now and then, and the second would find what the first took away.
 	if (!(await redis.set(`probe:arrived:${context.appVersion}`, "t", { nx: true }))) return ""
 	await redis.set(ARRIVED, JSON.stringify(sent))
@@ -554,6 +557,8 @@ const routes: Record<string, (asked: Asked) => Promise<unknown>> = {
 	// How long this copy of the server has been going, how many times it's been asked this, and how long it had gone
 	// without being asked anything at all. A copy that's kept answers with a count that goes up. A new one starts
 	// again at one.
+	// Answers at once, with nothing: what a page times a request there and back by.
+	"GET /api/probe/nothing": async () => ({}),
 	"GET /api/probe/memory": async ({ quietFor }) => ({ asked: ++answered, age: Math.round((Date.now() - born) / 1000), quietFor: Math.round(quietFor / 1000) }),
 	// What the server is told of a page's request: who it's for and what they're looking at, each named and not
 	// given, and which of Devvit's headers came with it.
