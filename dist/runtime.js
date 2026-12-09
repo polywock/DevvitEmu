@@ -3,6 +3,7 @@ import http from "node:http";
 import { syncBuiltinESMExports } from "node:module";
 import { notEmulated } from "./plugins/reddit.js";
 import { called } from "./runs.js";
+import { waitFor } from "./latency.js";
 const IMMERSIVE_MODE = { inline: 1, expanded: 2 };
 const CLIENT_SHREDDIT = 3;
 const CONSENT_GRANTED = 2;
@@ -217,7 +218,15 @@ export function installPlatform(options) {
                     // request it is all the same, so those calls are told here.
                     // Every call the app makes of the platform comes through here, and is noted to the run it's made in.
                     if (typeof implementation === "function") {
-                        const call = (request, metadata) => called(definition.name, method, request, () => implementation.call(service, request, metadata ?? options.metadata()));
+                        const answer = (request, metadata) => called(definition.name, method, request, () => implementation.call(service, request, metadata ?? options.metadata()));
+                        // The metadata is read now, while the request it belongs to is still the one being handled.
+                        const call = (request, metadata) => {
+                            const wait = options.latency?.(definition.name) ?? 0;
+                            if (!wait)
+                                return answer(request, metadata);
+                            const given = metadata ?? options.metadata();
+                            return waitFor(wait).then(() => answer(request, given));
+                        };
                         if (!DECODED.has(definition.name))
                             return call;
                         return async (request, metadata) => decoded(definition, method, await call(request, metadata));

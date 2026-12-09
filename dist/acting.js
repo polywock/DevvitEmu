@@ -196,7 +196,7 @@ export function createActing(d) {
             const thing = thingNamed(sent.targetId);
             if (!thing.removed || thing.filtered)
                 throw new Error("Only something a moderator has removed is given a removal reason. Remove it first.");
-            const reason = world.removalReasons.get(String(sent.reasonId));
+            const reason = world.removalReasonNamed(String(sent.reasonId));
             if (!reason)
                 throw new Error(`r/${world.subreddit.name} has no such removal reason. The app adds them with addSubredditRemovalReason.`);
             const notify = sent.notify === "comment" || sent.notify === "modmail" ? sent.notify : "none";

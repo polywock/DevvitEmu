@@ -16,6 +16,7 @@ import { fromMarkdown, fromRichtext } from "./rich.js";
 import { modmailOf } from "./seed.js";
 import { runsThat, why } from "./runs.js";
 import { STYLES_HOST } from "./world.js";
+import { REDDIT_LATENCY } from "./latency.js";
 /** How much of the activity log the shell is given: the newest lines. */
 const LOG_SHOWN = 150;
 const RUNS_SHOWN = 150;
@@ -145,7 +146,7 @@ export function createShell(p) {
     };
     /** The moderator who removed something, where one did: not AutoModerator holding it, nor its author deleting it. */
     const removerOf = (thing) => (thing.removed && !thing.filtered && !thing.deleted && thing.removedById ? p.world.userById(thing.removedById)?.name : undefined);
-    const reasonOf = (thing) => (thing.removalReason ? (p.world.removalReasons.get(thing.removalReason)?.title ?? thing.removalReason) : undefined);
+    const reasonOf = (thing) => (thing.removalReason ? (p.world.removalReasonNamed(thing.removalReason)?.title ?? thing.removalReason) : undefined);
     /** Who has voted on a post or a comment, by id, and which way: its author, and whoever else has. */
     const votesOn = (thing) => {
         const on = {};
@@ -175,6 +176,7 @@ export function createShell(p) {
         history: historyOf([...p.world.users.values()].filter((user) => user.listed)),
         // How far ahead of the real time the emulator's clock is.
         clock: clock.offset,
+        latency: { now: p.latency.get(), figures: { ...REDDIT_LATENCY } },
         takenUpFrom: p.snapshotFile && path.basename(p.snapshotFile),
         // The settings devvit.json declares, each with what it's set to. A secret says only whether it's set.
         settings: ["subreddit", "global"].flatMap((scope) => {
@@ -358,6 +360,13 @@ export function createShell(p) {
             p.world.changed("state");
             p.world.changed("redis");
             return { clock: clock.offset };
+        },
+        latency(sent) {
+            if (typeof sent.latency !== "number" || !(sent.latency >= 0 && sent.latency <= 10))
+                throw new Error(`Latency is a share of Reddit's, from 0 for none to 10 for ten times as long: not ${JSON.stringify(sent.latency)}`);
+            p.latency.set(sent.latency);
+            p.world.changed("state");
+            return { latency: p.latency.get() };
         },
         async settings(sent, user) {
             // What a moderator sets for the installation, and what the developer sets for the app, from one form.

@@ -10,6 +10,7 @@ import type { Viewer } from "./runtime.ts";
 import { type Run, type RunKind } from "./runs.ts";
 import type { OrderResult, Changed, Phase } from "./shell-api.ts";
 import { type Comment, type Post, type Product, type User, type World } from "./world.ts";
+import { type Latency } from "./latency.ts";
 export type { Phase };
 /** What the shell needs of the emulator it's the face of. */
 export type ShellPlatform = {
@@ -77,6 +78,11 @@ export type ShellPlatform = {
     fireTrigger(name: string, payload: () => Json): Promise<void>;
     reset(): Promise<void>;
     advanceClock(ms: number): Promise<unknown>;
+    /** How long the app waits for what it asks, to read and to change. */
+    latency: {
+        get(): Latency;
+        set(latency: Latency): void;
+    };
     /** Everything this Reddit holds, as a snapshot's file. */
     snapshot(): Promise<string>;
     /** The snapshot it was taken up from, where it was. */

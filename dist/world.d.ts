@@ -1,6 +1,7 @@
 import { EventEmitter } from "node:events";
 import { type When } from "./clock.ts";
 import { type Run, type Runs } from "./runs.ts";
+import type { PlatformRules } from "./shell-api.ts";
 export type T1 = `t1_${string}`;
 export type T2 = `t2_${string}`;
 export type T3 = `t3_${string}`;
@@ -223,6 +224,13 @@ export type RemovalReason = {
     id: string;
     title: string;
     message: string;
+};
+/**
+ * The removal reason Reddit offers every subreddit's moderators beside their own, whether the subreddit has any or
+ * not. It isn't one of the subreddit's: the app doesn't find it with `getSubredditRemovalReasons`.
+ */
+export declare const PLATFORM_RULES: RemovalReason & {
+    id: PlatformRules;
 };
 /** A page of the subreddit's wiki, with every version it has had, oldest first. */
 export type WikiPage = {
@@ -864,6 +872,8 @@ export declare class World extends EventEmitter<WorldEvents> {
      * Says why something was removed: the reason goes on it, and a note about it on its author, as the SDK's
      * `addRemovalNote` and a moderator's "Add removal reason" both do.
      */
+    /** One of the subreddit's removal reasons by its id, or Reddit's own, which every subreddit has. */
+    removalReasonNamed(id: string): RemovalReason | undefined;
     giveRemovalReason(thing: Post | Comment, reasonId: string | undefined, note: string, by: User): void;
     /** Keeps a note about somebody, as moderators do: what `getModNotes` reads. `NOTE` is one written by hand. */
     addModNote(input: {

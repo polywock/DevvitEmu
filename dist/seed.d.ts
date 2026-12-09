@@ -2,7 +2,7 @@ import type { Acting, MenuItem } from "./acting.ts";
 import type { Emu, EmuActor, PostRef, ThingRef, UserRef } from "./config.ts";
 import type { Viewer } from "./runtime.ts";
 import type { ModmailConversation } from "./shell-api.ts";
-import type { Comment, Post, Reddit, User, World } from "./world.ts";
+import { type Comment, type Post, type Reddit, type User, type World } from "./world.ts";
 /** A subreddit something is done in: one the app is installed on, or one it isn't. */
 export type Where = {
     world: World;

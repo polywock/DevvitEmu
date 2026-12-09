@@ -88,6 +88,8 @@ export declare function installPlatform(options: {
         app: unknown[];
         installation: unknown[];
     };
+    /** How long a call of a service waits before it's answered, in milliseconds, as Reddit's would. None, if left out. */
+    latency?: (service: string) => number;
 }): void;
 /**
  * Catches the HTTP server the app makes with Devvit's `createServer`, and keeps it off the network: `listen` does

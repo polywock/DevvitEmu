@@ -3,6 +3,7 @@
 // and what time it is. Everything else is done here, once, for both.
 import { createFacts, personOn, postInfoOf } from "./installation.js";
 import { runsThat, why } from "./runs.js";
+import { PLATFORM_RULES } from "./world.js";
 /** What a person posting can say of the post, as Reddit's form for one asks. */
 const SUBMITTED = new Set(["title", "text", "link", "flair", "nsfw", "spoiler"]);
 /** The subreddit's modmail, the newest first, every message in it oldest first, and who wrote each. */
@@ -185,7 +186,8 @@ export function seedApi(stage) {
             report: async (target, reason) => void (await doAs(at, by, "report", { targetId: thingId(at, target, "report"), reason })),
             moderate: async (kind, target) => void (await doAs(at, by, "moderate", { kind, targetId: thingId(at, target, "moderate") })),
             async removalReason(target, options) {
-                const reasons = [...at.world.removalReasons.values()];
+                // The subreddit's own, and Reddit's, which every subreddit has.
+                const reasons = [...at.world.removalReasons.values(), PLATFORM_RULES];
                 const wanted = options.reason.toLowerCase();
                 const reason = reasons.find((one) => one.id === options.reason) ?? reasons.find((one) => one.title.toLowerCase() === wanted);
                 if (!reason)

@@ -4,6 +4,11 @@ import { whenOf } from "./clock.js";
 import { clearRuns, didThis, newRuns, runNow } from "./runs.js";
 const PROFILE_KEYS = ["linkKarma", "commentKarma", "displayName", "about", "nsfw", "socialLinks", "verifiedEmail", "premium", "admin", "suspended", "shadowbanned", "deleted"];
 /**
+ * The removal reason Reddit offers every subreddit's moderators beside their own, whether the subreddit has any or
+ * not. It isn't one of the subreddit's: the app doesn't find it with `getSubredditRemovalReasons`.
+ */
+export const PLATFORM_RULES = { id: "breaking-platform-rules", title: "Breaking platform rules", message: "" };
+/**
  * How a subreddit is set up, by the names Reddit's API has for each part, as one that nobody had changed much was
  * found: a private one, which is why posting is kept to those approved and video isn't taken.
  */
@@ -931,14 +936,18 @@ export class World extends EventEmitter {
      * Says why something was removed: the reason goes on it, and a note about it on its author, as the SDK's
      * `addRemovalNote` and a moderator's "Add removal reason" both do.
      */
+    /** One of the subreddit's removal reasons by its id, or Reddit's own, which every subreddit has. */
+    removalReasonNamed(id) {
+        return this.removalReasons.get(id) ?? (id === PLATFORM_RULES.id ? PLATFORM_RULES : undefined);
+    }
     giveRemovalReason(thing, reasonId, note, by) {
-        if (reasonId && !this.removalReasons.has(reasonId))
+        if (reasonId && !this.removalReasonNamed(reasonId))
             throw new Error(`devvit-emu: r/${this.subreddit.name} has no removal reason ${reasonId}`);
         thing.removalReason = reasonId || undefined;
         const author = this.userById(thing.authorId);
         if (author)
             this.addModNote({ type: "REMOVAL", user: author, note, redditId: thing.id, by });
-        this.record("reddit", `u/${by.name} gave a removal reason for ${"kind" in thing ? `"${thing.title}"` : thing.id}: ${(reasonId && this.removalReasons.get(reasonId)?.title) || "none"}`, note || undefined);
+        this.record("reddit", `u/${by.name} gave a removal reason for ${"kind" in thing ? `"${thing.title}"` : thing.id}: ${(reasonId && this.removalReasonNamed(reasonId)?.title) || "none"}`, note || undefined);
         this.changed();
     }
     /** Keeps a note about somebody, as moderators do: what `getModNotes` reads. `NOTE` is one written by hand. */
