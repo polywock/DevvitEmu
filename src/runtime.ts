@@ -345,6 +345,9 @@ export function installPlatform(options: {
  * agree on and none left bound when the file is loaded again after an edit.
  */
 export function captureAppServer(onServer: (server: http.Server) => void, alsoTheApps: (stack: string) => boolean = () => false): void {
+	// Reddit's runtime tells the server its port in WEBBIT_PORT, and an app may start its server only when that's
+	// there, so a test that imports it doesn't. 3000 is what Devvit's `getServerPort` says without it.
+	process.env.WEBBIT_PORT ??= "3000"
 	const createServer = http.createServer
 	http.createServer = function (this: unknown, ...args: unknown[]) {
 		const server: http.Server = Reflect.apply(createServer, this, args)

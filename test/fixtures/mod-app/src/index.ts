@@ -23,7 +23,8 @@ const body = async (req: IncomingMessage): Promise<Record<string, unknown>> => {
 	return text ? JSON.parse(text) : {}
 }
 
-createServer(async (req, res) => {
+// Started only where Devvit's runtime says the port, as some apps do, so that a test can import the file.
+if (process.env.WEBBIT_PORT) createServer(async (req, res) => {
 	// Reddit takes a menu item's answer only if it says how long it is.
 	const answer = (status: number, payload: unknown, text = JSON.stringify(payload)) => res.writeHead(status, { "content-type": "application/json", "content-length": Buffer.byteLength(text) }).end(text)
 	const url = new URL(req.url ?? "/", "http://app")

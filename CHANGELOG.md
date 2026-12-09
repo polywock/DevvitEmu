@@ -3,6 +3,18 @@
 What changed in each release, newest first. Versions before 1.0 follow the README's rule: a patch for fixes and
 additions, a minor for anything a project has to change for.
 
+## Unreleased
+
+### Fixed
+
+- **A server whose Vite config bundles every package loads.** `ssr: { noExternal: true }` is how a server-only app
+  has its build put everything into the one file Devvit runs. The emulator took it up too, and Vite ran every
+  package through itself, where a CommonJS one, Devvit's own `protobufjs` among them, failed with "module is not
+  defined". The emulator leaves packages to Node for that, as for any other project. A list of packages is kept.
+- **The app's server is told its port in `WEBBIT_PORT`**, as Reddit's runtime tells it. An app that starts its server
+  only when that's set, so that its tests can import the file, never started here, and the emulator said it "never
+  called createServer()". It's 3000, what Devvit's `getServerPort` says without it, unless the environment gives one.
+
 ## 0.2.3
 
 ### Added

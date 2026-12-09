@@ -1229,6 +1229,10 @@ export async function startEmulator(options: StartOptions = {}) {
 		html: { ...userConfig.html, cspNonce: pageNonce },
 		clearScreen: false,
 		logLevel: userConfig.logLevel ?? "warn",
+		// `noExternal: true` is how a project has its build bundle every package into one file for Devvit. Loading the
+		// server, Vite would run every package through itself, and a CommonJS one fails there ("module is not
+		// defined"). Node loads them, as for any other project. A list of packages is kept: those may need Vite.
+		ssr: userConfig.ssr?.noExternal === true ? { ...userConfig.ssr, noExternal: undefined } : userConfig.ssr,
 		plugins: [emuVitePlugin, ...userPlugins],
 		server: {
 			...userConfig.server,
