@@ -61,6 +61,12 @@ There's more, with the error each one throws, in [redis.md](redis.md).
   back as it was, knowing nothing of what happened meanwhile unless it looks again on `focus`. Only `localStorage`
   and the server carry over on all three. Try each with **Webview behavior** in the shell's General tab, and see
   "What a page keeps" in [shell.md](shell.md).
+- **In the feed, a scroll is the feed's.** A page in a post can catch the wheel or a swipe, and the browser lets it,
+  but Reddit's review turns down an app whose post does: scrolling in a post is for the expanded view. (That's what
+  the review holds apps to, not something recorded.) The easy way to catch it without meaning to is a box that fills
+  the page with `overscroll-behavior: contain`, Tailwind's `overscroll-contain`: nothing scrolled in it is passed on,
+  even when it has nothing to scroll, so the feed stops under the post. Keep that to the expanded view. The shell
+  lets a page catch a scroll as Reddit does, so a post that stops the feed there stops it here.
 - **A page runs under Reddit's policy**: no script written into the HTML, no `eval`, nothing loaded from another
   site but Reddit's media and Google's fonts, and no `fetch` from the page to anywhere but its own server. No
   fullscreen, and no sound before something is pressed. See [rules.md](rules.md).

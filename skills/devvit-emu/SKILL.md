@@ -186,6 +186,10 @@ between requests, only `fetch` reaches the server from a page, an answer can't b
 clients keeps a page differently. [references/reddit.md](references/reddit.md) has all of it, most of it recorded from
 an app running on Reddit. Read it before writing app code, and when the app fails here and not in a mock.
 
+One thing the emulator lets through, as Reddit does, and Reddit's review doesn't: a post in the feed that catches a
+scroll, so the feed stops under it. Scrolling inside a post is for the expanded view. A box filling the page with
+`overscroll-contain` is the usual way it happens by accident: see "A page" in reddit.md.
+
 ## When the emulator refuses something
 
 | The error says | Do this |

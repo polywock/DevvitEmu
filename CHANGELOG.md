@@ -3,6 +3,15 @@
 What changed in each release, newest first. Versions before 1.0 follow the README's rule: a patch for fixes and
 additions, a minor for anything a project has to change for.
 
+## Unreleased
+
+### Added
+
+- **The skill says a post in the feed mustn't catch a scroll.** The browser lets a page in the feed keep the wheel
+  or a swipe, and so does the emulator, but Reddit's review turns down an app whose post does. A box filling the
+  page with `overscroll-contain` does it without meaning to: nothing scrolled in it is passed on to the feed, even
+  when it has nothing to scroll. See "A page" in `references/reddit.md`.
+
 ## 0.2.1
 
 ### Fixed
