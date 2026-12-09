@@ -35,6 +35,13 @@ export const ask = (base: URL, pathname: string, options: { method?: string; hea
 	})
 
 /** The errors in an emulator's activity log, as the shell would show them. */
+/**
+ * Which Chrome the browser tests launch: the one installed, `EMU_BROWSER_CHANNEL` for another channel of it, or
+ * `EMU_BROWSER_PATH` for one anywhere, such as the version CI's runner has, to see what fails there.
+ */
+export const chromeToLaunch = (): { executablePath: string } | { channel: string } =>
+	process.env.EMU_BROWSER_PATH ? { executablePath: process.env.EMU_BROWSER_PATH } : { channel: process.env.EMU_BROWSER_CHANNEL ?? "chrome" }
+
 export const errorsLogged = async (base: URL): Promise<string[]> =>
 	(await ask(base, "/__emu/state")).body.log.filter((entry: { kind: string }) => entry.kind === "error").map((entry: { text: string }) => entry.text)
 

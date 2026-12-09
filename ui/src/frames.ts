@@ -187,7 +187,9 @@ export function openExpanded(postId: string, { src, title, from, blank, device }
 	}
 	// With pages stacked the inline page isn't touched: it waits beneath the view, and is told the view is "expanded".
 	const waits = !keeps && way === "stacked" && Boolean(from?.isConnected) && frames.has(from!)
-	set({ expanded: { key: ++opened, postId, title: title || post.title, src, blank, from, home: keeps ? home : undefined, waits, device } })
+	// Reddit's site, asked for another address, opens a page of its own and brings back the one it had when it closes.
+	const stays = way === "kept" && !same && Boolean(from?.isConnected) && frames.has(from!)
+	set({ expanded: { key: ++opened, postId, title: title || post.title, src, blank, from, home: keeps ? home : undefined, waits, stays, device } })
 }
 
 /** The expanded view's box has been drawn: this puts in it what it was opened for. */
@@ -214,7 +216,7 @@ export function fillExpanded(holder: HTMLElement) {
 export function closeExpanded() {
 	const expanded = get().expanded
 	if (!expanded) return
-	const { holder, from, home, frame, waits } = expanded
+	const { holder, from, home, frame, waits, stays } = expanded
 	if (home && frame) {
 		// The page that was expanded goes back where it was, still the same page. If the post has gone from the
 		// feed meanwhile, there's nowhere for it to go.
@@ -227,7 +229,7 @@ export function closeExpanded() {
 	// What's still in the view goes with it. This is done before the view is taken off the page, not after.
 	if (holder) dropFrames(holder)
 	set({ expanded: undefined })
-	if (home) return
+	if (home || stays) return
 	if (waits) {
 		// The page that waited is the one that was there, with all it held and no idea what happened over it. It's
 		// told its view is inline again and given focus, which is its one chance to look.

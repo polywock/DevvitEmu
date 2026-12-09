@@ -3,6 +3,14 @@
 What changed in each release, newest first. Versions before 1.0 follow the README's rule: a patch for fixes and
 additions, a minor for anything a project has to change for.
 
+## Unreleased
+
+### Fixed
+
+- **Closing an expanded view that opened another address brings back the page that was showing**, as Reddit's site
+  does, with all it held. With pages kept, a page that expanded to another entry, or to its own with a query, had its
+  inline page loaded again when the view closed, a moment later, which is what Reddit's app on Android does.
+
 ## 0.3.0
 
 ### Added

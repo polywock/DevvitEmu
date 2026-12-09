@@ -7,11 +7,11 @@ import { chromium, type Browser, type FrameLocator, type Locator, type Page } fr
 import type { PostInfo } from "../src/config.ts"
 import { clock } from "../src/clock.ts"
 import { startEmulator, type Emulator } from "../src/emulator.ts"
-import { choose, pagesAre } from "./support.ts"
+import { choose, chromeToLaunch, pagesAre } from "./support.ts"
 
 /**
  * The shell in a real browser, with the fixture app's page inside it: Devvit's own client script talking to the
- * shell as it talks to Reddit. Uses the Chrome that's installed (`EMU_BROWSER_CHANNEL` picks another channel) and
+ * shell as it talks to Reddit. Uses the Chrome that's installed (or another: see `chromeToLaunch`) and
  * is skipped where there isn't one, except in CI, where that's a failure.
  */
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -19,7 +19,7 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 let browser: Browser | undefined
 let skip: string | false = false
 try {
-	browser = await chromium.launch({ channel: process.env.EMU_BROWSER_CHANNEL ?? "chrome" })
+	browser = await chromium.launch(chromeToLaunch())
 } catch (error) {
 	if (process.env.CI) throw error
 	skip = `no browser to drive (${(error as Error).message.split("\n")[0]})`
@@ -192,12 +192,17 @@ test("expanded mode opens at Reddit's size, and closes from either side", { skip
 
 	// The same page with a query on it is another address, which Reddit loads as a page of its own, query and all,
 	// and the page that was showing stays where it was.
+	const showing = await page.locator('.post iframe[title="Post"]').elementHandle()
 	await inline().locator("#expand-query").click()
 	await sees(expanded().locator("#query"), "query")
 	assert.equal(await expanded().locator("#now").innerText(), "")
 	assert.equal(await inline().locator("#query").innerText(), "")
 	await page.locator(".expanded").getByRole("button", { name: "Close" }).click()
 	await gone(page.locator(".expanded"))
+	// Brought back as it was: the same frame. A page loaded again takes its place once its address is made, which
+	// is a moment after the view closes, so give that moment before looking.
+	await page.waitForTimeout(500)
+	assert.equal(await showing!.evaluate((frame) => frame.isConnected), true, "the page that was showing was loaded again")
 	assert.equal(await inline().locator("#now").innerText(), now)
 })
 

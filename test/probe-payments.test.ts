@@ -6,6 +6,7 @@ import { after, test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { chromium, type Browser } from "playwright-core"
 import { startEmulator } from "../src/emulator.ts"
+import { chromeToLaunch } from "./support.ts"
 
 /**
  * The probe app with something to sell, bought from in the emulator's shell as someone buys from it on Reddit: a
@@ -18,7 +19,7 @@ const record = path.join(here, "fixtures/on-reddit/payments.json")
 let browser: Browser | undefined
 let skip: string | false = false
 try {
-	browser = await chromium.launch({ channel: process.env.EMU_BROWSER_CHANNEL ?? "chrome" })
+	browser = await chromium.launch(chromeToLaunch())
 	after(() => browser?.close())
 } catch (error) {
 	if (process.env.CI) throw error

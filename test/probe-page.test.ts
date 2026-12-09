@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url"
 import { chromium, type Browser } from "playwright-core"
 import { startEmulator } from "../src/emulator.ts"
 import { withoutNotes } from "./on-reddit.ts"
-import { pagesAre } from "./support.ts"
+import { chromeToLaunch, pagesAre } from "./support.ts"
 
 /**
  * The probe's page in a real browser, in the emulator's shell, held to what the same page found on Reddit. Its
@@ -32,7 +32,7 @@ const onAnIphone = record("page-ios")
 let browser: Browser | undefined
 let skip: string | false = false
 try {
-	browser = await chromium.launch({ channel: process.env.EMU_BROWSER_CHANNEL ?? "chrome" })
+	browser = await chromium.launch(chromeToLaunch())
 } catch (error) {
 	if (process.env.CI) throw error
 	skip = `no browser to drive (${(error as Error).message.split("\n")[0]})`

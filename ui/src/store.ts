@@ -27,6 +27,8 @@ export interface Expanded {
 	home?: HTMLElement
 	/** Whether that page waits beneath as it was, to be told when the view closes. */
 	waits?: boolean
+	/** Whether that page stays as it is, untold, and is the one shown again when the view closes. */
+	stays?: boolean
 	/** The size it was asked for at, by an address's `?expanded=`, over the one this tab chose last. */
 	device?: "mobile" | "desktop" | "fullscreen"
 	holder?: HTMLElement

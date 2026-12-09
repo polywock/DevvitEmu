@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url"
 import { chromium, type Browser } from "playwright-core"
 import { startEmulator } from "../src/emulator.ts"
 import { productIcon } from "../src/plugins/payments.ts"
-import { ask, choose } from "./support.ts"
+import { ask, choose, chromeToLaunch } from "./support.ts"
 
 /**
  * An app that sells things: `payments` in devvit.json, the two endpoints Reddit calls, `payments` on the server and
@@ -34,7 +34,7 @@ type Shop = { products: any[]; orders: any[]; pageInfo: any; gems: number; fulfi
 let browser: Browser | undefined
 let noBrowser: string | false = false
 try {
-	browser = await chromium.launch({ channel: process.env.EMU_BROWSER_CHANNEL ?? "chrome" })
+	browser = await chromium.launch(chromeToLaunch())
 	after(() => browser?.close())
 } catch (error) {
 	if (process.env.CI) throw error

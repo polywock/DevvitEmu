@@ -163,7 +163,9 @@ The tests run small apps in [test/fixtures](test/fixtures) on the real `@devvit/
 - `sdk.test.ts` and `testing.test.ts` call the SDK against the emulated platform.
 - `http.test.ts` and `triggers.test.ts` ask the emulator's servers what a browser would, including what they must
   refuse.
-- `browser.test.ts` opens the shell in the Chrome that's installed and presses the fixture page's buttons. It's
+- `browser.test.ts` opens the shell in the Chrome that's installed and presses the fixture page's buttons.
+  `EMU_BROWSER_PATH=<chrome>` runs it, and the other browser tests, on another Chrome: CI's runner has its own
+  version, on Linux, whose fonts are taller, so a failure only CI sees is worth trying there. It's
   skipped where there's no Chrome, except in CI. It also holds the shell to its sizes, and to keeping an app's page
   through whatever moves it: expanding, a feed that changes order, the dock being resized.
 - `mod-app.test.ts` and `js-app.test.ts` each start an emulator on another fixture.

@@ -5,7 +5,7 @@ import { after, before, test } from "node:test"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { chromium, type Browser } from "playwright-core"
 import { startEmulator, type Emulator } from "../src/emulator.ts"
-import { ask, choose, pagesAre } from "./support.ts"
+import { ask, choose, chromeToLaunch, pagesAre } from "./support.ts"
 
 /**
  * The fixture app installed on two subreddits. An app has one server and is told with every request which subreddit
@@ -24,7 +24,7 @@ let pages: URL
 let browser: Browser | undefined
 let noBrowser: string | false = false
 try {
-	browser = await chromium.launch({ channel: process.env.EMU_BROWSER_CHANNEL ?? "chrome" })
+	browser = await chromium.launch(chromeToLaunch())
 } catch (error) {
 	if (process.env.CI) throw error
 	noBrowser = `no browser to drive (${(error as Error).message.split("\n")[0]})`
