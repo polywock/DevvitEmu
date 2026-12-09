@@ -66,7 +66,8 @@ There's more, with the error each one throws, in [redis.md](redis.md).
   the review holds apps to, not something recorded.) The easy way to catch it without meaning to is a box that fills
   the page with `overscroll-behavior: contain`, Tailwind's `overscroll-contain`: nothing scrolled in it is passed on,
   even when it has nothing to scroll, so the feed stops under the post. Keep that to the expanded view. The shell
-  lets a page catch a scroll as Reddit does, so a post that stops the feed there stops it here.
+  lets a page catch a scroll as Reddit does, so a post that stops the feed there stops it here, and when a scroll
+  over a post in the feed doesn't move the feed, it says so in Activity, once for the post.
 - **A page runs under Reddit's policy**: no script written into the HTML, no `eval`, nothing loaded from another
   site but Reddit's media and Google's fonts, and no `fetch` from the page to anywhere but its own server. No
   fullscreen, and no sound before something is pressed. See [rules.md](rules.md).

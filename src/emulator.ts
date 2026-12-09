@@ -1046,6 +1046,38 @@ export async function startEmulator(options: StartOptions = {}) {
 			})
 		})
 	}).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["src", "srcset", "poster", "style"] })
+	// In the feed a scroll is the feed's. A page can keep one, as it can on Reddit, and Reddit's review turns down an
+	// app whose post does. Whether the feed moved is the shell's to see, so the page only says that a person scrolled
+	// over it, and which way, while it's in the feed. Nothing is stopped or changed.
+	if (window.parent !== window)
+		(function () {
+			var inline = true
+			try {
+				inline = JSON.parse(window.name).viewMode !== 2
+			} catch (e) {}
+			addEventListener("message", function (event) {
+				var said = event.data && event.data.type === "devvit-message" && event.data.data
+				if (said && said.immersiveModeEvent) inline = said.immersiveModeEvent.immersiveMode !== 2
+			})
+			var last = 0
+			var say = function (down) {
+				if (!inline || Date.now() - last < 250) return
+				last = Date.now()
+				parent.postMessage({ type: "devvit-emu-scrolled-over", down: down }, "*")
+			}
+			// A pinch to zoom comes as a wheel with Ctrl held, and isn't a scroll.
+			addEventListener("wheel", function (event) {
+				if (!event.ctrlKey && Math.abs(event.deltaY) > Math.abs(event.deltaX)) say(event.deltaY > 0)
+			}, { capture: true, passive: true })
+			var from
+			addEventListener("touchstart", function (event) { from = event.touches[0] && event.touches[0].clientY }, { capture: true, passive: true })
+			addEventListener("touchmove", function (event) {
+				var y = event.touches[0] && event.touches[0].clientY
+				if (from === undefined || y === undefined || Math.abs(y - from) < 5) return
+				say(y < from)
+				from = y
+			}, { capture: true, passive: true })
+		})()
 	// The shell names each frame with its context. A page in a tab of its own asks for one every time, as a tab keeps
 	// its name from page to page and whatever is there was meant for another page, run or project.
 	if (window.parent !== window) {

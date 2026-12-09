@@ -40,10 +40,41 @@ function fromProtoField(field: Proto): FormField {
 let warnedOfRealtime = false
 let warnedOfPlainExpand = false
 
+/** When the feed last moved, by the clock `performance.now()` keeps. Scroll events don't bubble, but they're caught on the way down. */
+let feedMoved = -Infinity
+addEventListener("scroll", (event) => void ((event.target as Element | null)?.id === "stage" && (feedMoved = performance.now())), { capture: true, passive: true })
+/** The posts already said to have kept a scroll, which is said once for each, until the page is loaded again. */
+const keptScroll = new Set<string>()
+
+/**
+ * A page in the feed says a person scrolled over it, and which way. In the feed a scroll is the feed's: if the feed had
+ * room to go that way and didn't, in a moment, the post kept the scroll, which Reddit lets happen and its review
+ * turns down. What in the page kept it is for whoever wrote it to find.
+ */
+function scrolledOver(postId: string, down: boolean) {
+	const stage = document.getElementById("stage")
+	if (!stage || keptScroll.has(postId)) return
+	const room = down ? stage.scrollTop + stage.clientHeight < stage.scrollHeight - 1 : stage.scrollTop > 0
+	if (!room) return
+	const asked = performance.now()
+	setTimeout(() => {
+		// The feed may have moved just before this was heard, as much as after.
+		if (feedMoved >= asked - 250 || keptScroll.has(postId)) return
+		keptScroll.add(postId)
+		const title = get().data?.posts.find((post) => post.id === postId)?.title ?? postId
+		note("error", `"${title}" kept a scroll in the feed: a scroll over it didn't move the feed.`, "Reddit lets a post's page keep a scroll, and its review turns down an app whose post does: in the feed a scroll is the feed's. Keep scrolling inside a post for the expanded view.")
+	}, 300)
+}
+
 async function onMessage(event: MessageEvent) {
 	const frame = [...frames.keys()].find((candidate) => candidate.contentWindow === event.source)
 	const message: Proto = event.data
 	const { data, way } = get()
+	if (frame && data && event.origin === data.webviewOrigin && (event.data as { type?: unknown })?.type === "devvit-emu-scrolled-over") {
+		const live = frames.get(frame)!
+		if (live.mode === "inline") scrolledOver(live.postId, Boolean((event.data as { down?: unknown }).down))
+		return
+	}
 	// A frame only speaks for the app while it's still showing one of the app's pages.
 	if (!frame || !data || event.origin !== data.webviewOrigin || message?.type !== "devvit-internal") return
 	const live = frames.get(frame)!

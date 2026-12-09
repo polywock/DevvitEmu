@@ -198,8 +198,9 @@ clients keeps a page differently. [references/reddit.md](references/reddit.md) h
 an app running on Reddit. Read it before writing app code, and when the app fails here and not in a mock.
 
 One thing the emulator lets through, as Reddit does, and Reddit's review doesn't: a post in the feed that catches a
-scroll, so the feed stops under it. Scrolling inside a post is for the expanded view. A box filling the page with
-`overscroll-contain` is the usual way it happens by accident: see "A page" in reddit.md.
+scroll, so the feed stops under it. Scrolling inside a post is for the expanded view. The emulator says so in
+Activity when it sees it. A box filling the page with `overscroll-contain` is the usual way it happens by accident:
+see "A page" in reddit.md.
 
 ## When the emulator refuses something
 
@@ -215,6 +216,7 @@ scroll, so the feed stops under it. Scrolling inside a post is for the expanded 
 | `400` `failed to read request body` | The page sent more than 4 MB. Reddit gives a body only so long to arrive, so send less, or in parts. |
 | `500` `failed to call devvit application: … DEADLINE_EXCEEDED` | The request took more than 30 seconds. Break the work up: every request gets 30 seconds, a scheduler task's included. |
 | "A page has a script written into it", "A page made text into code", "A page asked `<site>` for …" | Reddit's policy for a page blocked it. Put scripts in files, don't use `eval`, and fetch from other sites through the app's server. See [references/rules.md](references/rules.md). |
+| `"<title>" kept a scroll in the feed: a scroll over it didn't move the feed.` | A person scrolled over the post in the feed, and the feed didn't move. Reddit lets a page keep a scroll, and its review turns the app down for it. Find what in the page took it: a listener that cancels the wheel or a swipe, something in the page that scrolls, or a box with `overscroll-behavior: contain` (`overscroll-contain`). Leave scrolling inside a post to the expanded view. |
 | `Failed to POST to Node.js server endpoint …; server responded with …` | A trigger, task, menu item or form answered in a way Reddit won't take. It has to be nothing, or a JSON object with a `Content-Length`, and a 2xx status. See [references/rules.md](references/rules.md). |
 | `9 FAILED_PRECONDITION: global redis is not supported on this app` | Reddit gives `redis.global` to very few apps. Keep the data under the subreddit's own keys. Only an app that has it sets `granted: { globalRedis: true }`. |
 | `7 PERMISSION_DENIED: … app is not authorized to show game badges` | Reddit badges posts in the games drawer only for an app whose version it has approved. Leave the badge out, or catch the refusal. An approved app sets `approved: true`. |

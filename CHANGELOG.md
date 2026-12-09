@@ -3,6 +3,15 @@
 What changed in each release, newest first. Versions before 1.0 follow the README's rule: a patch for fixes and
 additions, a minor for anything a project has to change for.
 
+## Unreleased
+
+### Added
+
+- **A post that keeps a scroll in the feed is said to, in Activity.** When a person scrolls over a post in the feed
+  and the feed, which had room to move, doesn't, it's an error, once for the post. The page still scrolls as it would
+  on Reddit, which lets it happen, but Reddit's review turns the app down for it. What in the page kept it is for its
+  author to find. The expanded view's page has the scroll to itself, and nothing is said there.
+
 ## 0.2.2
 
 ### Added

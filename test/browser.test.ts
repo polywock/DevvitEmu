@@ -759,6 +759,73 @@ test("what a page asks of another site is reported, as Reddit would block it", {
 	problems.splice(0, problems.length, ...problems.filter((text) => !/elsewhere\.invalid|Report Only|ERR_NAME_NOT_RESOLVED/.test(text)))
 })
 
+test("a post that keeps a scroll in the feed is said to, once, whatever kept it, and not in the expanded view", { skip }, async () => {
+	const said = '"A counter" kept a scroll in the feed: a scroll over it didn\'t move the feed.'
+	const kept = async () => {
+		const state = (await (await fetch(`${emulator.url}/__emu/state`)).json()) as { log: { kind: string; text: string }[] }
+		return state.log.filter((entry) => entry.kind === "error" && entry.text === said).length
+	}
+	const keptBecomes = async (count: number) => {
+		for (let waited = 0; waited < 8000 && (await kept()) < count; waited += 200) await page.waitForTimeout(200)
+		return kept()
+	}
+	/** Has the page in `selector` keep a scroll one way, or none, and scrolls over it. */
+	const scrollOver = async (selector: string, how?: "contained" | "cancelled" | "scrolled") => {
+		if (how)
+			await page
+				.frameLocator(selector)
+				.locator("body")
+				.evaluate((body: any, how: string) => {
+					const box = body.ownerDocument.createElement("div")
+					box.style.cssText = "position:fixed;inset:0;z-index:9;overflow-y:auto;background:#fff"
+					// Taller than it is when it's to scroll, and with nothing to scroll otherwise.
+					box.innerHTML = `<div style="height:${how === "scrolled" ? 3000 : 10}px"></div>`
+					if (how === "contained") box.style.overscrollBehavior = "contain"
+					if (how === "cancelled") box.addEventListener("wheel", (event: any) => event.preventDefault(), { passive: false })
+					body.append(box)
+				}, how)
+		const at = (await page.locator(selector).boundingBox())!
+		await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2)
+		await page.mouse.wheel(0, 200)
+	}
+	const stageTop = () => page.locator("#stage").evaluate((stage: any) => stage.scrollTop as number)
+	// A window short enough for the feed to have somewhere to go.
+	const size = page.viewportSize()!
+	await page.setViewportSize({ width: size.width, height: 600 })
+	try {
+		// A page that keeps nothing: the feed goes on past it, and nothing is said.
+		await openPost()
+		await sees(inline().locator("#mode"), "inline")
+		await scrollOver('.post iframe[title="Post"]')
+		await page.waitForTimeout(600)
+		assert.ok((await stageTop()) > 0, "the feed didn't move over a page that keeps nothing")
+		assert.equal(await kept(), 0)
+
+		// Each way a page can keep it is the same to the feed, which didn't move, and it's said once however often.
+		for (const [index, how] of (["contained", "cancelled", "scrolled"] as const).entries()) {
+			await openPost()
+			await sees(inline().locator("#mode"), "inline")
+			await scrollOver('.post iframe[title="Post"]', how)
+			assert.equal(await keptBecomes(index + 1), index + 1, how)
+			await page.mouse.wheel(0, 200)
+			await page.waitForTimeout(600)
+			assert.equal(await kept(), index + 1, `${how}, said again`)
+		}
+
+		// Expanded, the page has the scroll to itself, and nothing is said.
+		await openPost()
+		await inline().locator("#expand").click()
+		await sees(expanded().locator("#mode"), "expanded")
+		await scrollOver(".expanded iframe", "contained")
+		await page.waitForTimeout(600)
+		assert.equal(await kept(), 3)
+		await page.locator(".expanded").getByRole("button", { name: "Close" }).click()
+		await gone(page.locator(".expanded"))
+	} finally {
+		await page.setViewportSize(size)
+	}
+})
+
 test("the Redis panel changes what the app has stored, and the app reads it", { skip }, async () => {
 	const look = async (key: string) => {
 		const listed = (await (await fetch(`${emulator.url}/__emu/redis?${new URLSearchParams({ match: key })}`)).json()) as { keys: { scope: string; key: string }[]; scopes: string[] }
