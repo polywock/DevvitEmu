@@ -123,6 +123,8 @@ export function fillInto(target, value) {
 const NOT_STATE = new Set(["_events", "_eventsCount", "_maxListeners", "appName", "appVersion", "app", "log", "runs", "wikis"]);
 /** Where Reddit keeps a subreddit's pictures. */
 export const STYLES_HOST = "styles.redditmedia.com";
+/** AutoModerator's account, as Reddit has it. Made in 2012; the record keeps only that it's a date. */
+export const AUTOMODERATOR = { name: "AutoModerator", id: "t2_6l4z3", createdAt: Date.UTC(2012, 0, 5), linkKarma: 1_000, commentKarma: 1_000_000 };
 /** Reddit's state, as much of it as a Devvit app can see or change: one subreddit, its users, posts and comments. */
 export class World extends EventEmitter {
     /** Changes whenever the world is rebuilt, so pages can tell their saved state belongs to an older one. */
@@ -185,6 +187,8 @@ export class World extends EventEmitter {
     /** What's been bought from the app here, oldest first. */
     orders = [];
     flairTemplates = new Map();
+    /** When the app last commented on each post or comment, by its id, for Reddit's limit on how often it may. */
+    appCommented = new Map();
     /** Each user's flair in the subreddit. */
     userFlair = new Map();
     /** Every private message sent, oldest first. */
@@ -227,6 +231,7 @@ export class World extends EventEmitter {
         this.#look = options.look ?? {};
         this.subreddit = { id: subredditIdFor(options.subreddit), name: options.subreddit, createdAt: Date.now() - 30 * 86_400_000, type: this.#type, description: "", title: "", icon: "", banner: "", mobileBanner: "", baseColor: "", keyColor: "", pinnedColor: "", bannerBackgroundColor: "" };
         this.#dress();
+        this.#ownAccounts();
         this.widgets.push(this.#rulesWidget());
         this.setMaxListeners(100);
         // Whatever a moderator does is in the log, whoever asks for it to be done.
@@ -260,7 +265,18 @@ export class World extends EventEmitter {
         for (const item of this.media.values())
             if (item.bytes && !Buffer.isBuffer(item.bytes))
                 item.bytes = Buffer.from(item.bytes);
+        // A snapshot saved before Reddit's own accounts were here doesn't have them.
+        this.#ownAccounts();
         this.changed();
+    }
+    /**
+     * The accounts that are on every Reddit, whoever the config names: AutoModerator, which apps read and name, as
+     * the author of a task with nobody behind it or a comment to pass over. As Reddit answered for it in the `api`
+     * suite: its id, years old, with karma, and moderating nothing until a subreddit makes it a moderator.
+     */
+    #ownAccounts() {
+        if (!this.userById(AUTOMODERATOR.id))
+            this.addUser({ ...AUTOMODERATOR });
     }
     /**
      * Empties Reddit: this subreddit, every other there is on the same Reddit, and what they share. They're emptied
@@ -297,6 +313,7 @@ export class World extends EventEmitter {
         this.gameBadge = undefined;
         this.realtime.length = 0;
         this.#dress();
+        this.#ownAccounts();
         this.changed();
     }
     /**
@@ -370,10 +387,15 @@ export class World extends EventEmitter {
         const named = (other) => !other || input.id !== undefined || other.name.toLowerCase() === input.name.toLowerCase();
         for (let twin = 2; !named(this.users.get(id)); twin++)
             id = `${this.userId(input.name)}_${twin}`;
-        const existing = this.users.get(id);
+        // A name is one account, whatever id it was first given: AutoModerator's, say, which is no id made from a name.
+        const existing = this.users.get(id) ?? (input.id === undefined ? this.userByName(input.name) : undefined);
         if (existing) {
-            if (input.listed)
+            if (input.listed && !existing.listed) {
+                // Listed now, so it comes after whoever was listed before it, as the first named is who the shell views as.
                 existing.listed = true;
+                this.users.delete(existing.id);
+                this.users.set(existing.id, existing);
+            }
             if (input.moderator !== undefined)
                 existing.moderator = input.moderator;
             return existing;

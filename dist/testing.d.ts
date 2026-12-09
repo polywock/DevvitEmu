@@ -1,10 +1,11 @@
 import http from "node:http";
 import { type MenuItem } from "./acting.ts";
-import type { Emu, EmuUserConfig, Granted, SubredditDress, UserRef } from "./config.ts";
+import { type Emu, type EmuUserConfig, type Granted, type SubredditDress, type UserRef } from "./config.ts";
 import { type Installed } from "./installation.ts";
 import { type Limits } from "./limits.ts";
 import type { orderSent } from "./plugins/payments.ts";
 import { type Metadata } from "./plugins/redis.ts";
+import { type Sites } from "./runtime.ts";
 import { triggersOf } from "./triggers.ts";
 import { World, type JsonObject, type Product, type SubredditType } from "./world.ts";
 /**
@@ -92,6 +93,12 @@ export type TestPlatformOptions = {
     experiments?: Record<string, string>;
     /** Reddit's limits, which the platform holds the code under test to. Give the ones to change, or `false` for none. */
     limits?: false | Partial<Limits>;
+    /**
+     * What answers the code under test in place of a site it fetches from, by the site's name: `{ "discord.com": () =>
+     * new Response(null, { status: 204 }) }`. A name covers the names under it. What's sent while the platform has
+     * the app's server running, to these or anywhere else, is in `platform.fetched()`.
+     */
+    sites?: Sites;
     /**
      * Whether this version of the app has passed Reddit's review. Until it has, its notifications reach only its owner,
      * and it can't badge a post in the games drawer. Defaults to `false`.
@@ -533,6 +540,13 @@ export declare function setupTestPlatform(runner: TestRunner, options?: TestPlat
      * be handed here, to run the tests on the world the shell shows.
      */
     seed?: (platform: TestPlatform) => unknown;
+    /**
+     * The app's server entry, imported: `entry: () => import("../src/server/index")`. The server it starts with
+     * Devvit's \`createServer\` is caught, as the emulator catches it, and binds no port: it's what triggers, tasks
+     * and orders are sent to. For an entry that starts its server as it's imported, as Reddit's templates do, with
+     * nothing exported to hand over as \`server\`. Imported here, in the test runner's own way, TypeScript and all.
+     */
+    entry?: () => Promise<unknown>;
 }): Promise<TestPlatform>;
 /**
  * The platform `setupTestPlatform` made, for a test to import: while a test runs, that test's own copy, and outside

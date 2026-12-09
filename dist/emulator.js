@@ -18,6 +18,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseEnv } from "node:util";
 import { createActing } from "./acting.js";
+import { CONFIG_KEYS, refuseUnknownKeys } from "./config.js";
 import { clock, pageClockScript } from "./clock.js";
 import { ownOrigin, refusal } from "./guard.js";
 import { complain, counted, describe, paint, readBody, readBytes, say, sendJson } from "./io.js";
@@ -27,7 +28,7 @@ import { clockMover, MEDIA_HOST, settingEnvName } from "./plugins/platform.js";
 import { takeAnswer, triggerBody, triggersOf } from "./triggers.js";
 import { productIcon } from "./plugins/payments.js";
 import { createRedis } from "./plugins/redis.js";
-import { beginRun, during, endRun, explain, hearConsole, keysUsed, outside, runNow } from "./runs.js";
+import { beginRun, during, endRun, explain, hearConsole, keysUsed, looping, outside, runNow } from "./runs.js";
 import { applyContext, bridgeContext, captureAppServer, contextHeaders, importCommonJsAsBundled, installPlatform, requestMetadataOf, appWork, nativeFetch, parseViewerClaims, subredditOfToken, viewerClaims, viewerFromToken, watchServerFetch, } from "./runtime.js";
 import { seedApi } from "./seed.js";
 import { createShell } from "./shell.js";
@@ -707,7 +708,14 @@ export async function startEmulator(options = {}) {
         if (!endpoint)
             return triggerChain.then(() => undefined);
         // What the app did, in a run of its server, is what this trigger came of: the post it made, the flair it set.
-        const cause = runNow(reddit.runs)?.id;
+        const doing = runNow(reddit.runs);
+        const cause = doing?.id;
+        const stopped = looping(reddit.runs, cause, name);
+        if (stopped) {
+            world.record("error", `${name} isn't sent: the app keeps setting it off by answering it`, stopped, doing);
+            complain(stopped.split("\n\n")[0]);
+            return Promise.reject(new Error(stopped));
+        }
         const send = async () => {
             try {
                 const result = await callInternal(noViewer, endpoint, triggerBody(name, at().triggers.subredditV2(), payload()), { kind: "trigger", name, cause });
@@ -725,6 +733,14 @@ export async function startEmulator(options = {}) {
         const sent = triggerChain.then(() => outside(send));
         triggerChain = sent.then(() => { }, () => { });
         return sent;
+    };
+    /** Waits for every trigger to be answered, and for those that sets off in turn, as a trigger's handler may. */
+    const triggersAnswered = async () => {
+        let last;
+        do {
+            last = triggerChain;
+            await last;
+        } while (last !== triggerChain);
     };
     /** Sends a trigger as what happened sets one off: whatever comes of it is in the log, and it's done when those before it are. */
     const fireTrigger = (name, payload) => {
@@ -816,6 +832,8 @@ export async function startEmulator(options = {}) {
         return undefined;
     };
     const fetchRules = watchServerFetch({
+        sites: () => config.sites,
+        runs: reddit.runs,
         enabled: appConfig.permissions?.http?.enable,
         domains: (appConfig.permissions?.http?.domains ?? []),
         get seconds() {
@@ -1189,6 +1207,10 @@ export async function startEmulator(options = {}) {
         html: { ...userConfig.html, cspNonce: pageNonce },
         clearScreen: false,
         logLevel: userConfig.logLevel ?? "warn",
+        // `noExternal: true` is how a project has its build bundle every package into one file for Devvit. Loading the
+        // server, Vite would run every package through itself, and a CommonJS one fails there ("module is not
+        // defined"). Node loads them, as for any other project. A list of packages is kept: those may need Vite.
+        ssr: userConfig.ssr?.noExternal === true ? { ...userConfig.ssr, noExternal: undefined } : userConfig.ssr,
         plugins: [emuVitePlugin, ...userPlugins],
         server: {
             ...userConfig.server,
@@ -1211,6 +1233,7 @@ export async function startEmulator(options = {}) {
             return;
         const module = await importModule(configFile);
         config = (module.default ?? module.config ?? {});
+        refuseUnknownKeys(config, CONFIG_KEYS, `The config, ${path.relative(root, configFile)}`);
         Object.assign(limits, resolveLimits(config.limits));
     };
     /**
@@ -1311,7 +1334,7 @@ export async function startEmulator(options = {}) {
         everyWorld,
         within: (at, fn) => here.run(at, fn),
         acting: () => acting,
-        settled: () => triggerChain,
+        settled: triggersAnswered,
         fetch: (at, viewer, urlPath, init) => here.run(at, () => callApp(viewer, urlPath, init)),
         async runAs(at, viewer, fn) {
             began();
@@ -1350,7 +1373,7 @@ export async function startEmulator(options = {}) {
     // Building the world
     const advanceClock = clockMover({
         schedulers: () => [...installations.values()].map((one) => one.scheduler),
-        settled: () => triggerChain,
+        settled: triggersAnswered,
         note: (text) => world.record("info", text),
     });
     /** A text post with a few comments under it, for an app whose menu items need a post or a comment to be on. */
@@ -1413,13 +1436,13 @@ export async function startEmulator(options = {}) {
             if (serverError)
                 throw new Error(`The app's server didn't load, so nothing was seeded.\n${serverError}`);
             await config.beforeInstall?.(emu);
-            await triggerChain;
+            await triggersAnswered();
             // Installed on each, the app is told so on each.
             if (config.installTrigger !== false)
                 for (const one of installations.values())
                     await here.run(one, () => fireTrigger("onAppInstall", () => ({ installer: one.triggers.userV2(defaultUser()) })));
             await config.seed?.(emu);
-            await triggerChain;
+            await triggersAnswered();
             // An app that makes no posts of its own, like a mod tool, still needs something on the subreddit to act on.
             if (!config.seed && !Object.keys(entrypointConfigs).length && world.posts.size === 0)
                 sampleThread();
@@ -1472,7 +1495,7 @@ export async function startEmulator(options = {}) {
                 one.world.runId = Date.now().toString(36);
             for (const one of installations.values())
                 await here.run(one, () => fireTrigger("onAppUpgrade", () => one.triggers.upgraded(defaultUser())));
-            await triggerChain;
+            await triggersAnswered();
             phase = "ready";
             began();
             ended();
@@ -1491,7 +1514,7 @@ export async function startEmulator(options = {}) {
     /** Everything this Reddit holds now, as the file it's saved in. What's still being sent to the app is waited for first. */
     const snapshotNow = async () => {
         await settingUp;
-        await triggerChain;
+        await triggersAnswered();
         const secrets = secretSettings(appConfig);
         return writeSnapshot({
             app: appName,
@@ -1514,7 +1537,7 @@ export async function startEmulator(options = {}) {
         return done;
     };
     const startOver = async () => {
-        await triggerChain;
+        await triggersAnswered();
         clock.reset();
         // What was said once is said again, now that the log it was said in is empty, and a callback URL made for
         // somebody who's gone is gone too.

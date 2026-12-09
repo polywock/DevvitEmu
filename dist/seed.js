@@ -332,6 +332,15 @@ export function seedApi(stage) {
             },
             // Copies, so that what a seed or a test does to one changes nothing here.
             runs: (filter) => structuredClone(runsThat(reddit.runs, filter)),
+            fetched: (site) => {
+                // A site as a name, or as an address someone pasted.
+                const name = site?.toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+                const isTo = (url) => {
+                    const host = new URL(url).hostname.toLowerCase();
+                    return !name || host === name || host.endsWith(`.${name}`);
+                };
+                return reddit.runs.list.flatMap((run) => run.fetched.filter((sent) => isTo(sent.url)).map((sent) => ({ ...structuredClone(sent), run: run.id })));
+            },
             why: (of) => why(reddit.runs, of),
             get subreddits() {
                 return stage.installations().map(({ world }) => world.subreddit);

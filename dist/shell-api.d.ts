@@ -388,6 +388,21 @@ export type RunCall = {
     failed: string | undefined;
     after: number;
 };
+/**
+ * A request the app's server sent to a site with `fetch`: where and how, what it sent where that was text (cut
+ * short past a few thousand characters), and what came back, a status or what it threw. `bySites` is whether the
+ * config's `sites` answered in place of the site. `after` is where it comes among the run's console lines, as a
+ * call's does. What the emulator answers itself, an upload or blob storage, isn't one.
+ */
+export type RunFetch = {
+    method: string;
+    url: string;
+    body: string | undefined;
+    status: number | undefined;
+    failed: string | undefined;
+    bySites: boolean;
+    after: number;
+};
 export type Run = {
     id: number;
     at: number;
@@ -413,6 +428,8 @@ export type Run = {
     did: string[];
     /** What it asked of the platform, in order: every call but Redis's, which are its keys, and those of Redis's that failed. */
     calls: RunCall[];
+    /** What it sent to sites outside Reddit with `fetch`, in order. */
+    fetched: RunFetch[];
     /** The Redis keys it read and didn't write, each once, and the keys it wrote. */
     read: RunKeyRead[];
     wrote: RunKey[];
@@ -425,7 +442,7 @@ export type Run = {
     led: boolean;
 };
 /** A run as the activity log lists it: everything but what it said, which is counted, and its keys. */
-export type RunListed = Omit<Run, "said" | "did" | "calls" | "read" | "wrote" | "unlisted" | "led"> & {
+export type RunListed = Omit<Run, "said" | "did" | "calls" | "fetched" | "read" | "wrote" | "unlisted" | "led"> & {
     said: number;
 };
 export type State = {

@@ -4,11 +4,12 @@
 // is the emulator's own, and nothing of it reaches the app.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { format } from "node:util";
-export const newRuns = () => ({ list: [], byId: new Map(), writers: new Map(), last: { id: 0 }, quiet: false });
+export const newRuns = () => ({ list: [], byId: new Map(), writers: new Map(), last: { id: 0 }, quiet: false, triggersBehind: new Map() });
 export const clearRuns = (runs) => {
     runs.list.length = 0;
     runs.byId.clear();
     runs.writers.clear();
+    runs.triggersBehind.clear();
     // The count goes on: a run still going from before would otherwise share its number with a new one.
 };
 const KEPT = 1000;
@@ -39,10 +40,12 @@ export const during = (runs, run, fn) => running.run({ run, runs }, fn);
  */
 export const outside = (fn) => running.exit(fn);
 export function beginRun(runs, about) {
-    const run = { id: ++runs.last.id, at: Date.now(), took: undefined, subreddit: about.subreddit, kind: about.kind, name: about.name, cause: about.cause, cron: about.cron, status: undefined, ok: undefined, said: [], did: [], calls: [], read: [], wrote: [], unlisted: 0, lines: 0, answer: undefined, led: false };
+    const run = { id: ++runs.last.id, at: Date.now(), took: undefined, subreddit: about.subreddit, kind: about.kind, name: about.name, cause: about.cause, cron: about.cron, status: undefined, ok: undefined, said: [], did: [], calls: [], fetched: [], read: [], wrote: [], unlisted: 0, lines: 0, answer: undefined, led: false };
     const cause = about.cause === undefined ? undefined : runs.byId.get(about.cause);
     if (cause)
         cause.led = true;
+    if (about.kind === "trigger")
+        runs.triggersBehind.set(run.id, [...((about.cause !== undefined && runs.triggersBehind.get(about.cause)) || []), about.name]);
     runs.list.push(run);
     runs.byId.set(run.id, run);
     began.set(run, performance.now());
@@ -53,13 +56,15 @@ const began = new WeakMap();
 /** Whether a run is over and nothing came of it that shows: it answered well, did nothing the activity log has, and led to nothing. */
 const uneventful = (run) => run.took !== undefined && run.ok !== false && !run.lines && !run.led;
 /** Whether it left nothing behind at all: it said nothing and wrote nothing either, and nothing it asked of the platform was refused. */
-const idle = (run) => uneventful(run) && !run.said.length && !run.wrote.length && !run.calls.some((call) => call.failed);
+const idle = (run) => uneventful(run) && !run.said.length && !run.wrote.length && !run.fetched.length && !run.calls.some((call) => call.failed);
 const forget = (runs, at) => {
     // One that isn't there, forgotten already or gone with a reset, is not the newest, which -1 would take.
     if (at < 0)
         return;
-    for (const run of runs.list.splice(at, 1))
+    for (const run of runs.list.splice(at, 1)) {
         runs.byId.delete(run.id);
+        runs.triggersBehind.delete(run.id);
+    }
 };
 /**
  * Ends a run with what the app answered. Says whether it's kept: a page's request that left nothing behind isn't,
@@ -270,7 +275,7 @@ export function didThis(run, text) {
 }
 /** A key as it's said of a run: by name where it's the run's own subreddit's, and with what was named in it. */
 const keyNamed = (run, key) => `${key.scope.toLowerCase() === run.subreddit.toLowerCase() ? "" : key.scope === "global" ? "global " : `r/${key.scope} `}${key.key}${key.parts.length ? ` (${key.parts.join(", ")})` : ""}`;
-/** How a run has to do with something named, the most telling way first: it did something to it, said it, asked the platform about it, wrote it, read it, or is called it. */
+/** How a run has to do with something named, the most telling way first: it did something to it, said it, asked the platform about it, sent it to a site, wrote it, read it, or is called it. */
 const mentions = (run, about) => {
     const has = (text) => text.toLowerCase().includes(about);
     const key = (one) => has(one.key) || one.parts.some(has);
@@ -280,6 +285,8 @@ const mentions = (run, about) => {
         return "said";
     if (run.calls.some((call) => has(call.with)))
         return "called";
+    if (run.fetched.some((sent) => has(sent.url) || (sent.body !== undefined && has(sent.body))))
+        return "fetched";
     return run.wrote.some(key) ? "wrote" : run.read.some(key) ? "read" : has(run.name) ? "named" : undefined;
 };
 /** The runs there are, oldest first, that `filter` lets through. */
@@ -293,6 +300,25 @@ export function runsThat(runs, filter = {}) {
         (filter.subreddit === undefined || run.subreddit.toLowerCase() === filter.subreddit.toLowerCase()) &&
         (did === undefined || run.did.some((line) => line.toLowerCase().includes(did))) &&
         (about === undefined || mentions(run, about) !== undefined));
+}
+/** A request the app sent with `fetch`, in a line: `POST https://discord.com/api/webhooks/1/x → 204, answered by sites`. */
+export const fetchLine = (sent) => `${sent.method} ${sent.url} → ${sent.failed ? `failed: ${sent.failed}` : sent.status}${sent.bySites ? ", answered by sites" : ""}`;
+/** The most of what a request sent that's kept with it. */
+const BODY_KEPT = LINE_LENGTH;
+/**
+ * Notes a request the app sent with `fetch` on the run it's part of, if it's part of one, and says how it came out
+ * once it has. `body` is what it sent, where that was text.
+ */
+export function noteFetch(runs, sent) {
+    const run = runNow(runs);
+    if (!run)
+        return () => undefined;
+    const entry = { ...sent, body: sent.body && sent.body.length > BODY_KEPT ? `${sent.body.slice(0, BODY_KEPT)}…` : sent.body, status: undefined, failed: undefined, after: run.said.length };
+    run.fetched.push(entry);
+    return (outcome) => {
+        entry.status = outcome.status;
+        entry.failed = outcome.failed;
+    };
 }
 /** A run in a line: `#12 task handleQueue on r/pics → 200, 14 ms`. */
 export const runLine = (run) => `#${run.id} ${run.kind} ${run.name} on r/${run.subreddit}${run.took === undefined ? ", still going" : ` → ${run.status || "no answer"}${run.ok === false && run.status < 400 ? ", which Reddit wouldn't take" : ""}, ${run.took} ms`}${run.cron ? `, on its schedule (${run.cron})` : ""}`;
@@ -338,6 +364,8 @@ function chain(runs, id, most) {
         const unsaid = run.calls.length - calls.length;
         if (unsaid > 0)
             lines.push(`  called the platform ${calls.length ? `${unsaid} more times` : unsaid === 1 ? "once" : `${unsaid} times`}`);
+        for (const sent of run.fetched)
+            lines.push(`  fetched ${fetchLine(sent)}`);
         for (const line of run.did)
             lines.push(`  did    ${line}`);
         const follow = (other, how) => {
@@ -374,6 +402,32 @@ function chain(runs, id, most) {
     return { told, text: out.join("\n\n") };
 }
 /**
+ * How many times in a row an app may set off a trigger by answering it before it's taken to be answering itself for
+ * ever. In every app tried, Bot Bouncer, the playground and vibe-mod among them, no more than two triggers came in a
+ * row, and never the same one twice.
+ */
+export const TRIGGER_LOOP = 10;
+/**
+ * Whether `name`, about to be sent as what `cause` did, is the app answering itself once too often: the same trigger
+ * `TRIGGER_LOOP` times among those in a row behind it, each set off by the app's answer to the one before. Says why,
+ * in words for whoever wrote the app, if it is. Reddit doesn't stop it: the emulator does, since here a trigger is
+ * sent at once, and one that never stops coming would hold up everything waiting for the app to be done.
+ */
+export function looping(runs, cause, name) {
+    const behind = cause === undefined ? undefined : runs.triggersBehind.get(cause);
+    if (!behind || behind.filter((one) => one === name).length < TRIGGER_LOOP)
+        return undefined;
+    const others = [...new Set(behind)].filter((one) => one !== name);
+    return [
+        `${name} isn't sent again: the app has set it off by answering it ${TRIGGER_LOOP} times in a row${others.length ? `, by way of ${others.join(", ")}` : ""}, and would go on doing it for ever.`,
+        `On Reddit it would go on too, a trigger every few seconds: its limit on commenting is of the thing replied to, so a reply to the app's own reply is always taken. An app hears of what it does itself, its own comments, flair and removals included, so a handler that does what it's answering has to leave alone what the app did: \`author.id === (await reddit.getAppUser()).id\`, or something it has handled already.`,
+        "",
+        "What the app did, last first:",
+        "",
+        explain(runs, cause, 3),
+    ].join("\n");
+}
+/**
  * Why, as text, of a run by its number, or of whatever's named: the last run that did something to it, which is
  * the one to ask about when the question is how it came to be as it is.
  */
@@ -385,7 +439,7 @@ export function why(runs, of) {
     const about = runsThat(runs, { about: of });
     // The last that did something to it, or failing that said or wrote it, or failing that had anything to do with it.
     const how = new Map(about.map((run) => [run, mentions(run, of.toLowerCase())]));
-    const last = about.findLast((run) => how.get(run) === "did") ?? about.findLast((run) => ["said", "called", "wrote"].includes(how.get(run))) ?? about.at(-1);
+    const last = about.findLast((run) => how.get(run) === "did") ?? about.findLast((run) => ["said", "called", "fetched", "wrote"].includes(how.get(run))) ?? about.at(-1);
     if (!last)
         return `No run that's kept had to do with "${of}": none was called that, said it, did anything the activity log names it in, or read or wrote a Redis key with it in.`;
     const { text, told } = chain(runs, last.id, 12);

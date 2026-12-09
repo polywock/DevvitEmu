@@ -34,6 +34,12 @@ export type Limits = {
     recurringJobs: number;
     /** Calls to `scheduler.runJob` in any one minute. */
     runJobsPerMinute: number;
+    /**
+     * How long the app waits after commenting on a post or a comment before it may again on the same one, in seconds.
+     * Measured: one is taken, and the rest are refused until five seconds after it, without moving that on. A comment
+     * on another post, or a reply to the app's own reply, is on something new, and is taken at once.
+     */
+    commentSeconds: number;
     /** One setting's value. */
     settingValue: number;
     /** A file given to `media.upload`. */

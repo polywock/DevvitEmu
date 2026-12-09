@@ -7,6 +7,7 @@ export const REDDIT_LIMITS = {
     redisStorage: 100_000_000,
     recurringJobs: 10,
     runJobsPerMinute: 60,
+    commentSeconds: 5,
     settingValue: 2_000,
     mediaUpload: 20_000_000,
     fetchSeconds: 30,
@@ -16,7 +17,8 @@ export const REDDIT_LIMITS = {
 };
 /** What Reddit's documentation says an answer may be, which Reddit was found not to hold to. Going over it is said, once, and let through. */
 export const DOCUMENTED = { responseBody: 10_000_000 };
-const NONE = Object.fromEntries(Object.keys(REDDIT_LIMITS).map((key) => [key, Infinity]));
+// Each is a ceiling, and none is no ceiling, but for the one that's a wait, where none is no wait.
+const NONE = { ...Object.fromEntries(Object.keys(REDDIT_LIMITS).map((key) => [key, Infinity])), commentSeconds: 0 };
 /** The limits in force: Reddit's, with a config's changes over them, or none at all. */
 export const resolveLimits = (configured) => (configured === false ? NONE : { ...REDDIT_LIMITS, ...configured });
 /** How big something is once it's on the wire. */

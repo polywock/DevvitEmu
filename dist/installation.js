@@ -158,7 +158,9 @@ export function installApp(world, app) {
     const asked = (app.appConfig?.permissions ?? {});
     const services = {
         ...Object.fromEntries(Object.entries(createReddit(world, app.limits)).map(([name, service]) => [name, permitted(world, service, asked.reddit?.enable, "reddit", "the Reddit API")])),
-        RedisAPI: permitted(world, app.redis.plugin, asked.redis, "redis", "Redis"),
+        // Not held to devvit.json: Reddit gave the probe Redis with no post, no menu and \`redis\` not asked for, which
+        // Devvit's own reading of devvit.json calls \`false\` (the \`unasked\` suite). Automod Neo is published so.
+        RedisAPI: app.redis.plugin,
         MediaService: permitted(world, createMedia(world, app.limits), asked.media, "media", "media uploads"),
         Settings: createSettings({
             global: app.settings.global,

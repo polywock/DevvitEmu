@@ -11,6 +11,8 @@ export declare const clock: {
     /** Moves the clock forward. It doesn't go back, short of `reset`. */
     advance(ms: number): void;
     reset(): void;
+    /** Has it be `ms` ahead of the real time, as a copy of a platform that had got that far is. It may be behind. */
+    set(ms: number): void;
     /**
      * Has it be `at` now, and go on from there, as taking up a snapshot does: it was that time when the snapshot was
      * saved, so what was due an hour after is still an hour off, however long ago that was. It may be behind the real

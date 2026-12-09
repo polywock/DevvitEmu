@@ -383,6 +383,14 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
         if (body.length > 10_000)
             throw invalid("Comment cannot exceed 10000 characters", "TOO_LONG");
         const parent = target(req.thingId);
+        // The app may comment on one thing only so often (the \`commenting\` suite). Somebody it acts as wasn't asked.
+        const asApp = req.runAs !== RUN_AS_USER;
+        const last = asApp ? world.appCommented.get(parent.id) : undefined;
+        if (last !== undefined && Date.now() - last < limits.commentSeconds * 1000) {
+            const error = new LimitError("commentSeconds", `8 RESOURCE_EXHAUSTED: RatelimitError(TimeString="${limits.commentSeconds} second${limits.commentSeconds === 1 ? "" : "s"}")`);
+            world.record("error", error.message);
+            throw error;
+        }
         const created = world.createComment({
             parentId: parent.id,
             author: poster(metadata, req.runAs === RUN_AS_USER),
@@ -390,6 +398,8 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
             // What it was written as is kept beside its text, so the shell can show it as Reddit would: its pictures too.
             ...(req.richtextJson && !req.text ? { richtext: richtextOf(req.richtextJson) } : {}),
         });
+        if (asApp)
+            world.appCommented.set(parent.id, Date.now());
         world.record("reddit", `u/${created.authorName} commented`, { id: created.id, on: created.parentId, body: created.body });
         return { json: { errors: [], data: { things: [{ kind: "t1", data: commentThing(created) }] } } };
     };

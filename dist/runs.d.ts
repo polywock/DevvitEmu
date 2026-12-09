@@ -1,4 +1,4 @@
-import type { Run, RunKind } from "./shell-api.ts";
+import type { Run, RunFetch, RunKind } from "./shell-api.ts";
 export type { Run, RunKind };
 /**
  * Every run that's kept, and for each Redis key the runs that last wrote it: by the field or member written, and
@@ -13,6 +13,11 @@ export type Runs = {
     };
     /** Whether what the app writes to the console in a run is kept with the run and not written to the terminal too. */
     quiet: boolean;
+    /**
+     * For each run of a trigger, the triggers in a row it's the last of, each set off by the app answering the one
+     * before: what `looping` counts. The runs that are forgotten are the oldest, and a loop's are the newest.
+     */
+    triggersBehind: Map<number, string[]>;
 };
 export declare const newRuns: () => Runs;
 export declare const clearRuns: (runs: Runs) => void;
@@ -71,6 +76,21 @@ export type RunFilter = {
 export declare function didThis(run: Run, text: string): void;
 /** The runs there are, oldest first, that `filter` lets through. */
 export declare function runsThat(runs: Runs, filter?: RunFilter): Run[];
+/** A request the app sent with `fetch`, in a line: `POST https://discord.com/api/webhooks/1/x → 204, answered by sites`. */
+export declare const fetchLine: (sent: RunFetch) => string;
+/**
+ * Notes a request the app sent with `fetch` on the run it's part of, if it's part of one, and says how it came out
+ * once it has. `body` is what it sent, where that was text.
+ */
+export declare function noteFetch(runs: Runs, sent: {
+    method: string;
+    url: string;
+    body: string | undefined;
+    bySites: boolean;
+}): (outcome: {
+    status?: number;
+    failed?: string;
+}) => void;
 /** A run in a line: `#12 task handleQueue on r/pics → 200, 14 ms`. */
 export declare const runLine: (run: Run) => string;
 /**
@@ -81,6 +101,19 @@ export declare const runLine: (run: Run) => string;
  * was made of it. A run that only read what an earlier run of the same thing wrote, a lock say, isn't followed.
  */
 export declare const explain: (runs: Runs, id: number, most?: number) => string;
+/**
+ * How many times in a row an app may set off a trigger by answering it before it's taken to be answering itself for
+ * ever. In every app tried, Bot Bouncer, the playground and vibe-mod among them, no more than two triggers came in a
+ * row, and never the same one twice.
+ */
+export declare const TRIGGER_LOOP = 10;
+/**
+ * Whether `name`, about to be sent as what `cause` did, is the app answering itself once too often: the same trigger
+ * `TRIGGER_LOOP` times among those in a row behind it, each set off by the app's answer to the one before. Says why,
+ * in words for whoever wrote the app, if it is. Reddit doesn't stop it: the emulator does, since here a trigger is
+ * sent at once, and one that never stops coming would hold up everything waiting for the app to be done.
+ */
+export declare function looping(runs: Runs, cause: number | undefined, name: string): string | undefined;
 /**
  * Why, as text, of a run by its number, or of whatever's named: the last run that did something to it, which is
  * the one to ask about when the question is how it came to be as it is.

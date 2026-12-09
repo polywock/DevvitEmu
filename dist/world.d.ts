@@ -579,6 +579,14 @@ export type SubredditLook = {
 };
 /** Who a subreddit lets in, as Reddit names it in `subreddit.type`. */
 export type SubredditType = "public" | "private" | "restricted" | "archived" | "employees_only" | "gold_only" | "gold_restricted" | "user";
+/** AutoModerator's account, as Reddit has it. Made in 2012; the record keeps only that it's a date. */
+export declare const AUTOMODERATOR: {
+    readonly name: "AutoModerator";
+    readonly id: "t2_6l4z3";
+    readonly createdAt: number;
+    readonly linkKarma: 1000;
+    readonly commentKarma: 1000000;
+};
 /** Reddit's state, as much of it as a Devvit app can see or change: one subreddit, its users, posts and comments. */
 export declare class World extends EventEmitter<WorldEvents> {
     #private;
@@ -669,6 +677,8 @@ export declare class World extends EventEmitter<WorldEvents> {
     /** What's been bought from the app here, oldest first. */
     readonly orders: Order[];
     readonly flairTemplates: Map<string, FlairTemplate>;
+    /** When the app last commented on each post or comment, by its id, for Reddit's limit on how often it may. */
+    readonly appCommented: Map<string, number>;
     /** Each user's flair in the subreddit. */
     readonly userFlair: Map<`t2_${string}`, Flair>;
     /** Every private message sent, oldest first. */

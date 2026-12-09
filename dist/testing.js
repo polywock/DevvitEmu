@@ -14,13 +14,14 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { createActing } from "./acting.js";
 import { clock } from "./clock.js";
+import { everyKey, refuseUnknownKeys } from "./config.js";
 import { hidesUser, installApp, lookOf, ownerIn, refusedInstall, readAppConfig, refund as refundOrder, secretSettings, seenBy, sell, settingNames, settingsAsHeld, worldsElsewhere } from "./installation.js";
 import { complain, describe, say } from "./io.js";
 import { resolveLimits } from "./limits.js";
 import { clockMover } from "./plugins/platform.js";
 import { createRedis } from "./plugins/redis.js";
-import { contextHeaders, headersFor, installPlatform, nativeFetch, requestMetadataOf } from "./runtime.js";
-import { beginRun, during, endRun, explain, hearConsole, keysUsed, outside, runNow } from "./runs.js";
+import { captureAppServer, contextHeaders, headersFor, installPlatform, nativeFetch, requestMetadataOf, sendFetch } from "./runtime.js";
+import { beginRun, during, endRun, explain, hearConsole, keysUsed, looping, outside, runNow } from "./runs.js";
 import { defaultUserIn, seedApi, userIn } from "./seed.js";
 import { readSnapshot, takeUp, withoutSecrets, writeSnapshot } from "./snapshot.js";
 import { takeAnswer, triggerBody, triggersOf } from "./triggers.js";
@@ -71,19 +72,19 @@ function register(runtime) {
         asUserScopes: () => runtimeNow().asUserScopes,
         settings: () => runtimeNow().settings,
     });
-    answerBlob();
+    answerFetch();
     return id;
 }
 /**
  * `@devvit/blob` reaches its storage with `fetch`, so the blob storage of the platform the request is for answers the
- * requests made of its bucket. Everything else goes to whatever `fetch` was there, and a test that replaces `fetch`
- * replaces this too.
+ * requests made of its bucket, and its `sites` the requests made of theirs. Everything else goes to whatever `fetch`
+ * was there, and a test that replaces `fetch` replaces this too. What the app sends in a run is noted on it.
  */
-let answeringBlob = false;
-function answerBlob() {
-    if (answeringBlob)
+let answeringFetch = false;
+function answerFetch() {
+    if (answeringFetch)
         return;
-    answeringBlob = true;
+    answeringFetch = true;
     const passOn = globalThis.fetch;
     globalThis.fetch = ((input, init) => {
         const request = input instanceof Request ? input : undefined;
@@ -94,8 +95,13 @@ function answerBlob() {
         catch {
             // Not a URL: whatever fetch was there can say so.
         }
-        const blob = newest && runtimeNow().blob();
-        return url && blob?.owns(url) ? blob.answer(request ?? new Request(input, init)) : passOn(input, init);
+        const runtime = newest && runtimeNow();
+        const blob = runtime?.blob();
+        if (!url || !runtime)
+            return passOn(input, init);
+        if (blob?.owns(url))
+            return blob.answer(request ?? new Request(input, init));
+        return sendFetch(runtime.runs, runtime.sites, input, init, { send: () => passOn(input, init) });
     });
 }
 const waiting = new Map();
@@ -116,7 +122,10 @@ const servedOn = () => (loopback ??= new Promise((resolve, reject) => {
     made.listen(0, "127.0.0.1", () => resolve(made.address().port));
     made.unref();
 }));
+/** What `createTestPlatform` takes, for refusing what it doesn't. */
+const TEST_KEYS = everyKey()(["appName", "subreddit", "subreddits", "subredditType", "elsewhere", "users", "appUserId", "settings", "experiments", "limits", "approved", "granted", "sites", "quiet", "from", "devvitJson", "server"]);
 export function createTestPlatform(devvit, options = {}) {
+    refuseUnknownKeys(options, TEST_KEYS, "The test platform's options");
     const json = options.devvitJson;
     // Reddit wouldn't install it, so there's nothing to test it on.
     const refused = refusedInstall(json, options.granted ?? {});
@@ -304,6 +313,8 @@ export function createTestPlatform(devvit, options = {}) {
     let sending = Promise.resolve();
     /** What wasn't taken of the triggers sent and jobs run by themselves, for `settled` to say. */
     let unanswered = [];
+    /** The triggers that weren't sent because the app kept setting them off by answering them, for `settled` to say. */
+    let looped = [];
     /** Which emptying of the platform this is: `reset` begins another, and what was sent before it isn't this one's. */
     let generation = 0;
     const sendTrigger = (at, name, payload, byHand) => {
@@ -314,7 +325,16 @@ export function createTestPlatform(devvit, options = {}) {
             return Promise.resolve({ ok: true, status: 0, data: undefined, text: "" });
         }
         // What the app did, in a run of its server, is what this trigger came of. Sending it is no part of that run.
-        const cause = runNow(reddit.runs)?.id;
+        const doing = runNow(reddit.runs);
+        const cause = doing?.id;
+        const stopped = looping(reddit.runs, cause, name);
+        if (stopped) {
+            at.world.record("error", `${name} isn't sent: the app keeps setting it off by answering it`, stopped, doing);
+            // Said once, by `settled`, which would otherwise wait for it for ever.
+            if (!byHand)
+                looped.push(stopped);
+            return Promise.reject(new Error(`devvit-emu: ${stopped}`));
+        }
         // A reset between this being asked for and its turn coming, or its answer, makes it another test's.
         const asked = generation;
         const stale = () => asked !== generation;
@@ -361,11 +381,12 @@ export function createTestPlatform(devvit, options = {}) {
             last = sending;
             await last;
         } while (last !== sending);
-        if (!unanswered.length)
+        if (!unanswered.length && !looped.length)
             return;
-        const said = unanswered;
+        const said = [...(unanswered.length ? [`something the app was sent wasn't taken, as Reddit wouldn't take it:\n${unanswered.join("\n")}`] : []), ...looped];
         unanswered = [];
-        throw new Error(`devvit-emu: something the app was sent wasn't taken, as Reddit wouldn't take it:\n${said.join("\n")}`);
+        looped = [];
+        throw new Error(`devvit-emu: ${said.join("\n\n")}`);
     };
     const runtime = {
         metadata,
@@ -374,6 +395,8 @@ export function createTestPlatform(devvit, options = {}) {
         asUserScopes,
         settings: { app: settingsAsHeld(json, "global"), installation: settingsAsHeld(json, "subreddit") },
         blob: () => placeOfRequest().blob,
+        sites: options.sites,
+        runs: reddit.runs,
     };
     const id = register(runtime);
     /** A request's headers, with whose it is: this platform's. */
@@ -534,7 +557,19 @@ export function createTestPlatform(devvit, options = {}) {
             acting.set(at, (made = createActing({ world: at.world, menuItems, forms, callInternal: (viewer, endpoint, body, as) => callServer(at, viewer, endpoint, body, { kind: as.kind, name: as.name ?? endpoint, cause: as.cause }) })));
         return made;
     };
-    const advance = clockMover({ schedulers: () => [...places.values()].map((place) => place.scheduler), settled, note: (text) => livePlace().world.record("info", text) });
+    // The process has one clock, which every platform in it moves. So each keeps where it had got to itself, for a
+    // copy to start from: the next test's copy of the seed's platform starts where the seed left it, and not where the
+    // last test moved the clock to.
+    let time = clock.offset;
+    const moveClock = clockMover({ schedulers: () => [...places.values()].map((place) => place.scheduler), settled, note: (text) => livePlace().world.record("info", text) });
+    const advance = async (ms) => {
+        try {
+            await moveClock(ms);
+        }
+        finally {
+            time = clock.offset;
+        }
+    };
     const { emuAt } = seedApi({
         appName,
         reddit,
@@ -576,7 +611,7 @@ export function createTestPlatform(devvit, options = {}) {
         settings,
         experiments,
         live,
-        clock: clock.offset,
+        clock: time,
     });
     /** Makes the platform hold a copy of what `state` gave, made from another made with the same options. */
     const load = (copied) => {
@@ -594,10 +629,10 @@ export function createTestPlatform(devvit, options = {}) {
         fillInto(settings, copied.settings);
         fillInto(experiments, copied.experiments);
         fillInto(live, copied.live);
-        // The process has one clock: a copy starts at the time the platform it's a copy of had got to.
-        clock.reset();
-        if (copied.clock > 0)
-            clock.advance(copied.clock);
+        // A copy starts at the time the platform it's a copy of had got to, which is behind the real time for one taken
+        // up from a snapshot saved a while ago.
+        clock.set(copied.clock);
+        time = copied.clock;
         builtFrom = "";
     };
     /** The snapshot the platform starts from, where it's given one. It's read afresh each time it's taken up. */
@@ -624,6 +659,7 @@ export function createTestPlatform(devvit, options = {}) {
         builtFrom = "";
     };
     takeUpSnapshot();
+    time = clock.offset;
     /** The settings a test has changed from what it was given, which a snapshot keeps, as the emulator keeps those saved from the shell. */
     const changedFrom = (now, given) => Object.fromEntries(Object.entries(now).filter(([name, value]) => JSON.stringify(value) !== JSON.stringify(given?.[name])));
     const snapshotNow = async () => {
@@ -675,6 +711,7 @@ export function createTestPlatform(devvit, options = {}) {
             // what was queued and not yet sent isn't sent, and what comes back is no part of what's here now.
             sending = Promise.resolve();
             unanswered = [];
+            looped = [];
             generation++;
             resetReddit(reddit);
             for (const place of places.values()) {
@@ -690,6 +727,7 @@ export function createTestPlatform(devvit, options = {}) {
             clock.reset();
             builtFrom = "";
             takeUpSnapshot();
+            time = clock.offset;
         },
         /**
          * Everything the platform holds, as a snapshot's file, once what's been sent to the server is answered: every
@@ -773,7 +811,16 @@ const testsOwn = new AsyncLocalStorage();
 export async function setupTestPlatform(runner, options = {}) {
     if (!runner.aroundEach)
         throw new Error("setupTestPlatform needs a test runner with aroundEach, which Vitest has from 4.1. On an older one, make the platform with createTestPlatform and wrap each test in platform.run().");
-    const { root: given, devvit: handed, beforeInstall: before, seed: seeding, ...rest } = options;
+    refuseUnknownKeys(options, [...TEST_KEYS, "root", "devvit", "beforeInstall", "seed", "entry"], "setupTestPlatform's options");
+    const { root: given, devvit: handed, beforeInstall: before, seed: seeding, entry, ...rest } = options;
+    // The entry needs Devvit's runtime in place to start its server, so the platform is made first with a listener that
+    // stands in for the server, and the entry is imported once it's there.
+    let caught;
+    if (entry) {
+        if (rest.server)
+            throw new Error("setupTestPlatform takes the app's `server` or its `entry`, not both: `entry` is for an entry file that starts a server and exports nothing to hand over.");
+        rest.server = ((req, res) => caught.emit("request", req, res));
+    }
     const root = path.resolve(given ?? process.cwd());
     const fromProject = async (specifier) => import(__rewriteRelativeImportExtension(pathToFileURL(createRequire(path.join(root, "package.json")).resolve(specifier)).href));
     const devvit = handed ?? (await fromProject("@devvit/web/server"));
@@ -788,6 +835,12 @@ export async function setupTestPlatform(runner, options = {}) {
         devvitJson = appConfig;
     }
     const made = createTestPlatform(devvit, { ...rest, ...(devvitJson ? { devvitJson } : {}) });
+    if (entry) {
+        captureAppServer((server) => (caught = server));
+        await entry();
+        if (!caught)
+            throw new Error("setupTestPlatform: the `entry` was imported and never called createServer() from @devvit/web/server. It has to start its server as it's imported, as Devvit runs it, or hand the app over as `server` instead.");
+    }
     // From a snapshot, Reddit isn't empty and the app was installed long ago: it's told it's been upgraded instead.
     const resuming = Boolean(rest.from);
     const triggers = (devvitJson?.json ?? devvitJson)?.triggers;

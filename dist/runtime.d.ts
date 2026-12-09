@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import http from "node:http";
+import { type Runs } from "./runs.ts";
 import type { Comment, Post, User, World } from "./world.ts";
 /**
  * The seams Devvit itself uses, filled in by the emulator rather than Reddit:
@@ -119,7 +120,27 @@ export declare const nativeFetch: typeof fetch;
  * process's, the project's build tools included, and only the app's use of it is Reddit's to refuse.
  */
 export declare const appWork: AsyncLocalStorage<true>;
+/**
+ * What answers the app's server in place of a site it fetches from, by the site's name: the config's `sites`. A name
+ * covers the names under it, so `discord.com` answers for `ptb.discord.com` too, and the nearest named answers.
+ */
+export type Sites = Record<string, (request: Request) => Response | Promise<Response>>;
+/** What in `sites` answers for `host`: what's named for it, or else for the nearest name it's under. */
+export declare function siteFor(sites: Sites | undefined, host: string): Sites[string] | undefined;
+/**
+ * Sends a request the app made with `fetch`, once `check` has let it through: to what `sites` has answer for its
+ * site, or else on with `send`. It's noted on the run it's part of, with what it sent and how it came out, refused
+ * included, so that what the app sent outside Reddit is in `emu.fetched()` and `emu.why` with the rest of what it did.
+ */
+export declare function sendFetch(runs: Runs, sites: Sites | undefined, input: Parameters<typeof fetch>[0], init: RequestInit | undefined, how: {
+    check?: () => void;
+    send: () => Promise<Response>;
+}): Promise<Response>;
 export type FetchRules = {
+    /** The config's `sites`: what answers in place of a site, once Reddit's rules have let the request through. */
+    sites: () => Sites | undefined;
+    /** The runs a request is noted on. */
+    runs: Runs;
     /** Whether devvit.json asks to make requests at all, and of which hosts. Left unset when devvit.json couldn't be read. */
     enabled: boolean | undefined;
     domains: string[];

@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import http from "node:http";
 import { syncBuiltinESMExports } from "node:module";
 import { notEmulated } from "./plugins/reddit.js";
-import { called } from "./runs.js";
+import { called, noteFetch } from "./runs.js";
 import { waitFor } from "./latency.js";
 const IMMERSIVE_MODE = { inline: 1, expanded: 2 };
 /** Reddit's site, and its apps, as a frame names them to Devvit's page script, which gives the apps' to `context.client`. */
@@ -277,6 +277,9 @@ export function installPlatform(options) {
  * agree on and none left bound when the file is loaded again after an edit.
  */
 export function captureAppServer(onServer, alsoTheApps = () => false) {
+    // Reddit's runtime tells the server its port in WEBBIT_PORT, and an app may start its server only when that's
+    // there, so a test that imports it doesn't. 3000 is what Devvit's `getServerPort` says without it.
+    process.env.WEBBIT_PORT ??= "3000";
     const createServer = http.createServer;
     http.createServer = function (...args) {
         const server = Reflect.apply(createServer, this, args);
@@ -358,6 +361,50 @@ const REDDIT_MEDIA = ["redd.it", "redditmedia.com", "redditstatic.com"];
 /** Reddit itself, which is closed to `fetch` whatever an app asks for, and refused in words of its own. The Reddit API is the way in. */
 const REDDIT_ITSELF = new Set(["reddit.com", "www.reddit.com", "old.reddit.com", "api.reddit.com", "oauth.reddit.com", "sh.reddit.com"]);
 const under = (host, names) => names.some((name) => host === name || host.endsWith(`.${name}`));
+/** What in `sites` answers for `host`: what's named for it, or else for the nearest name it's under. */
+export function siteFor(sites, host) {
+    if (!sites)
+        return undefined;
+    const named = Object.keys(sites)
+        .filter((name) => under(host, [name.toLowerCase()]))
+        .sort((a, b) => b.length - a.length)[0];
+    return named === undefined ? undefined : sites[named];
+}
+/** What a request sends, where it's text a person would read: a string, a form, or JSON or text in a `Request`. */
+async function sentText(input, init) {
+    const body = init?.body;
+    if (typeof body === "string")
+        return body;
+    if (body instanceof URLSearchParams)
+        return body.toString();
+    if (body == null && input instanceof Request && input.body && /json|text|x-www-form-urlencoded/.test(input.headers.get("content-type") ?? ""))
+        return input.clone().text();
+    return undefined;
+}
+/**
+ * Sends a request the app made with `fetch`, once `check` has let it through: to what `sites` has answer for its
+ * site, or else on with `send`. It's noted on the run it's part of, with what it sent and how it came out, refused
+ * included, so that what the app sent outside Reddit is in `emu.fetched()` and `emu.why` with the rest of what it did.
+ */
+export async function sendFetch(runs, sites, input, init, how) {
+    const request = input instanceof Request ? input : undefined;
+    const url = new URL(request ? request.url : String(input));
+    const site = siteFor(sites, url.hostname.toLowerCase());
+    const method = (init?.method ?? request?.method ?? "GET").toUpperCase();
+    const done = noteFetch(runs, { method, url: url.href, body: await sentText(input, init).catch(() => undefined), bySites: !!site });
+    try {
+        how.check?.();
+        const response = await (site ? site(request && !init ? request : new Request(input, init)) : how.send());
+        if (!(response instanceof Response))
+            throw new Error(`devvit-emu: sites["${url.hostname}"] answered ${response === undefined ? "nothing" : typeof response}, where it has to answer the request with a Response, as the site would: \`new Response(null, { status: 204 })\`.`);
+        done({ status: response.status });
+        return response;
+    }
+    catch (error) {
+        done({ failed: error instanceof Error ? error.message : String(error) });
+        throw error;
+    }
+}
 /**
  * Holds the app's `fetch` to Reddit's rules: only https, only the hosts devvit.json names, and not for longer than
  * Reddit waits. A request it wouldn't make fails here the same way, rather than working until the app is uploaded.
@@ -372,6 +419,45 @@ export function watchServerFetch(rules) {
             rules.report(text);
         reported.add(key);
         throw new Error(text);
+    };
+    /** Refuses what Reddit would, in its words, and notes what it would let through with a word to say. */
+    const judge = (url, host, method) => {
+        // Reddit asks whether the site is one the app may fetch from before it asks how. All of it is in its words.
+        if (REDDIT_ITSELF.has(host))
+            refuse(host, `2 UNKNOWN: HTTP request to domain: ${host} is not allowed`, "Reddit doesn't let an app fetch from reddit.com. The Reddit API in @devvit/web/server is the way to it.");
+        const asked = rules.enabled !== false && allowed.has(host);
+        const open = under(host, OPEN_TO_ALL);
+        if (!asked && !open && !under(host, REDDIT_MEDIA)) {
+            const note = rules.enabled === false ? `This app hasn't asked to make requests. devvit.json needs "permissions": { "http": { "domains": ["${host}"] } }.` : `"${host}" isn't in devvit.json's permissions.http.domains.`;
+            refuse(host, `7 PERMISSION_DENIED: HTTP request to domain: ${host} is not allowed`, note);
+        }
+        if (open && !asked && !reported.has(`${host}:open`)) {
+            reported.add(`${host}:open`);
+            rules.note(`The server fetched from ${host} without devvit.json asking for it. That works: it's on Reddit's list of sites open to every app. Reddit's documentation asks for it in permissions.http.domains all the same.`);
+        }
+        if (url.protocol !== "https:")
+            refuse(`${host}:insecure`, `2 UNKNOWN: Fetch access is only allowed for https URLs: ${url.href}`, "Reddit only lets an app fetch https addresses.");
+        if (!FETCH_METHODS.has(method) && !reported.has(`${host}:${method}`)) {
+            reported.add(`${host}:${method}`);
+            rules.report(`The server sent a ${method} request to ${host}. Reddit's documentation lists GET, POST, PUT, DELETE, OPTIONS and PATCH as the methods fetch supports.`);
+        }
+    };
+    /** Sends it to the site, for no longer than Reddit waits. */
+    const sendWithin = async (input, init, host, request) => {
+        if (!Number.isFinite(rules.seconds))
+            return nativeFetch(input, init);
+        const deadline = AbortSignal.timeout(rules.seconds * 1000);
+        const own = init?.signal ?? request?.signal;
+        try {
+            return await nativeFetch(input, { ...init, signal: own ? AbortSignal.any([own, deadline]) : deadline });
+        }
+        catch (error) {
+            if (!deadline.aborted)
+                throw error;
+            const text = `HTTP request to domain: ${host} timed out with error: context deadline exceeded. Reddit ends a fetch after ${rules.seconds} seconds.`;
+            rules.report(text);
+            throw new TypeError(text);
+        }
     };
     globalThis.fetch = (async (input, init) => {
         if (!appWork.getStore())
@@ -393,41 +479,11 @@ export function watchServerFetch(rules) {
         const local = host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host.endsWith(".localhost");
         // Reddit refuses these two, and the emulator doesn't: a service on this machine can stand in for a real one
         // while an app is being written. With no devvit.json to go on, there's no telling what Reddit would allow.
-        if (local || rules.enabled === undefined)
-            return nativeFetch(input, init);
-        // Reddit asks whether the site is one the app may fetch from before it asks how. All of it is in its words.
-        if (REDDIT_ITSELF.has(host))
-            refuse(host, `2 UNKNOWN: HTTP request to domain: ${host} is not allowed`, "Reddit doesn't let an app fetch from reddit.com. The Reddit API in @devvit/web/server is the way to it.");
-        const asked = rules.enabled !== false && allowed.has(host);
-        const open = under(host, OPEN_TO_ALL);
-        if (!asked && !open && !under(host, REDDIT_MEDIA)) {
-            const note = rules.enabled === false ? `This app hasn't asked to make requests. devvit.json needs "permissions": { "http": { "domains": ["${host}"] } }.` : `"${host}" isn't in devvit.json's permissions.http.domains.`;
-            refuse(host, `7 PERMISSION_DENIED: HTTP request to domain: ${host} is not allowed`, note);
-        }
-        if (open && !asked && !reported.has(`${host}:open`)) {
-            reported.add(`${host}:open`);
-            rules.note(`The server fetched from ${host} without devvit.json asking for it. That works: it's on Reddit's list of sites open to every app. Reddit's documentation asks for it in permissions.http.domains all the same.`);
-        }
-        if (url.protocol !== "https:")
-            refuse(`${host}:insecure`, `2 UNKNOWN: Fetch access is only allowed for https URLs: ${url.href}`, "Reddit only lets an app fetch https addresses.");
-        if (!FETCH_METHODS.has(method) && !reported.has(`${host}:${method}`)) {
-            reported.add(`${host}:${method}`);
-            rules.report(`The server sent a ${method} request to ${host}. Reddit's documentation lists GET, POST, PUT, DELETE, OPTIONS and PATCH as the methods fetch supports.`);
-        }
-        if (!Number.isFinite(rules.seconds))
-            return nativeFetch(input, init);
-        const deadline = AbortSignal.timeout(rules.seconds * 1000);
-        const own = init?.signal ?? request?.signal;
-        try {
-            return await nativeFetch(input, { ...init, signal: own ? AbortSignal.any([own, deadline]) : deadline });
-        }
-        catch (error) {
-            if (!deadline.aborted)
-                throw error;
-            const text = `HTTP request to domain: ${host} timed out with error: context deadline exceeded. Reddit ends a fetch after ${rules.seconds} seconds.`;
-            rules.report(text);
-            throw new TypeError(text);
-        }
+        const unjudged = local || rules.enabled === undefined;
+        return sendFetch(rules.runs, rules.sites(), input, init, {
+            check: unjudged ? undefined : () => judge(url, host, method),
+            send: () => (unjudged ? nativeFetch(input, init) : sendWithin(input, init, host, request)),
+        });
     });
     // What's said once is said once more after everything has been emptied, the log it was said in included.
     return { forget: () => reported.clear() };
