@@ -519,6 +519,79 @@ test("the runs of a server are kept: what set each off, what the app said in it,
 	assert.equal(p.runs()[0]!.said.length, 1)
 })
 
+test("the app comments on one thing once every five seconds, on the emulator's clock, as Reddit held the probe to", { skip }, async () => {
+	const p = createTestPlatform(devvit, { appName: "demo", users: [{ name: "alice" }] })
+	const post = p.createPost({ title: "Talk", author: "alice" })
+	try {
+		await p.run(async () => {
+			const first = await devvit.reddit.submitComment({ id: post.id, text: "One." })
+			await assert.rejects(() => devvit.reddit.submitComment({ id: post.id, text: "Two." }), /^LimitError: 8 RESOURCE_EXHAUSTED: RatelimitError\(TimeString="5 seconds"\) \(devvit-emu: "limits\.commentSeconds" in the emulator config changes this limit\.\)$/)
+			// A reply is on something new, and so is each reply to the last.
+			let last = first
+			for (let link = 0; link < 5; link++) last = await devvit.reddit.submitComment({ id: last.id, text: "And?" })
+			await p.advance(5_000)
+			await devvit.reddit.submitComment({ id: post.id, text: "Two, later." })
+		})
+		// With no wait, as many as it likes.
+		const loose = createTestPlatform(devvit, { appName: "demo", users: [{ name: "alice" }], limits: { commentSeconds: 0 } })
+		const there = loose.createPost({ title: "Talk", author: "alice" })
+		await loose.run(async () => {
+			for (let said = 0; said < 3; said++) await devvit.reddit.submitComment({ id: there.id, text: "Again." })
+		})
+	} finally {
+		clock.reset()
+	}
+})
+
+test("a key nothing reads is refused, saying where it went if it moved", { skip }, async () => {
+	const { defineBase, defineConfig } = await import("../src/config.ts")
+	// What Reddit has let an app have was once beside everything else.
+	assert.throws(() => createTestPlatform(devvit, { appName: "demo", globalRedis: true } as never), /^Error: The test platform's options: `globalRedis` isn't read there, so it would do nothing\. What Reddit has let the app have is under `granted`: `granted: \{ globalRedis: true \}`\.$/)
+	// A misspelling, in a user or a limit, is told what there is.
+	assert.throws(() => createTestPlatform(devvit, { appName: "demo", users: [{ name: "alice", karma: 50 }] } as never), /The test platform's options, user "alice": `karma` isn't read there, so it would do nothing\. What's read there is name, id, moderator, .*linkKarma, commentKarma/)
+	assert.throws(() => createTestPlatform(devvit, { appName: "demo", limits: { redisStorag: 1 } } as never), /in `limits`: `redisStorag` isn't read there.* What's read there is postData, .*redisStorage/)
+	assert.throws(() => defineConfig({ granted: { globalRedis: true, blobs: true } } as never), /^Error: The config, in `granted`: `blobs` isn't .* What's read there is notifications, blob, externalEndpoints, globalRedis\.$/)
+	// The emulator's own isn't a base's, which the tests take too.
+	assert.throws(() => defineBase({ port: 5300, colour: "red" } as never), /^Error: The base: `port` is the emulator's alone/)
+	assert.throws(() => defineBase({ colour: "red" } as never), /^Error: The base: `colour` isn't read there/)
+	// What's the emulator's own, from a config spread into the tests say, is said to be.
+	assert.throws(() => createTestPlatform(devvit, { appName: "demo", port: 5300 } as never), /^Error: The test platform's options: `port` isn't read there, so it would do nothing\. `port` is the emulator config's, and nothing here reads it\.$/)
+	// None of that for what's known, and limits turned off altogether.
+	createTestPlatform(devvit, { appName: "demo", limits: false, granted: { blob: true }, users: [{ name: "alice", linkKarma: 5 }] })
+})
+
+test("an app that keeps setting off what it's answering is stopped, and the test is told why", { skip }, async () => {
+	// Whenever a post's flair changes, this app changes it again: its own change included, which Reddit tells it of too.
+	const server = {
+		async fetch(request: Request) {
+			const { post } = (await request.json()) as { post: { id: string; linkFlair?: { text?: string } } }
+			await devvit.reddit.setPostFlair({ subredditName: devvit.context.subredditName, postId: post.id, text: post.linkFlair?.text === "Hot" ? "Cold" : "Hot" })
+			return Response.json({})
+		},
+	}
+	const p = createTestPlatform(devvit, { appName: "demo", users: [{ name: "alice", moderator: true }], quiet: true, server, devvitJson: { name: "demo", triggers: { onPostFlairUpdate: "/internal/triggers/flair" } } })
+	for (const text of ["Mild", "Hot", "Cold"]) p.createFlairTemplate({ text })
+	const post = p.createPost({ title: "Weather", author: "alice" })
+	// What somebody does waits for the app to be done with it. Where that would be never, it's told, in a few words
+	// and then the runs that did it.
+	const told = await p.as("alice").flair(post, "Mild").then(
+		() => "",
+		(error: Error) => error.message,
+	)
+	assert.match(told, /^devvit-emu: onPostFlairUpdate isn't sent again: the app has set it off by answering it 10 times in a row, and would go on doing it for ever\./)
+	assert.match(told, /What the app did, last first:\n\n#\d+ trigger onPostFlairUpdate on r\/demo_test/)
+	// Sent for somebody's change and the app's first nine. The app's tenth, Cold again, isn't.
+	assert.equal(p.runs({ kind: "trigger" }).length, 10)
+	assert.equal(p.world.post(post.id)!.flair?.text, "Cold")
+	assert.ok(p.world.log.some((entry) => entry.kind === "error" && entry.text === "onPostFlairUpdate isn't sent: the app keeps setting it off by answering it"))
+	// Said once: waiting again finds nothing more.
+	await p.settled()
+	// Sent by hand, it goes, being nobody's answer to anything.
+	await p.trigger("onPostFlairUpdate", { post: post.id })
+	await assert.rejects(() => p.settled(), /set it off by answering it 10 times in a row/)
+	assert.equal(p.runs({ kind: "trigger" }).length, 20)
+})
+
 test("a run that never answered isn't a good one, and a run that's gone doesn't take another with it", { skip }, async () => {
 	const { beginRun, clearRuns, endRun, newRuns } = await import("../src/runs.ts")
 	const runs = newRuns()
@@ -662,9 +735,9 @@ test("a base says what Reddit is like once, for the emulator's config and for te
 	})
 	// What's the emulator's alone isn't a base's, so a test can't take it by mistake: the shell's seed least of all.
 	// @ts-expect-error a base has no seed
-	defineBase({ seed() {} })
+	assert.throws(() => defineBase({ seed() {} }), /^Error: The base: `seed` is the emulator's alone, and the tests take the base too\. Put it in the config, after `\.\.\.base`\.$/)
 	// @ts-expect-error nor a port
-	defineBase({ port: 5999 })
+	assert.throws(() => defineBase({ port: 5999 }), /`port` is the emulator's alone/)
 
 	const shared = createTestPlatform(devvit, { appName: "demo", ...base })
 	assert.deepEqual(shared.subreddits.map((one) => one.name), ["control", "client"])

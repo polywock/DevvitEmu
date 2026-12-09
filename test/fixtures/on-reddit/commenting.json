@@ -1,0 +1,15 @@
+{
+	"about": "What Reddit answered for each case in test/cases, in the commenting suite, run from the probe app in a playtest. `npm run record` writes this file.",
+	"recorded": "2026-12-09",
+	"devvit": "0.15.7",
+	"appVersion": "0.0.1.144",
+	"answers": {
+		"comments on one post, one after another": "{\"taken\":1,\"then\":\"8 RESOURCE_EXHAUSTED: RatelimitError(TimeString=\\\"5 seconds\\\")\"}",
+		"comments on one post, how long until the next is taken": "{\"first\":\"ok\",\"refused\":[\"8 RESOURCE_EXHAUSTED: RatelimitError(TimeString=\\\"5 seconds\\\")\"],\"taken again\":\"after about 5 seconds, as it said\"}",
+		"comments on different posts, one after another": "{\"taken\":8,\"then\":\"nothing\"}",
+		"a reply to the app's own comment, at once": "{\"reply\":\"ok\"}",
+		"two replies to one comment, one after another": "{\"taken\":1,\"then\":\"8 RESOURCE_EXHAUSTED: RatelimitError(TimeString=\\\"5 seconds\\\")\"}",
+		"replies each to the last, one after another": "{\"taken\":10,\"then\":\"nothing\"}",
+		"a reply under somebody else's comment, after the app's own on the same post": "{\"a reply under the first, at once\":\"ok\"}"
+	}
+}

@@ -11,7 +11,7 @@
 			"done": { "endpoint": "/external/done" }
 		}
 	},
-	"triggers": { "onAppInstall": "/internal/triggers/install" },
+	"triggers": { "onAppInstall": "/internal/triggers/install", "onCommentSubmit": "/internal/triggers/comment" },
 	"scheduler": {
 		"tasks": {
 			"sweep": { "endpoint": "/internal/tasks/sweep", "cron": "* * * * *" },

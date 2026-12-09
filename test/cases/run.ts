@@ -18,6 +18,11 @@ export type Suite = {
 	atOnce: number
 	/** Seconds to leave before the suite starts, for one that needs a minute nothing else has touched. */
 	waitFirst?: number
+	/**
+	 * Whether Reddit holding the app back for doing too much is what the suite asks about. Elsewhere that's a run on the
+	 * heels of another, and its record isn't written.
+	 */
+	measuresLimits?: boolean
 }
 
 /**

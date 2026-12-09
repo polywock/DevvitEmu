@@ -211,3 +211,141 @@ export const rate: Suite = {
 		},
 	},
 }
+
+/**
+ * How fast an app may comment. Reddit refuses one with `8 RESOURCE_EXHAUSTED: RatelimitError(TimeString="5 seconds")`:
+ * asked first, it took a comment on a post and refused the next on the same post at once, while one on another post
+ * and a new post went through. These ask what that's of: one post, a thread in it, or the app. It's what was
+ * replied to: each case comments on posts of its own, so none waits for another's, and each deletes what it made.
+ * Its record keeps what Reddit refused, which is the point of it.
+ */
+const PAUSE = 6_000
+type Made = { id: string; delete(): Promise<unknown> }
+/** Makes things, keeping each that was made to be deleted, and answers "ok" or what was said. */
+const maker = () => {
+	const made: Made[] = []
+	const attempt = async (make: () => Promise<Made>): Promise<string> => {
+		try {
+			made.push(await make())
+			return "ok"
+		} catch (error) {
+			return refusal(error)
+		}
+	}
+	const cleanUp = async () => {
+		for (const one of made.reverse()) await one.delete().catch(() => {})
+	}
+	return { made, attempt, cleanUp }
+}
+const aPost = (sdk: any, k: string, title: string): Promise<Made> => sdk.reddit.submitPost({ subredditName: sdk.context.subredditName, title: `Probe ${k}: ${title}`, text: "For comments." })
+/** Comments on `on` one after another until one is refused, ten at most: how many were taken, and what was said then. */
+const inARow = async (attempt: (make: () => Promise<Made>) => Promise<string>, count: number, comment: (index: number) => Promise<Made>) => {
+	for (let index = 0; index < count; index++) {
+		const answer = await attempt(() => comment(index))
+		if (answer !== "ok") return { taken: index, then: answer }
+	}
+	return { taken: count, then: "nothing" }
+}
+
+export const commenting: Suite = {
+	subject: (sdk) => sdk,
+	atOnce: 1,
+	measuresLimits: true,
+	cases: {
+		"comments on one post, one after another": async (sdk, k) => {
+			const { made, attempt, cleanUp } = maker()
+			try {
+				const post = await aPost(sdk, k, "one after another")
+				made.push(post)
+				return await inARow(attempt, 10, (index) => sdk.reddit.submitComment({ id: post.id, text: `Comment ${index + 1}` }))
+			} finally {
+				await cleanUp()
+			}
+		},
+		"comments on one post, how long until the next is taken": async (sdk, k) => {
+			const { made, attempt, cleanUp } = maker()
+			try {
+				const post = await aPost(sdk, k, "how long")
+				made.push(post)
+				const first = await attempt(() => sdk.reddit.submitComment({ id: post.id, text: "The first." }))
+				const began = Date.now()
+				// Every second, until one is taken: what each refusal said, and how long after the first one it was taken.
+				const refused = new Set<string>()
+				for (let tries = 0; tries < 8; tries++) {
+					await wait(1000)
+					const answer = await attempt(() => sdk.reddit.submitComment({ id: post.id, text: "Again." }))
+					// Each try takes a while of its own, so where it was taken was 4, 5 and 6 seconds on in three recordings.
+					const seconds = Math.round((Date.now() - began) / 1000)
+					if (answer === "ok") return { first, refused: [...refused], "taken again": seconds >= 4 && seconds <= 7 ? "after about 5 seconds, as it said" : `after ${seconds} seconds` }
+					refused.add(answer)
+				}
+				return { first, refused: [...refused], "taken again": "not in 8 seconds" }
+			} finally {
+				await cleanUp()
+			}
+		},
+		"comments on different posts, one after another": async (sdk, k) => {
+			const { made, attempt, cleanUp } = maker()
+			try {
+				const posts: Made[] = []
+				for (let index = 0; index < 8; index++) posts.push(await aPost(sdk, k, `post ${index + 1} of 8`))
+				made.push(...posts)
+				return await inARow(attempt, 8, (index) => sdk.reddit.submitComment({ id: posts[index]!.id, text: "One here." }))
+			} finally {
+				await cleanUp()
+			}
+		},
+		"a reply to the app's own comment, at once": async (sdk, k) => {
+			const { made, attempt, cleanUp } = maker()
+			try {
+				const post = await aPost(sdk, k, "a reply")
+				made.push(post)
+				const comment = await sdk.reddit.submitComment({ id: post.id, text: "The first." })
+				made.push(comment)
+				return { reply: await attempt(() => sdk.reddit.submitComment({ id: comment.id, text: "A reply to it." })) }
+			} finally {
+				await cleanUp()
+			}
+		},
+		"two replies to one comment, one after another": async (sdk, k) => {
+			const { made, attempt, cleanUp } = maker()
+			try {
+				const post = await aPost(sdk, k, "two replies")
+				made.push(post)
+				const comment = await sdk.reddit.submitComment({ id: post.id, text: "Reply to this." })
+				made.push(comment)
+				return await inARow(attempt, 3, (index) => sdk.reddit.submitComment({ id: comment.id, text: `Reply ${index + 1}` }))
+			} finally {
+				await cleanUp()
+			}
+		},
+		"replies each to the last, one after another": async (sdk, k) => {
+			const { made, attempt, cleanUp } = maker()
+			try {
+				const post = await aPost(sdk, k, "a chain")
+				made.push(post)
+				// As an app answering its own reply would: each reply is to the one before.
+				let last: Made = post
+				return await inARow(attempt, 10, async (index) => (last = await sdk.reddit.submitComment({ id: last.id, text: `Link ${index + 1}` })))
+			} finally {
+				await cleanUp()
+			}
+		},
+		"a reply under somebody else's comment, after the app's own on the same post": async (sdk, k) => {
+			const { made, attempt, cleanUp } = maker()
+			try {
+				// Two comments of the app's on one post, as far apart as it has to wait.
+				const post = await aPost(sdk, k, "two threads")
+				made.push(post)
+				const one = await sdk.reddit.submitComment({ id: post.id, text: "One thread." })
+				made.push(one)
+				await wait(PAUSE)
+				const two = await sdk.reddit.submitComment({ id: post.id, text: "Another thread." })
+				made.push(two)
+				return { "a reply under the first, at once": await attempt(() => sdk.reddit.submitComment({ id: one.id, text: "A reply under the first." })) }
+			} finally {
+				await cleanUp()
+			}
+		},
+	},
+}

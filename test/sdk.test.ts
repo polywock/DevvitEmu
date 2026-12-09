@@ -272,7 +272,8 @@ test("a comment is kept as it was written, rich text and its pictures included, 
 		// As a game does it: the picture is uploaded, and the comment written around it.
 		const uploaded = await media.upload({ url: pixel, type: "image" })
 		const pictured = await reddit.submitComment({ id: post.id, richtext: new RichTextBuilder().paragraph((p: any) => p.text({ text: "Solved in 36 sec", formatting: [[1, 0, 6]] })).image({ mediaUrl: uploaded.mediaUrl }) })
-		const marked = await reddit.submitComment({ id: post.id, text: "Fun one\n\n---\n\n^(Score: 4)" })
+		// Under the first: Reddit takes one of the app's on the post every five seconds.
+		const marked = await reddit.submitComment({ id: pictured.id, text: "Fun one\n\n---\n\n^(Score: 4)" })
 		// What the app reads back is its text, as before.
 		assert.equal((await reddit.getCommentById(marked.id)).body, "Fun one\n\n---\n\n^(Score: 4)")
 		return { uploaded, pictured: pictured.id, marked: marked.id }

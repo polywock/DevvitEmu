@@ -7,7 +7,7 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { createActing, type Acting, type MenuItem } from "./acting.ts"
 import { clock } from "./clock.ts"
-import type { Emu, EmuUserConfig, Granted, SubredditDress, UserRef } from "./config.ts"
+import { everyKey, refuseUnknownKeys, type Emu, type EmuUserConfig, type Granted, type SubredditDress, type UserRef } from "./config.ts"
 import { hidesUser, installApp, lookOf, ownerIn, refusedInstall, readAppConfig, refund as refundOrder, secretSettings, seenBy, sell, settingNames, settingsAsHeld, worldsElsewhere, type Installed } from "./installation.ts"
 import { complain, describe, say } from "./io.ts"
 import { resolveLimits, type Limits } from "./limits.ts"
@@ -16,7 +16,7 @@ import type { orderSent } from "./plugins/payments.ts"
 import { clockMover, type Job } from "./plugins/platform.ts"
 import { createRedis, type Metadata } from "./plugins/redis.ts"
 import { contextHeaders, headersFor, installPlatform, nativeFetch, requestMetadataOf, type Viewer } from "./runtime.ts"
-import { beginRun, during, endRun, explain, hearConsole, keysUsed, outside, runNow, type Run, type RunKind } from "./runs.ts"
+import { beginRun, during, endRun, explain, hearConsole, keysUsed, looping, outside, runNow, type Run, type RunKind } from "./runs.ts"
 import { defaultUserIn, seedApi, userIn } from "./seed.ts"
 import { readSnapshot, takeUp, withoutSecrets, writeSnapshot } from "./snapshot.ts"
 import { takeAnswer, triggerBody, triggersOf, type Answer } from "./triggers.ts"
@@ -284,7 +284,11 @@ const servedOn = (): Promise<number> =>
 		made.unref()
 	}))
 
+/** What `createTestPlatform` takes, for refusing what it doesn't. */
+const TEST_KEYS = everyKey<TestPlatformOptions>()(["appName", "subreddit", "subreddits", "subredditType", "elsewhere", "users", "appUserId", "settings", "experiments", "limits", "approved", "granted", "quiet", "from", "devvitJson", "server"])
+
 export function createTestPlatform(devvit: DevvitServer, options: TestPlatformOptions = {}) {
+	refuseUnknownKeys(options, TEST_KEYS, "The test platform's options")
 	const json = options.devvitJson
 	// Reddit wouldn't install it, so there's nothing to test it on.
 	const refused = refusedInstall(json, options.granted ?? {})
@@ -462,6 +466,8 @@ export function createTestPlatform(devvit: DevvitServer, options: TestPlatformOp
 	let sending: Promise<unknown> = Promise.resolve()
 	/** What wasn't taken of the triggers sent and jobs run by themselves, for `settled` to say. */
 	let unanswered: string[] = []
+	/** The triggers that weren't sent because the app kept setting them off by answering them, for `settled` to say. */
+	let looped: string[] = []
 	/** Which emptying of the platform this is: `reset` begins another, and what was sent before it isn't this one's. */
 	let generation = 0
 	const sendTrigger = (at: Place, name: string, payload: () => unknown, byHand: boolean): Promise<Answer> => {
@@ -471,7 +477,15 @@ export function createTestPlatform(devvit: DevvitServer, options: TestPlatformOp
 			return Promise.resolve({ ok: true, status: 0, data: undefined, text: "" })
 		}
 		// What the app did, in a run of its server, is what this trigger came of. Sending it is no part of that run.
-		const cause = runNow(reddit.runs)?.id
+		const doing = runNow(reddit.runs)
+		const cause = doing?.id
+		const stopped = looping(reddit.runs, cause, name)
+		if (stopped) {
+			at.world.record("error", `${name} isn't sent: the app keeps setting it off by answering it`, stopped, doing)
+			// Said once, by `settled`, which would otherwise wait for it for ever.
+			if (!byHand) looped.push(stopped)
+			return Promise.reject(new Error(`devvit-emu: ${stopped}`))
+		}
 		// A reset between this being asked for and its turn coming, or its answer, makes it another test's.
 		const asked = generation
 		const stale = () => asked !== generation
@@ -517,10 +531,11 @@ export function createTestPlatform(devvit: DevvitServer, options: TestPlatformOp
 			last = sending
 			await last
 		} while (last !== sending)
-		if (!unanswered.length) return
-		const said = unanswered
+		if (!unanswered.length && !looped.length) return
+		const said = [...(unanswered.length ? [`something the app was sent wasn't taken, as Reddit wouldn't take it:\n${unanswered.join("\n")}`] : []), ...looped]
 		unanswered = []
-		throw new Error(`devvit-emu: something the app was sent wasn't taken, as Reddit wouldn't take it:\n${said.join("\n")}`)
+		looped = []
+		throw new Error(`devvit-emu: ${said.join("\n\n")}`)
 	}
 	const runtime: Runtime = {
 		metadata,
@@ -833,6 +848,7 @@ export function createTestPlatform(devvit: DevvitServer, options: TestPlatformOp
 			// what was queued and not yet sent isn't sent, and what comes back is no part of what's here now.
 			sending = Promise.resolve()
 			unanswered = []
+			looped = []
 			generation++
 			resetReddit(reddit)
 			for (const place of places.values()) {
@@ -959,6 +975,7 @@ export async function setupTestPlatform(
 	} = {},
 ): Promise<TestPlatform> {
 	if (!runner.aroundEach) throw new Error("setupTestPlatform needs a test runner with aroundEach, which Vitest has from 4.1. On an older one, make the platform with createTestPlatform and wrap each test in platform.run().")
+	refuseUnknownKeys(options, [...TEST_KEYS, "root", "devvit", "beforeInstall", "seed"], "setupTestPlatform's options")
 	const { root: given, devvit: handed, beforeInstall: before, seed: seeding, ...rest } = options
 	const root = path.resolve(given ?? process.cwd())
 	const fromProject = async (specifier: string) => import(pathToFileURL(createRequire(path.join(root, "package.json")).resolve(specifier)).href)

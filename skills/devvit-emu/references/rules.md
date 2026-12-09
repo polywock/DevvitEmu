@@ -19,6 +19,7 @@ millions, which is what the measured ones turned out to be.
 | Everything in Redis | 100 MB, as for an app that isn't published yet. Writes that add to it are refused until something is deleted. | `redisStorage` |
 | Recurring jobs | 10, counting `devvit.json`'s cron tasks | `recurringJobs` |
 | Calls to `scheduler.runJob` | 60 a minute | `runJobsPerMinute` |
+| The app commenting on one post or comment | Once every 5 seconds. The rest are refused, and don't put the next off. A comment on another post, or a reply to the app's own reply, is on something new and is taken at once. `0`, or `limits: false`, is no wait. | `commentSeconds` |
 | A setting's value | 2 KB, said once at startup | `settingValue` |
 | A file given to `media.upload` | 20 MB | `mediaUpload` |
 | A `fetch` from the server | 30 seconds | `fetchSeconds` |
@@ -31,12 +32,13 @@ What Reddit says for the measured ones, which is what an app's error handling wi
 2 UNKNOWN: app my-app exceeded max request size limit on method:/devvit.plugin.redis.RedisAPI/Set
 2 UNKNOWN: grpc invocation failed with status 2; limit exceeded: cron actions
 2 UNKNOWN: grpc invocation failed with status 2; limit exceeded: new action rate
+8 RESOURCE_EXHAUSTED: RatelimitError(TimeString="5 seconds")
 ```
 
 The emulator adds a note in brackets after Reddit's words, saying which entry of `limits` changes the limit. A post
 that's refused new data keeps what it had.
 
-`limits` in the emulator config changes any of them, in bytes, and `limits: false` drops them all. Change one only
+`limits` in the emulator config changes any of them, in bytes or seconds, and `limits: false` drops them all. Change one only
 when the real app has a different one, like a published app's Redis: `{ redisStorage: 5e9 }`.
 
 Three limits in Reddit's documentation turned out not to hold. It says 20 Redis transactions can be open at once, and

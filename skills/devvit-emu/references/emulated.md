@@ -115,9 +115,12 @@ same, field for field, and in Reddit's words for what it refuses. Some of it isn
 - **A wiki revision's `date` is in 1970.** Reddit gives the time in seconds and the SDK reads it as milliseconds. The
   page's own `revisionDate` is right.
 
-One thing Reddit does that the emulator doesn't: it lets an app comment only so fast. Past that it answers
-`8 RESOURCE_EXHAUSTED: RatelimitError(TimeString="5 seconds")`, which a dozen comments in a few seconds was enough
-to meet. Here an app can comment as fast as it likes.
+**An app comments on one thing once every five seconds.** A second comment on the same post, or a second reply to
+the same comment, is refused until five seconds after the first, however many tries come between, with
+`8 RESOURCE_EXHAUSTED: RatelimitError(TimeString="5 seconds")`. On eight posts one after another, a comment each was
+taken, and so was a chain of ten replies, each to the last: so this never stops an app that answers its own reply.
+Here the same, on the emulator's clock, and `limits.commentSeconds` changes it. Not asked: whether the app acting as
+somebody, with `runAs: "USER"`, is held to it, which here it isn't.
 
 ### Modmail, widgets and a subreddit's settings
 
@@ -238,6 +241,13 @@ What Reddit does that's worth knowing before writing a handler:
 - **A removed post or comment has `spam: true`**, whether or not it was removed as spam.
 - **A comment's `permalink` in a trigger** is `/r/<subreddit>/comments/<post>/comment/<comment>/`, without the post's
   title in it.
+- **An app hears of what it does itself.** Every trigger in the record was set off by the probe app's own doing: its
+  reply came back as `onCommentCreate` with the app as the author, and so did its posts, flair, removals and reports.
+  A handler that does what it's answering, replying to a comment or setting flair on a post that's had flair set,
+  has to leave the app's own alone, or it answers itself for ever, a trigger every few seconds on Reddit. Reddit's
+  limit on commenting doesn't stop it, since each reply is to something new (below). Here the app's tenth time in a
+  row isn't sent: the Activity log says why, with the runs that did it, and a test fails with
+  it.
 - **An app's account has `accountType` 3**, and a person's 1.
 
 Every trigger in `devvit.json` also has a Send button in the shell, and a seed can send one with `emu.trigger(name)`.

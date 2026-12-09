@@ -66,6 +66,12 @@ if (process.env.WEBBIT_PORT) createServer(async (req, res) => {
 			await redis.set("flairAtInstall", templates.map((template) => `${template.id} ${template.text}`).join(",") || "none")
 			return answer(200, {})
 		}
+		// A rule that answers a comment beginning "Echo" with the same words, and forgets that its own answer is one.
+		if (req.url === "/internal/triggers/comment") {
+			const { comment } = sent as { comment?: { id: `t1_${string}`; body: string } }
+			if (comment?.body.startsWith("Echo")) await reddit.submitComment({ id: comment.id, text: comment.body })
+			return answer(200, {})
+		}
 		// A queue worked through a job at a time, as Bot Bouncer's are: each minute's sweep takes the next one waiting and
 		// sets a job to settle it half a minute on.
 		if (req.url === "/internal/tasks/sweep") {

@@ -21,12 +21,18 @@ export type Runs = {
 	last: { id: number }
 	/** Whether what the app writes to the console in a run is kept with the run and not written to the terminal too. */
 	quiet: boolean
+	/**
+	 * For each run of a trigger, the triggers in a row it's the last of, each set off by the app answering the one
+	 * before: what `looping` counts. The runs that are forgotten are the oldest, and a loop's are the newest.
+	 */
+	triggersBehind: Map<number, string[]>
 }
-export const newRuns = (): Runs => ({ list: [], byId: new Map(), writers: new Map(), last: { id: 0 }, quiet: false })
+export const newRuns = (): Runs => ({ list: [], byId: new Map(), writers: new Map(), last: { id: 0 }, quiet: false, triggersBehind: new Map() })
 export const clearRuns = (runs: Runs): void => {
 	runs.list.length = 0
 	runs.byId.clear()
 	runs.writers.clear()
+	runs.triggersBehind.clear()
 	// The count goes on: a run still going from before would otherwise share its number with a new one.
 }
 
@@ -64,6 +70,7 @@ export function beginRun(runs: Runs, about: { subreddit: string; kind: RunKind; 
 	const run: Run = { id: ++runs.last.id, at: Date.now(), took: undefined, subreddit: about.subreddit, kind: about.kind, name: about.name, cause: about.cause, cron: about.cron, status: undefined, ok: undefined, said: [], did: [], calls: [], read: [], wrote: [], unlisted: 0, lines: 0, answer: undefined, led: false }
 	const cause = about.cause === undefined ? undefined : runs.byId.get(about.cause)
 	if (cause) cause.led = true
+	if (about.kind === "trigger") runs.triggersBehind.set(run.id, [...((about.cause !== undefined && runs.triggersBehind.get(about.cause)) || []), about.name])
 	runs.list.push(run)
 	runs.byId.set(run.id, run)
 	began.set(run, performance.now())
@@ -79,7 +86,10 @@ const idle = (run: Run): boolean => uneventful(run) && !run.said.length && !run.
 const forget = (runs: Runs, at: number): void => {
 	// One that isn't there, forgotten already or gone with a reset, is not the newest, which -1 would take.
 	if (at < 0) return
-	for (const run of runs.list.splice(at, 1)) runs.byId.delete(run.id)
+	for (const run of runs.list.splice(at, 1)) {
+		runs.byId.delete(run.id)
+		runs.triggersBehind.delete(run.id)
+	}
 }
 
 /**
@@ -377,6 +387,33 @@ function chain(runs: Runs, id: number, most: number): { text: string; told: Set<
 	}
 	if (queue.some((run) => !told.has(run.id))) out.push(`And further back, from ${[...new Set(queue.filter((run) => !told.has(run.id)).map((run) => `#${run.id}`))].join(", ")}.`)
 	return { told, text: out.join("\n\n") }
+}
+
+/**
+ * How many times in a row an app may set off a trigger by answering it before it's taken to be answering itself for
+ * ever. In every app tried, Bot Bouncer, the playground and vibe-mod among them, no more than two triggers came in a
+ * row, and never the same one twice.
+ */
+export const TRIGGER_LOOP = 10
+
+/**
+ * Whether `name`, about to be sent as what `cause` did, is the app answering itself once too often: the same trigger
+ * `TRIGGER_LOOP` times among those in a row behind it, each set off by the app's answer to the one before. Says why,
+ * in words for whoever wrote the app, if it is. Reddit doesn't stop it: the emulator does, since here a trigger is
+ * sent at once, and one that never stops coming would hold up everything waiting for the app to be done.
+ */
+export function looping(runs: Runs, cause: number | undefined, name: string): string | undefined {
+	const behind = cause === undefined ? undefined : runs.triggersBehind.get(cause)
+	if (!behind || behind.filter((one) => one === name).length < TRIGGER_LOOP) return undefined
+	const others = [...new Set(behind)].filter((one) => one !== name)
+	return [
+		`${name} isn't sent again: the app has set it off by answering it ${TRIGGER_LOOP} times in a row${others.length ? `, by way of ${others.join(", ")}` : ""}, and would go on doing it for ever.`,
+		`On Reddit it would go on too, a trigger every few seconds: its limit on commenting is of the thing replied to, so a reply to the app's own reply is always taken. An app hears of what it does itself, its own comments, flair and removals included, so a handler that does what it's answering has to leave alone what the app did: \`author.id === (await reddit.getAppUser()).id\`, or something it has handled already.`,
+		"",
+		"What the app did, last first:",
+		"",
+		explain(runs, cause!, 3),
+	].join("\n")
 }
 
 /**

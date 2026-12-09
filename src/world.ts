@@ -538,6 +538,8 @@ export class World extends EventEmitter<WorldEvents> {
 	/** What's been bought from the app here, oldest first. */
 	readonly orders: Order[] = []
 	readonly flairTemplates = new Map<string, FlairTemplate>()
+	/** When the app last commented on each post or comment, by its id, for Reddit's limit on how often it may. */
+	readonly appCommented = new Map<string, number>()
 	/** Each user's flair in the subreddit. */
 	readonly userFlair = new Map<T2, Flair>()
 	/** Every private message sent, oldest first. */

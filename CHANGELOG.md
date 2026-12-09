@@ -5,7 +5,36 @@ additions, a minor for anything a project has to change for.
 
 ## Unreleased
 
+### Added
+
+- **An app that keeps setting off what it's answering is stopped, and told why.** Reddit tells an app of what it
+  does itself, so a handler that replies to a comment, or sets flair whenever flair is set, answers itself without
+  end unless it leaves the app's own alone. On Reddit that goes on a trigger every few seconds. Here it was at once,
+  so a test waited for ever and the emulator filled its log. Now the tenth time in a row the same trigger is set
+  off by the app's answer to it, it isn't sent: the Activity log has an error saying why and what to change, with
+  the runs that did it, and a test fails with the same. Every app tried had two triggers in a row at most.
+
+- **The app may comment on one post or comment once every five seconds**, as Reddit was asked in a new suite,
+  `commenting`. A second is refused with `8 RESOURCE_EXHAUSTED: RatelimitError(TimeString="5 seconds")` until five
+  seconds after the first, on the emulator's clock. Asked of Reddit: comments on eight posts in a row were all taken,
+  and so was a chain of ten replies, each to the last, so the limit is of the thing replied to, and doesn't stop an
+  app that answers its own reply. `limits.commentSeconds` changes it. The emulator let an app comment as fast as it
+  liked, and the documentation said a dozen in a few seconds was Reddit's limit, which this recording didn't bear out.
+
+### Changed
+
+- **A key the emulator doesn't know is refused**, in the config, a base, and the test platform's options, and in
+  `granted`, `limits` and each of `users` in them, where it did nothing at all. A project with one has to take it out
+  or move it. The error says where a moved one went: `globalRedis` and the rest of what Reddit has let an app have
+  are under `granted`, and `setupTestPlatform` takes a base spread into it, where it once took `config`. Bot Bouncer's
+  tests had run on an empty Reddit for that, with nothing said.
+
 ### Fixed
+
+- **A seed's `submit`, `comment` and the rest wait for what the app sets off in answering them**, as they do in the
+  tests and as the documentation says. In the emulator they waited only for the triggers they sent themselves, so a
+  reply the app made to a seed's comment, and what that set off, could still be on its way when the next line ran.
+  The emulator waits the same way before installing, upgrading, saving a snapshot and starting over.
 
 - **A server whose Vite config bundles every package loads.** `ssr: { noExternal: true }` is how a server-only app
   has its build put everything into the one file Devvit runs. The emulator took it up too, and Vite ran every

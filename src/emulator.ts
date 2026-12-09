@@ -10,7 +10,7 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { parseEnv } from "node:util"
 import { createActing } from "./acting.ts"
-import type { EmuConfig, EmuUserConfig, SubredditDress } from "./config.ts"
+import { CONFIG_KEYS, refuseUnknownKeys, type EmuConfig, type EmuUserConfig, type SubredditDress } from "./config.ts"
 import { clock, pageClockScript } from "./clock.ts"
 import { ownOrigin, refusal } from "./guard.ts"
 import { complain, counted, describe, paint, readBody, readBytes, say, sendJson, type Json } from "./io.ts"
@@ -21,7 +21,7 @@ import { clockMover, MEDIA_HOST, settingEnvName, type Scheduler } from "./plugin
 import { takeAnswer, triggerBody, triggersOf } from "./triggers.ts"
 import { productIcon } from "./plugins/payments.ts"
 import { createRedis } from "./plugins/redis.ts"
-import { beginRun, during, endRun, explain, hearConsole, keysUsed, outside, runNow, type Run, type RunKind } from "./runs.ts"
+import { beginRun, during, endRun, explain, hearConsole, keysUsed, looping, outside, runNow, type Run, type RunKind } from "./runs.ts"
 import {
 	applyContext,
 	bridgeContext,
@@ -746,7 +746,14 @@ export async function startEmulator(options: StartOptions = {}) {
 		const endpoint = triggers[name]
 		if (!endpoint) return triggerChain.then(() => undefined)
 		// What the app did, in a run of its server, is what this trigger came of: the post it made, the flair it set.
-		const cause = runNow(reddit.runs)?.id
+		const doing = runNow(reddit.runs)
+		const cause = doing?.id
+		const stopped = looping(reddit.runs, cause, name)
+		if (stopped) {
+			world.record("error", `${name} isn't sent: the app keeps setting it off by answering it`, stopped, doing)
+			complain(stopped.split("\n\n")[0]!)
+			return Promise.reject(new Error(stopped))
+		}
 		const send = async () => {
 			try {
 				const result = await callInternal(noViewer, endpoint, triggerBody(name, at().triggers.subredditV2(), payload()), { kind: "trigger", name, cause })
@@ -765,6 +772,14 @@ export async function startEmulator(options: StartOptions = {}) {
 			() => {},
 		)
 		return sent
+	}
+	/** Waits for every trigger to be answered, and for those that sets off in turn, as a trigger's handler may. */
+	const triggersAnswered = async (): Promise<void> => {
+		let last: Promise<void>
+		do {
+			last = triggerChain
+			await last
+		} while (last !== triggerChain)
 	}
 	/** Sends a trigger as what happened sets one off: whatever comes of it is in the log, and it's done when those before it are. */
 	const fireTrigger = (name: string, payload: () => Json): Promise<void> => {
@@ -1254,6 +1269,7 @@ export async function startEmulator(options: StartOptions = {}) {
 		if (!configFile) return
 		const module = await importModule(configFile)
 		config = (module.default ?? module.config ?? {}) as EmuConfig
+		refuseUnknownKeys(config, CONFIG_KEYS, `The config, ${path.relative(root, configFile)}`)
 		Object.assign(limits, resolveLimits(config.limits))
 	}
 
@@ -1348,7 +1364,7 @@ export async function startEmulator(options: StartOptions = {}) {
 		everyWorld,
 		within: (at, fn) => here.run(at, fn),
 		acting: () => acting,
-		settled: () => triggerChain,
+		settled: triggersAnswered,
 		fetch: (at, viewer, urlPath, init) => here.run(at, () => callApp(viewer, urlPath, init)),
 		async runAs(at, viewer, fn) {
 			began()
@@ -1388,7 +1404,7 @@ export async function startEmulator(options: StartOptions = {}) {
 
 	const advanceClock = clockMover({
 		schedulers: () => [...installations.values()].map((one) => one.scheduler),
-		settled: () => triggerChain,
+		settled: triggersAnswered,
 		note: (text) => world.record("info", text),
 	})
 
@@ -1447,11 +1463,11 @@ export async function startEmulator(options: StartOptions = {}) {
 			await serverLoading
 			if (serverError) throw new Error(`The app's server didn't load, so nothing was seeded.\n${serverError}`)
 			await config.beforeInstall?.(emu)
-			await triggerChain
+			await triggersAnswered()
 			// Installed on each, the app is told so on each.
 			if (config.installTrigger !== false) for (const one of installations.values()) await here.run(one, () => fireTrigger("onAppInstall", () => ({ installer: one.triggers.userV2(defaultUser()) })))
 			await config.seed?.(emu)
-			await triggerChain
+			await triggersAnswered()
 			// An app that makes no posts of its own, like a mod tool, still needs something on the subreddit to act on.
 			if (!config.seed && !Object.keys(entrypointConfigs).length && world.posts.size === 0) sampleThread()
 			phase = "ready"
@@ -1497,7 +1513,7 @@ export async function startEmulator(options: StartOptions = {}) {
 			}
 			for (const one of elsewhere.values()) one.world.runId = Date.now().toString(36)
 			for (const one of installations.values()) await here.run(one, () => fireTrigger("onAppUpgrade", () => one.triggers.upgraded(defaultUser())))
-			await triggerChain
+			await triggersAnswered()
 			phase = "ready"
 			began()
 			ended()
@@ -1515,7 +1531,7 @@ export async function startEmulator(options: StartOptions = {}) {
 	/** Everything this Reddit holds now, as the file it's saved in. What's still being sent to the app is waited for first. */
 	const snapshotNow = async (): Promise<string> => {
 		await settingUp
-		await triggerChain
+		await triggersAnswered()
 		const secrets = secretSettings(appConfig)
 		return writeSnapshot({
 			app: appName,
@@ -1539,7 +1555,7 @@ export async function startEmulator(options: StartOptions = {}) {
 		return done
 	}
 	const startOver = async () => {
-		await triggerChain
+		await triggersAnswered()
 		clock.reset()
 		// What was said once is said again, now that the log it was said in is empty, and a callback URL made for
 		// somebody who's gone is gone too.

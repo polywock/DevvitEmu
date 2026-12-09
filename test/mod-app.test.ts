@@ -204,3 +204,23 @@ test("a seed has AutoModerator hold something back, as the shell's button does",
 	})
 	await assert.rejects(() => modTool.emu.automodFilter("t3_nothing"), /automodFilter: no post or comment matches "t3_nothing"/)
 })
+
+test("an app that keeps answering its own comment is stopped, and told why, where it would otherwise go on for ever", async () => {
+	const thread = modTool.emu.createPost({ title: "Say something", author: "dev_mod", text: "Go on." })
+	// The fixture answers "Echo" with the same words, its own answer included. Somebody's comment still resolves.
+	await modTool.emu.as("dev_user").comment(thread, "Echo, echo")
+	const said = async (body: string) => (await ask(base, "/__emu/state")).body.comments.filter((comment: { postId: string; body: string }) => comment.postId === thread.id && comment.body === body)
+	const echoes = (await said("Echo, echo")).filter((comment: { author: string }) => comment.author !== "dev_user")
+	// It answered the comment, and then itself, until the tenth answer's trigger wasn't sent.
+	assert.equal(echoes.length, 10)
+	const stopped = (await errorsLogged(base)).filter((text) => text.includes("keeps setting it off"))
+	assert.deepEqual(stopped, ["onCommentSubmit isn't sent: the app keeps setting it off by answering it"])
+	// What the log says of it is why, and what to do, with the runs that did it.
+	const entry = (await ask(base, "/__emu/state")).body.log.find((one: { text: string }) => one.text === stopped[0])
+	assert.match(String(entry.detail), /^onCommentSubmit isn't sent again: the app has set it off by answering it 10 times in a row, and would go on doing it for ever\./)
+	assert.match(String(entry.detail), /author\.id === \(await reddit\.getAppUser\(\)\)\.id/)
+	assert.match(String(entry.detail), /#\d+ trigger onCommentSubmit on r\/\w+, still going\n {2}called LinksAndComments\.Comment/)
+	// Somebody else's comment that starts the same is answered: it's a new line of triggers.
+	await modTool.emu.as("dev_user").comment(thread, "Echo again")
+	assert.equal((await said("Echo again")).length, 11)
+})

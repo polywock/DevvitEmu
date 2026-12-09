@@ -151,7 +151,7 @@ sends nothing. Beside that it has what a test needs:
 | `runTask(name, data?)` | Runs one of `devvit.json`'s scheduler tasks on the `server` now. Answers what the app answered. |
 | `advance(ms)`, `until(condition)` | Moves the clock on, running each job that comes due on the way at its own time, as in the emulator. `reset()` puts it back. |
 | `external(path, init?)` | Calls one of the app's external endpoints on the `server`, as a caller with the app's managed token. Callback URLs are the emulator's. |
-| `settled()` | Waits for the triggers what the code under test did has sent, and the jobs that came due, and throws if the app didn't take one. |
+| `settled()` | Waits for the triggers what the code under test did has sent, and those they set off in turn, and the jobs that came due. Throws if the app didn't take one, or kept setting one off by answering it: the tenth time in a row isn't sent. |
 | `runs(filter?)`, `why(of)` | The triggers and tasks the `server` was sent, each with what set it off, what the app said in it and the Redis keys it read and wrote, and why something is as it is, as text to print when a test fails: `platform.why(post.id)`. See [runs.md](runs.md). |
 | `mute(user, note?)`, `unmute(user)`, `ban(user, reason?)`, `unban(user)` | Puts someone on the muted or banned list as the app's own account, for code that reads it. A moderator doing it, which sends `onModAction`, is `platform.as("mod").ban(user)`. |
 | `settings` | App settings, by name. Change, add or delete one at any point, and the next `settings.get` reads it. One deleted is read from the environment again. |
@@ -199,6 +199,9 @@ await setupTestPlatform(vitest, { server: app, users: [{ name: "alice" }] })
   waits for them at the end of each test. Otherwise `await platform.settled()`.
 - **An answer Reddit wouldn't take fails the test**, in Reddit's words: a status other than 2xx, or a body that isn't a
   JSON object saying its length. A `Response` handed straight back has its length taken from its body.
+- **So does an app answering itself.** What a handler does sends triggers too, as on Reddit. One the app keeps
+  setting off by answering it isn't sent the tenth time in a row, and the test fails saying so, with the runs that
+  did it, where it would otherwise wait for ever.
 - **Nothing comes due by itself**, however long a test takes. A job the code schedules is listed by
   `scheduler.listJobs()`, `runTask` runs one of `devvit.json`'s tasks now, and `advance` moves the clock on and runs
   what comes due on the way. One that fails fails the test, as a trigger does.

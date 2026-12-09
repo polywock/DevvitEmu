@@ -90,7 +90,7 @@ function write(suite: string, found: Run, devvit: string, as = suite, client?: s
 	const out = fixture(as)
 	// Reddit lets an app do only so much in a while, and a run on the heels of another meets that instead of an
 	// answer. What it says then is nothing to hold the emulator to, so the record is left as it was.
-	const limited = Object.entries(found.answers).filter(([, answer]) => /RESOURCE_EXHAUSTED: Rate limit exceeded|RatelimitError/.test(answer))
+	const limited = every[suite]?.measuresLimits ? [] : Object.entries(found.answers).filter(([, answer]) => /RESOURCE_EXHAUSTED: Rate limit exceeded|RatelimitError/.test(answer))
 	if (limited.length) {
 		console.log(`\n${suite}: NOT written. Reddit was holding the app back for doing too much, in ${limited.length} of its cases (${limited[0]![0]}, …).`)
 		console.log("  Leave it a few minutes with nothing running, on Reddit or here, and record again.")

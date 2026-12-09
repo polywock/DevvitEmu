@@ -34,6 +34,12 @@ export type Limits = {
 	recurringJobs: number
 	/** Calls to `scheduler.runJob` in any one minute. */
 	runJobsPerMinute: number
+	/**
+	 * How long the app waits after commenting on a post or a comment before it may again on the same one, in seconds.
+	 * Measured: one is taken, and the rest are refused until five seconds after it, without moving that on. A comment
+	 * on another post, or a reply to the app's own reply, is on something new, and is taken at once.
+	 */
+	commentSeconds: number
 	/** One setting's value. */
 	settingValue: number
 	/** A file given to `media.upload`. */
@@ -57,6 +63,7 @@ export const REDDIT_LIMITS: Limits = {
 	redisStorage: 100_000_000,
 	recurringJobs: 10,
 	runJobsPerMinute: 60,
+	commentSeconds: 5,
 	settingValue: 2_000,
 	mediaUpload: 20_000_000,
 	fetchSeconds: 30,
@@ -68,7 +75,8 @@ export const REDDIT_LIMITS: Limits = {
 /** What Reddit's documentation says an answer may be, which Reddit was found not to hold to. Going over it is said, once, and let through. */
 export const DOCUMENTED = { responseBody: 10_000_000 }
 
-const NONE = Object.fromEntries(Object.keys(REDDIT_LIMITS).map((key) => [key, Infinity])) as Limits
+// Each is a ceiling, and none is no ceiling, but for the one that's a wait, where none is no wait.
+const NONE = { ...(Object.fromEntries(Object.keys(REDDIT_LIMITS).map((key) => [key, Infinity])) as Limits), commentSeconds: 0 }
 
 /** The limits in force: Reddit's, with a config's changes over them, or none at all. */
 export const resolveLimits = (configured: false | Partial<Limits> | undefined): Limits => (configured === false ? NONE : { ...REDDIT_LIMITS, ...configured })

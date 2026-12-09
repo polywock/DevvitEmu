@@ -2,7 +2,7 @@ import { acrossSuite } from "./across.ts"
 import { api } from "./api.ts"
 import { blob } from "./blob.ts"
 import { external } from "./external.ts"
-import { limits, rate } from "./limits.ts"
+import { commenting, limits, rate } from "./limits.ts"
 import { notifications } from "./notifications.ts"
 import { redis } from "./redis.ts"
 import type { Suite } from "./run.ts"
@@ -27,11 +27,13 @@ export { setup, setupOn, type Given } from "./setup.ts"
  * posts, and Reddit then sends more about the post a scene stickied, which `triggers` would read as that scene's.
  * `traces` is after them both, since it reports things, and the app's own reports would come to `triggers` too.
  * `notifications` is after those, since it makes posts that would otherwise be among what they look at.
+ * `commenting` counts how many comments in a row Reddit takes on one thing, and every case of it comments on posts of
+ * its own.
  * `ticking` and `ticked` are a pair, the second two and a half minutes after the first, with nothing between them.
  * `upgrading` leaves jobs for the next version, so it's after everything that counts jobs, and before `rate`, which
  * waits a minute after it. `timing` is early, before the suites that leave Reddit busy.
  */
-export const suites: Record<string, Suite> = { redis, timing, limits, scenes: scenesPlayed, api, triggers, tail, traces, notifications, ticking, ticked, upgrading, rate }
+export const suites: Record<string, Suite> = { redis, timing, limits, scenes: scenesPlayed, api, triggers, tail, traces, notifications, commenting, ticking, ticked, upgrading, rate }
 
 /**
  * Suites a new version runs as it arrives, in its upgrade trigger, before any other and once: `upgraded` says what
