@@ -77,8 +77,10 @@ the tools for looking into it docked beside.
   for as long as it lasts.
 - **Expanded view.** When the app calls `requestExpandedMode`, the page shows in a modal with Reddit's title bar and
   close button, and the size picker app owners get: Mobile (375 × 596), Desktop (724 × 496) and Fullscreen, as on
-  Reddit, which doesn't go larger on a big screen. Custom adds handles to drag the page to any other size. The bar
-  shows the size the page has.
+  Reddit's site, which doesn't go larger on a big screen. Custom adds handles to drag the page to any other size. The
+  bar shows the size the page has. On the phone it's the phone's whole screen instead, as in Reddit's app on
+  Android: a bar to close it above the page, the post's vote and comments under it, and the page between, with
+  nothing to pick. The tools beside the phone can still be used.
 - **What's written is drawn as Reddit draws it.** Markdown is read as Reddit reads it (a line's end is only a space),
   with tables, small print (`^(…)`) and spoilers. A comment written with `RichTextBuilder` is drawn from that, with
   any picture or video the app uploaded in it.
@@ -132,16 +134,16 @@ underline says more when the pointer rests on it:
   app's server makes of Redis, the Reddit API and the rest, waits as long as it does on Reddit, as recorded there:
   see "How long things take" in [reddit.md](reddit.md). The seed never waits. `latency` in the config says what it
   starts as, `1` for 100%.
-- **Width**, the feed's: Reddit's 756px column on the desktop, which leaves an app's post 724px wide, as Reddit's are, or
-  Mobile, a phone's screen, 375px wide and 812px tall, or as tall as the window has room for, in a phone's body,
+- **Device**: Desktop, Reddit's site, with its 756px column, which leaves an app's post 724px wide, as Reddit's are, or
+  Phone, a phone's screen, 375px wide and 812px tall, or as tall as the window has room for, in a phone's body,
   where an app's page is in a box with a line round it, 16px in from either side, as in Reddit's app on Android: 341px
   wide on this phone, 379px on the Android one Reddit's app was watched on.
-- **Keyboard**: a phone's keyboard comes up while a text field in the app's page has focus, in the feed at Mobile
-  width and in the expanded view at its Mobile size, and goes when the field loses it. In the feed it covers the foot
-  of the phone's screen, and the feed moves so the field is above it, as Reddit's app on Android does: the page keeps
-  its size. In the expanded view the page is made shorter by the keyboard's height, 307px of 596px, so it gets a
-  `resize` and the size in the view's bar says so. It's as tall for its width as Gboard is, and only the shape of a
-  keyboard: it types nothing.
+- **Keyboard**: a phone's keyboard comes up while a text field in the app's page has focus, on the phone, in the feed
+  and in the expanded view, and in the expanded window at Mobile size, and goes when the field loses it. In the feed
+  it covers the foot of the phone's screen, and the feed moves so the field is above it, as Reddit's app on Android
+  does: the page keeps its size. In the expanded view the page is made shorter by the keyboard's height, 307px, so
+  it gets a `resize` and the size in the view's bar says so, and on the phone the post's bar under the page rides up
+  above the keyboard. It's as tall for its width as Gboard is, and only the shape of a keyboard: it types nothing.
 - **Behavior: Web-like, Android-like or iOS-like.** See "What a page keeps" below, where the three are kept,
   fresh and stacked.
 - **Dark mode.**

@@ -36,7 +36,7 @@ const counted = (score: number): string => (Math.abs(score) >= 1000 ? `${(score 
  * Up, the score, and down, in one pill, as Reddit has it under a post, coloured by whoever's viewing's own vote.
  * Pressing the way they've already voted takes it back.
  */
-function Vote({ post, s }: { post: Post; s: Shell }) {
+export function Vote({ post, s }: { post: Post; s: Shell }) {
 	const me = viewerUser(s)
 	const mine = (me && post.votes[me.id]) || 0
 	const cast = (direction: 1 | -1) => void act("vote", { targetId: post.id, direction: mine === direction ? 0 : direction })

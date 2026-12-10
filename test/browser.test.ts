@@ -1048,7 +1048,7 @@ test("the expanded view's Custom size is dragged to, and remembered", { skip }, 
 	}
 })
 
-test("with the keyboard on, a field being typed into brings one up, over the feed at Mobile width and shortening the expanded view's page", { skip }, async () => {
+test("with the keyboard on, a field being typed into brings one up, over the feed at Mobile width and shortening the expanded view's page, which fills the phone", { skip }, async () => {
 	await openPost()
 	await choose(page, "#feed", "mobile")
 	// At Mobile width the stage is a phone's screen, as wide as Reddit's apps lay a feed out, and as tall as a phone's.
@@ -1075,17 +1075,42 @@ test("with the keyboard on, a field being typed into brings one up, over the fee
 		await page.locator(".post-title").click()
 		await gone(keyboard)
 
-		// Expanded at a phone's size, the page itself is made shorter, and told so.
+		// Expanded at Mobile width, the view is the phone's whole screen, as in Reddit's app, with no size to pick.
+		await inline().locator("#expand").click()
+		await sees(expanded().locator("#mode"), "expanded")
+		const view = page.locator('.expanded[data-device="phone"]')
+		await view.waitFor({ timeout: 8000 })
+		assert.equal(await page.locator('.expanded select[aria-label="Size"]').count(), 0)
+		const screen = await page.locator("#stage").evaluate((stage) => {
+			const outside = stage.getBoundingClientRect()
+			return [outside.left + stage.clientLeft, outside.top + stage.clientTop, stage.clientWidth, stage.clientHeight].map(Math.round)
+		})
+		const covers = (await view.boundingBox())!
+		assert.deepEqual([covers.x, covers.y, covers.width, covers.height].map(Math.round), screen)
+		const tall = () => expanded().locator("body").evaluate((body) => body.ownerDocument.defaultView.innerHeight)
+		const before = await tall()
+		assert.ok(before > 596, `the page has the screen but for Reddit's bars, not ${before}px`)
+		// The keyboard comes up at its foot and the page is made shorter by Gboard's height, and told so.
+		await expanded().locator("#typed").click()
+		await page.locator(".keyboard.is-phone").waitFor({ timeout: 8000 })
+		await settles(async () => assert.equal(await tall(), before - Math.round((375 * 336) / 411)))
+		await sees(page.locator(".expanded-size"), `375 × ${before - Math.round((375 * 336) / 411)}`)
+		await page.locator(".expanded").getByRole("button", { name: "Close" }).click()
+		await gone(page.locator(".expanded"))
+		await gone(page.locator(".keyboard"))
+
+		// In the window, at Reddit's phone size, the keyboard is over the foot of the page, which is made as much
+		// shorter.
+		await choose(page, "#feed", "desktop")
 		await inline().locator("#expand").click()
 		await sees(expanded().locator("#mode"), "expanded")
 		await page.locator('.expanded select[aria-label="Size"]').selectOption({ label: "Mobile" })
 		await expanded().locator("#typed").click()
 		await page.locator(".keyboard.is-expanded").waitFor({ timeout: 8000 })
 		await sees(page.locator(".expanded-size"), /375\D+289/)
-		await settles(async () => assert.equal(await expanded().locator("body").evaluate((body) => body.ownerDocument.defaultView.innerHeight), 289))
+		await settles(async () => assert.equal(await tall(), 289))
 		await page.locator(".expanded").getByRole("button", { name: "Close" }).click()
 		await gone(page.locator(".expanded"))
-		await gone(page.locator(".keyboard"))
 	} finally {
 		await page.locator("#keyboard").click()
 		await choose(page, "#feed", "desktop")

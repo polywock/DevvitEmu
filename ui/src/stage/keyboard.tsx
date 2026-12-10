@@ -36,14 +36,17 @@ function Keyboard({ className, style }: { className?: string; style?: CSSPropert
 	)
 }
 
-/** Whether the expanded view at that size has the keyboard up, at its foot, which makes its page shorter. */
+/**
+ * Whether the expanded view has the keyboard up, at its foot, which makes its page shorter: on the phone, and in the
+ * window at Reddit's phone size.
+ */
 export function expandedTyping(s: Shell, device: string): boolean {
-	return device === "mobile" && Boolean(typingIn(s, "expanded"))
+	return (device === "phone" || device === "mobile") && Boolean(typingIn(s, "expanded"))
 }
 
-/** At the foot of the expanded view at a phone's size, whose page is made shorter by it, as a phone's browser is. */
-export function ExpandedKeyboard() {
-	return <Keyboard className="is-expanded" />
+/** At the foot of the expanded view, whose page is made shorter by it, as a phone's browser is. */
+export function ExpandedKeyboard({ phone }: { phone?: boolean }) {
+	return <Keyboard className={phone ? "is-phone" : "is-expanded"} />
 }
 
 /** Where what the stage shows ends, inside the phone's body around it. */

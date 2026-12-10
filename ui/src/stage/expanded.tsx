@@ -1,5 +1,5 @@
-import { Moon, Sun, X } from "lucide-react"
-import { type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { MessageCircle, Moon, Sun, X } from "lucide-react"
+import { type CSSProperties, type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { toggleTheme } from "@/actions"
 import { StandardTooltip } from "@/components/standard-tooltip"
 import { Button } from "@/components/ui/button"
@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils"
 import { saved } from "@/saved"
 import { parseRoute, useShell, type Expanded } from "@/store"
 import { ExpandedKeyboard, expandedTyping, TALL } from "./keyboard"
+import { Vote } from "./post"
 
 /** The sizes the expanded view offers. The first two are Reddit's own; Custom is dragged to whatever's wanted. */
 const DEVICES = ["mobile", "desktop", "fullscreen", "custom"] as const
@@ -30,8 +31,37 @@ function addressSays(postId: string, device: Device | undefined) {
 }
 
 /**
- * The expanded view, as Reddit shows it: a title bar with a close button, and the size picker app owners get. This
- * draws the view and its sizes. The page inside is frames.ts's: the box for it is drawn empty, and filled there.
+ * Where the phone's screen is, at Mobile width, which the expanded view fills there, as Reddit's app fills a phone's.
+ * The stage is the screen: measured again when it changes size, or moves with what's around it.
+ */
+function usePhoneScreen(phone: boolean): CSSProperties | undefined {
+	const [place, setPlace] = useState<CSSProperties>()
+	useLayoutEffect(() => {
+		const stage = phone ? document.getElementById("stage") : null
+		if (!stage) return setPlace(undefined)
+		const measure = () => {
+			const outside = stage.getBoundingClientRect()
+			setPlace({ left: outside.left + stage.clientLeft, top: outside.top + stage.clientTop, width: stage.clientWidth, height: stage.clientHeight })
+		}
+		measure()
+		const watch = new ResizeObserver(measure)
+		watch.observe(stage)
+		if (stage.parentElement) watch.observe(stage.parentElement)
+		addEventListener("resize", measure)
+		return () => {
+			watch.disconnect()
+			removeEventListener("resize", measure)
+		}
+	}, [phone])
+	return place
+}
+
+/**
+ * The expanded view, as Reddit shows it. In a window, as on Reddit's site: a title bar with a close button, and the
+ * size picker app owners get. At Mobile width, as in Reddit's app on Android: the whole of the phone's screen, with a
+ * bar to close it above the page and the post's votes and comments under it, and nothing to pick, a phone being the
+ * size it is. This draws the view and its sizes. The page inside is frames.ts's: the box for it is drawn empty, and
+ * filled there.
  */
 export function ExpandedView({ expanded }: { expanded: Expanded }) {
 	const s = useShell()
@@ -49,9 +79,13 @@ export function ExpandedView({ expanded }: { expanded: Expanded }) {
 	// A Custom size, in pixels. The others are the stylesheet's.
 	const [custom, setCustom] = useState<{ width: number; height: number }>()
 	const [size, setSize] = useState<{ width: number; height: number }>()
-	// What the page has to work with, which the keyboard takes its height from.
-	const typing = expandedTyping(s, device)
-	const sizeSaid = size && `${size.width} × ${size.height - (typing ? Math.round(size.width * TALL) : 0)}`
+	const phone = s.feed === "mobile"
+	const screen = usePhoneScreen(phone)
+	const shown = phone ? "phone" : device
+	// What the page has to work with. On the phone the keyboard is beside the page and its box is already smaller; in
+	// the window it's drawn over the page, and taken off.
+	const typing = expandedTyping(s, shown)
+	const sizeSaid = size && `${size.width} × ${size.height - (typing && !phone ? Math.round(size.width * TALL) : 0)}`
 	const [resizing, setResizing] = useState(false)
 
 	/** Gives the page a Custom size, within what this window can show, and remembers it for next time. */
@@ -122,39 +156,58 @@ export function ExpandedView({ expanded }: { expanded: Expanded }) {
 	)
 
 	return (
-		<div className="scrim" onPointerDown={(event) => event.target === event.currentTarget && closeExpanded()}>
-			<div className={cn("expanded", resizing && "is-resizing")} role="dialog" aria-modal="true" aria-label={expanded.title} data-device={device} data-keyboard={typing || undefined} ref={box}>
+		// On the phone it covers only the phone's screen, and the dock beside it can still be used.
+		<div className={cn("scrim", phone && "is-phone")} style={phone ? screen : undefined} onPointerDown={(event) => event.target === event.currentTarget && closeExpanded()}>
+			<div className={cn("expanded", resizing && "is-resizing")} role="dialog" aria-modal={!phone} aria-label={expanded.title} data-device={shown} data-keyboard={typing || undefined} ref={box}>
 				<div className="expanded-bar">
 					<span className="expanded-title">{expanded.title}</span>
 					<StandardTooltip text="The size the page has to work with">
 						<span className="expanded-size">{sizeSaid}</span>
 					</StandardTooltip>
-					<StandardTooltip text="Switch between dark and light">
-						<Button variant="secondary" size="icon" className="rounded-full" aria-label="Switch between dark and light" onClick={toggleTheme}>
-							{theme === "dark" ? <Moon /> : <Sun />}
-						</Button>
-					</StandardTooltip>
-					<StandardTooltip text="Only the app's own developers see this picker on Reddit">
-						<select aria-label="Size" value={device} onChange={(event) => choose(event.target.value as Device)}>
-							{DEVICES.map((name) => (
-								<option key={name} value={name}>
-									{name[0]!.toUpperCase() + name.slice(1)}
-								</option>
-							))}
-						</select>
-					</StandardTooltip>
-					<Button variant="ghost" size="icon-lg" className="rounded-full" aria-label="Close" onClick={closeExpanded}>
+					{!phone && (
+						<StandardTooltip text="Switch between dark and light">
+							<Button variant="secondary" size="icon" className="rounded-full" aria-label="Switch between dark and light" onClick={toggleTheme}>
+								{theme === "dark" ? <Moon /> : <Sun />}
+							</Button>
+						</StandardTooltip>
+					)}
+					{!phone && (
+						<StandardTooltip text="Only the app's own developers see this picker on Reddit">
+							<select aria-label="Size" value={device} onChange={(event) => choose(event.target.value as Device)}>
+								{DEVICES.map((name) => (
+									<option key={name} value={name}>
+										{name[0]!.toUpperCase() + name.slice(1)}
+									</option>
+								))}
+							</select>
+						</StandardTooltip>
+					)}
+					<Button variant="ghost" size="icon-lg" className="expanded-close rounded-full" aria-label="Close" onClick={closeExpanded}>
 						<X className="size-5" />
 					</Button>
 				</div>
 				<div className="expanded-body">
 					{/* Drawn empty: the page is put in it by frames.ts. */}
-					<div className="expanded-frame" ref={holder} style={{ ...(custom ? { width: custom.width, height: custom.height } : {}), ...(background ? { background } : {}) }} />
-					{typing && <ExpandedKeyboard />}
+					<div className="expanded-frame" ref={holder} style={{ ...(custom && !phone ? { width: custom.width, height: custom.height } : {}), ...(background ? { background } : {}) }} />
+					{typing && !phone && <ExpandedKeyboard />}
 					{grip("x", "⋮")}
 					{grip("y", "⋯")}
 					{grip("xy", "◢")}
 				</div>
+				{/* Reddit's bar under the page on a phone: the post's vote and its comments, which a keyboard pushes up. */}
+				{phone && post && (
+					<div className="expanded-footer">
+						<Vote post={post} s={s} />
+						<StandardTooltip text="Comments">
+							<a className="pill" href={post.permalink} data-link>
+								<MessageCircle aria-hidden="true" />
+								{post.comments}
+								<span className="sr-only">{post.comments === 1 ? "comment" : "comments"}</span>
+							</a>
+						</StandardTooltip>
+					</div>
+				)}
+				{typing && phone && <ExpandedKeyboard phone />}
 			</div>
 		</div>
 	)

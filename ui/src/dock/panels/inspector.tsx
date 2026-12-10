@@ -13,7 +13,7 @@ import type { PanelProps } from "../dock"
 import { InboxButton } from "../inbox"
 
 /** How wide the feed is shown: as Reddit shows it on a computer, or on a phone. */
-const FEEDS: Record<Shell["feed"], string> = { desktop: "Desktop", mobile: "Mobile" }
+const FEEDS: Record<Shell["feed"], string> = { desktop: "Desktop", mobile: "Phone" }
 
 /** How long the app waits for what it asks, as a share of how long Reddit takes. */
 const LATENCIES: Latency[] = [0, 0.25, 0.5, 1, 2, 5]
@@ -111,10 +111,10 @@ export function Inspector({ errors, show }: PanelProps) {
 				/>
 			</Row>
 
-			<Row label="Width">
+			<Row label="Device">
 				<Menu
 					trigger={
-						<ValueButton id="feed" aria-label={`Width: ${FEEDS[s.feed]}`} data-value={s.feed}>
+						<ValueButton id="feed" aria-label={`Device: ${FEEDS[s.feed]}`} data-value={s.feed}>
 							{FEEDS[s.feed]}
 						</ValueButton>
 					}
@@ -123,7 +123,7 @@ export function Inspector({ errors, show }: PanelProps) {
 			</Row>
 
 			{/* A phone's keyboard, over a page with a field being typed into, to see what the page makes of it. */}
-			<Row label="Keyboard" labelId="keyboard-label" tip="A phone's keyboard comes up when a text field in the app's page has focus: in the feed at Mobile width, and in the expanded view at Mobile size, whose page it makes shorter. It's only the shape of one, and types nothing.">
+			<Row label="Keyboard" labelId="keyboard-label" tip="A phone's keyboard comes up when a text field in the app's page has focus: on the phone, and in the expanded window at Mobile size, where it makes the page shorter. It's only the shape of one, and types nothing.">
 				<Switch id="keyboard" aria-labelledby="keyboard-label" checked={s.keyboard} onChange={setKeyboard} />
 			</Row>
 

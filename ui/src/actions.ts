@@ -235,6 +235,9 @@ export function setSort(sort: Shell["sort"]) {
 }
 
 export function setFeed(feed: Shell["feed"]) {
+	// The expanded view is a phone's screen at one width and a window at the other: it's closed, and opened again
+	// as the other.
+	closeExpanded()
 	saved.set("feed", feed)
 	set({ feed })
 }

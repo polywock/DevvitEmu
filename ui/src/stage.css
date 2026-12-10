@@ -2242,6 +2242,43 @@ img.sub-icon {
 	min-height: 0;
 	grid-template: 1fr / 1fr;
 }
+/* At Mobile width, the phone's screen: Reddit's bar to close it, the page, and the post's bar, from top to bottom,
+   with the page taking what's left. The scrim is put where the screen is, and rounded as it is. */
+.scrim.is-phone {
+	position: fixed;
+	inset: auto;
+	display: flex;
+	place-items: stretch;
+	overflow: hidden;
+	border-radius: 38px;
+	background: none;
+}
+.expanded[data-device="phone"] {
+	flex: 1;
+	border-radius: 0;
+	box-shadow: none;
+}
+.expanded[data-device="phone"] .expanded-bar {
+	padding: 0 16px 0 4px;
+}
+.expanded[data-device="phone"] .expanded-close {
+	order: -1;
+}
+.expanded[data-device="phone"] .expanded-title {
+	font-size: 15px;
+}
+.expanded[data-device="phone"] .expanded-body {
+	flex: 1;
+	min-height: 0;
+	grid-template: 1fr / 1fr;
+}
+.expanded-footer {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 12px 12px;
+}
 /* Custom is whatever size it's dragged to. Its width and height are set on the frame. */
 .expanded[data-device="custom"] .expanded-body {
 	grid-template: auto var(--grip) / auto var(--grip);
@@ -2392,12 +2429,17 @@ img.sub-icon {
 	z-index: 1;
 	border-radius: 0;
 }
-.expanded[data-keyboard] .expanded-frame {
+.expanded[data-device="mobile"][data-keyboard] .expanded-frame {
 	grid-area: 1 / 1;
 	container-type: inline-size;
 }
-.expanded[data-keyboard] .expanded-frame iframe {
+.expanded[data-device="mobile"][data-keyboard] .expanded-frame iframe {
 	height: calc(100% - 100cqw * 336 / 411);
+}
+/* On the phone it's under the bar of votes, at the foot of the screen, and pushes the page and that bar up. */
+.keyboard.is-phone {
+	flex: none;
+	border-radius: 12px 12px 0 0;
 }
 
 /*

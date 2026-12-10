@@ -5,12 +5,20 @@ additions, a minor for anything a project has to change for.
 
 ## Unreleased
 
+### Changed
+
+- **General's Width is Device, Desktop or Phone**, since Phone is more than a width now: the rest of this.
+- **On the phone the expanded view is the phone's whole screen**, as in Reddit's app on Android, with a bar to close
+  it above the page and the post's vote and comments under it: 375 × 712 on the shell's phone, where it was a
+  375 × 596 window over it. The size picker is in the window on Desktop, as on Reddit's site, and the tools
+  beside the phone can be used while it's open.
+
 ### Fixed
 
-- **An app's page at Mobile width is in a box, as in Reddit's app on Android**, 16px in from either side with a line
+- **An app's page on the phone is in a box, as in Reddit's app on Android**, 16px in from either side with a line
   round it, where it went from edge to edge before. So it's 341px wide on the shell's phone, not 375.
-- **The Keyboard setting's keyboard is as tall as Gboard is**, so the expanded view's page at Mobile is 289px tall
-  with it up, not 306.
+- **The Keyboard setting's keyboard is as tall as Gboard is**, so the page in the expanded view's window at Mobile
+  size is 289px tall with it up, not 306.
 
 ## 0.3.4
 
