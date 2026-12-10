@@ -54,6 +54,9 @@ npm run android -- shot --wait 3
   `tap 'desc=More options'`, `tap 'id=run'`. Text matches case-blind, in part; `/…/` is a regex. It answers in JSON,
   what it pressed or `no_matches`, and more than one match is refused, so say more. What Reddit draws itself often
   has its words only in `desc`: a post in the feed is one `desc` of who posted it, when, its title and its votes.
+  `id=expand` matches `expand-entry` too, so `id=/^expand$/` for the one. And it presses what's listed even where
+  that's off the screen, answering `success` for a press that landed on nothing: what's to be pressed is scrolled
+  into the screen first, which `layout` shows by where it puts it.
 - **`tap <x> <y>`** and **`swipe <x1> <y1> <x2> <y2> [ms]`** are in a screenshot's pixels, whatever the phone's own
   are, so where something is in the last screenshot is where to press. A swipe up scrolls down.
 - **`type <text>`** types into whatever has focus, and with nothing focused each letter is a key to the app in front,
