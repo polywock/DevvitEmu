@@ -134,7 +134,8 @@ underline says more when the pointer rests on it:
   starts as, `1` for 100%.
 - **Width**, the feed's: Reddit's 756px column on the desktop, which leaves an app's post 724px wide, as Reddit's are, or
   Mobile, a phone's screen, 375px wide and 812px tall, or as tall as the window has room for, in a phone's body,
-  where what's posted goes from edge to edge, as in Reddit's apps.
+  where an app's page is in a box with a line round it, 16px in from either side, as in Reddit's app on Android: 341px
+  wide on this phone, 379px on the Android one Reddit's app was watched on.
 - **Keyboard**: a phone's keyboard comes up while a text field in the app's page has focus, in the feed at Mobile
   width and in the expanded view at its Mobile size, and goes when the field loses it. In the feed it covers the foot
   of the phone's screen, and the feed moves so the field is above it. In the expanded view the page is made shorter by the

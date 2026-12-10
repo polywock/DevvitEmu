@@ -3,6 +3,13 @@
 What changed in each release, newest first. Versions before 1.0 follow the README's rule: a patch for fixes and
 additions, a minor for anything a project has to change for.
 
+## Unreleased
+
+### Fixed
+
+- **An app's page at Mobile width is in a box, as in Reddit's app on Android**, 16px in from either side with a line
+  round it, where it went from edge to edge before. So it's 341px wide on the shell's phone, not 375.
+
 ## 0.3.4
 
 ### Fixed

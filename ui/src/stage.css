@@ -402,6 +402,8 @@ img.sub-icon {
 }
 .page.is-mobile .sub-tabs {
 	display: flex;
+	/* In line with the sort under it, so their words are in line with the posts'. */
+	padding-inline: 8px;
 }
 @container (max-width: 1095px) {
 	.sub-tabs {
@@ -1271,15 +1273,13 @@ img.sub-icon {
 	padding: 4px 16px 8px;
 	border-radius: 16px;
 }
-/* On a phone, as in Reddit's apps, what's posted goes from edge to edge: an app's page is as wide as the phone. */
+/* On a phone the post goes from edge to edge, and an app's page stays in its box, 16px in from either side, as in
+   Reddit's app on Android, where its corners are rounder than none but less than the site's. */
 .page.is-mobile .post {
-	padding-inline: 12px;
 	border-radius: 0;
 }
 .page.is-mobile .post .frame {
-	margin-inline: -12px;
-	border-inline: 0;
-	border-radius: 0;
+	border-radius: 8px;
 }
 .posts > .post:hover,
 .posts > .post:focus-within {
