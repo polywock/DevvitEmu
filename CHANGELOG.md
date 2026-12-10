@@ -3,6 +3,13 @@
 What changed in each release, newest first. Versions before 1.0 follow the README's rule: a patch for fixes and
 additions, a minor for anything a project has to change for.
 
+## Unreleased
+
+### Changed
+
+- **Each release is built and published by GitHub Actions**, from the commit its tag names, with npm's provenance:
+  npmjs.com says which commit and which workflow it came from.
+
 ## 0.3.2
 
 ### Added

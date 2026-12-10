@@ -322,7 +322,7 @@ the source. Only syntax that strips cleanly is allowed (`erasableSyntaxOnly`), a
 
 An installed copy is different. Node won't run TypeScript from inside `node_modules`, so a project's `devvit-emu`
 command and imports use `dist`. `dist` is committed so that a tag always carries a build of its own source, which
-`npm version` makes and `npm publish` sends.
+`npm version` makes and the release workflow publishes.
 
 ### The shell
 
@@ -479,12 +479,14 @@ npm version patch
 git push --follow-tags
 ```
 
-```bash
-npm publish
-```
-
 `npm version` runs the checks and tests, raises the version, names the changelog's "Unreleased" heading after it,
 rebuilds `dist`, and commits and tags the lot (`tools/changelog-version.js`). It refuses to start with nothing under
-"Unreleased", or with anything uncommitted. `npm publish` doesn't do it all again: it sends that commit as it is, and
-refuses anything else, a commit that isn't the version's tag or a change since (`tools/release-ready.js`). Use
-`patch` for fixes and additions, and `minor` for anything a project has to change for.
+"Unreleased", or with anything uncommitted. Use `patch` for fixes and additions, and `minor` for anything a project
+has to change for.
+
+Pushing the tag publishes it: [.github/workflows/release.yml](.github/workflows/release.yml) tests the tagged commit
+again, on Linux, then runs `npm publish` on a fresh checkout of it. npm trusts that workflow by its file name, in the
+package's settings on npmjs.com (Trusted Publisher), so there's no token, and nobody's phone. `npm publish` sends the
+tagged commit as it is, and refuses anything else, a commit that isn't the version's tag or a change since
+(`tools/release-ready.js`). A tag whose run failed for a reason that wasn't the code is published again from the
+Actions tab: run "release" with the tag.

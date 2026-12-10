@@ -1,5 +1,5 @@
-// Run by `npm publish`, in place of checking, building and testing a second time: `npm version` did all three just
-// now, on this commit (`preversion` and `version`). So what's published has to be exactly that commit, untouched.
+// Run by `npm publish`, in the release workflow once it has tested the tag, and in place of building again:
+// `npm version` built this commit (`version`). So what's published has to be exactly that commit, untouched.
 import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 
@@ -7,7 +7,7 @@ const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url),
 // Only the end is trimmed: a status line starts with a space for a change that isn't staged.
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trimEnd()
 const stop = (why) => {
-	console.error(`Not publishing devvit-emu ${pkg.version}: ${why}\nMake a release with \`npm version patch\` (or minor), which checks, tests and builds it, then \`npm publish\`.`)
+	console.error(`Not publishing devvit-emu ${pkg.version}: ${why}\nMake a release with \`npm version patch\` (or minor), which checks, tests, builds and tags it, then push the tag with \`git push --follow-tags\`, which publishes it.`)
 	process.exit(1)
 }
 
