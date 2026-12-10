@@ -491,3 +491,6 @@ package's settings on npmjs.com (Trusted Publisher), so there's no token, and no
 tagged commit as it is, and refuses anything else, a commit that isn't the version's tag or a change since
 (`tools/release-ready.js`). A tag whose run failed for a reason that wasn't the code is published again from the
 Actions tab: run "release" with the tag.
+
+A release that published shows on npm about five minutes after the run finishes: `npm view devvit-emu dist-tags.latest`
+says the version before until then. That's npm, not a failure, so it's waited out and not published again.
