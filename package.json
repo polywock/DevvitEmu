@@ -22,7 +22,7 @@
 	},
 	"type": "module",
 	"bin": {
-		"devvit-emu": "./bin/devvit-emu.js"
+		"devvit-emu": "bin/devvit-emu.js"
 	},
 	"exports": {
 		".": {
