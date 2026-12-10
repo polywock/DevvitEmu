@@ -138,6 +138,7 @@ any devvit-emu has to be read by every later one:
 | `test/`, `test/fixtures/` | The tests, and the small apps they run. |
 | `tools/smoke.ts` | Tries any Devvit project in the emulator and reports what it found. |
 | `tools/record.ts` | `npm run record`: uploads the probe and writes down what Reddit answered. |
+| `tools/android.ts` | `npm run android`: an Android emulator with Reddit's app, started, screenshotted, read and pressed from the command line, an app's page included. See the `devvit-emu-dev` skill. |
 | `probe/` | The app that asks Reddit. A Devvit app of its own, with its own `package.json`. Not shipped. |
 | `playground/` | Gatekeeper, a small mod tool with a page, seeded so that every panel of the shell has something in it: `npm run playground`. Runs on this repository's `node_modules`. Not shipped. |
 | `dist/` | `src` compiled. Committed, and rebuilt by `npm version`. Don't edit it. |

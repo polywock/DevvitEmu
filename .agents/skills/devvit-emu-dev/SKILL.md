@@ -99,6 +99,9 @@ A case that has nothing to look at, or a check nobody pressed, says it wasn't as
 How each is done, what to press, and what went wrong before is in
 [references/recording.md](references/recording.md). Read it before running any but the first.
 
+What's pressed on Reddit's app on Android can be pressed by an agent, on an emulator with Reddit's app on it:
+`npm run android`, in [references/android.md](references/android.md).
+
 ## A new Devvit
 
 What to do when a release is out, or the nightly workflow fails on one, is the `devvit-emu-new-devvit` skill,

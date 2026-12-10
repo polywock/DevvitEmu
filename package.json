@@ -55,6 +55,7 @@
 		"lint": "eslint .",
 		"test": "node --test test/*.test.ts",
 		"record": "node tools/record.ts",
+		"android": "node tools/android.ts",
 		"emu": "node bin/devvit-emu.js --root probe",
 		"playground": "node bin/devvit-emu.js --root playground",
 		"preversion": "node tools/changelog-version.js --check && npm run check && npm run build:ui && npm test",
