@@ -1,6 +1,9 @@
 import assert from "node:assert/strict"
 import fs from "node:fs"
+import { once } from "node:events"
+import { createServer } from "node:http"
 import { createRequire } from "node:module"
+import type { AddressInfo } from "node:net"
 import path from "node:path"
 import { beforeEach, test } from "node:test"
 import { fileURLToPath, pathToFileURL } from "node:url"
@@ -1132,6 +1135,25 @@ test("what the code sends a site is answered by sites, and platform.fetched has 
 	// A stand-in that forgets to answer is told what to answer with.
 	const forgetful = createTestPlatform(devvit, { appName: "demo", users: [{ name: "bob" }], sites: { "example.org": () => undefined as never } })
 	await forgetful.as("bob").run(async () => assert.rejects(() => fetch("https://example.org/"), /sites\["example\.org"\] answered nothing, where it has to answer the request with a Response/))
+})
+
+test("a real site's answer is taken after Hono's Node server has put a Response of its own in the real one's place", { skip }, async () => {
+	const site = createServer((_, answer) => answer.end("tile")).listen(0, "127.0.0.1")
+	await once(site, "listening")
+	const real = globalThis.Response
+	// As @hono/node-server does when it starts: its responses are real ones, and a real one isn't one of its.
+	const Hono = class {}
+	Object.setPrototypeOf(Hono, real)
+	Object.setPrototypeOf(Hono.prototype, real.prototype)
+	Object.defineProperty(globalThis, "Response", { value: Hono, configurable: true, writable: true })
+	try {
+		const p = createTestPlatform(devvit, { appName: "demo", users: [{ name: "bob" }] })
+		const answer = await p.as("bob").run(async () => (await fetch(`http://127.0.0.1:${(site.address() as AddressInfo).port}/`)).text())
+		assert.equal(answer, "tile")
+	} finally {
+		Object.defineProperty(globalThis, "Response", { value: real, configurable: true, writable: true })
+		site.close()
+	}
 })
 
 test("user flair with a CSS class, which the code reads back as Bot Bouncer reads an allowlist", { skip }, async () => {

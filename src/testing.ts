@@ -15,7 +15,7 @@ import type { Blob } from "./plugins/blob.ts"
 import type { orderSent } from "./plugins/payments.ts"
 import { clockMover, type Job } from "./plugins/platform.ts"
 import { createRedis, type Metadata } from "./plugins/redis.ts"
-import { captureAppServer, contextHeaders, headersFor, installPlatform, nativeFetch, requestMetadataOf, sendFetch, type Sites, type Viewer } from "./runtime.ts"
+import { captureAppServer, contextHeaders, headersFor, installPlatform, nativeFetch, NativeRequest, NativeResponse, requestMetadataOf, sendFetch, type Sites, type Viewer } from "./runtime.ts"
 import { beginRun, during, endRun, explain, hearConsole, keysUsed, looping, outside, runNow, type Run, type RunKind, type Runs } from "./runs.ts"
 import { defaultUserIn, seedApi, userIn } from "./seed.ts"
 import { readSnapshot, takeUp, withoutSecrets, writeSnapshot } from "./snapshot.ts"
@@ -256,7 +256,7 @@ function answerFetch(): void {
 	answeringFetch = true
 	const passOn = globalThis.fetch
 	globalThis.fetch = ((input: Parameters<typeof fetch>[0], init?: RequestInit) => {
-		const request = input instanceof Request ? input : undefined
+		const request = input instanceof NativeRequest ? input : undefined
 		let url: URL | undefined
 		try {
 			url = new URL(request ? request.url : String(input))
@@ -659,7 +659,7 @@ export function createTestPlatform(devvit: DevvitServer, options: TestPlatformOp
 	})
 	/** What a handler answered, whether it's the answer itself or a `Response` that carries it. */
 	const answerOf = async (given: unknown): Promise<{ ok: boolean; answer: unknown }> => {
-		if (!(given instanceof Response)) return { ok: true, answer: given }
+		if (!(given instanceof NativeResponse)) return { ok: true, answer: given }
 		const text = await given.text()
 		return { ok: given.ok, answer: given.ok && text ? JSON.parse(text) : undefined }
 	}

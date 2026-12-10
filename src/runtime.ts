@@ -396,6 +396,13 @@ export function importCommonJsAsBundled(runner: { processImport?: (exports: any,
 
 /** The real `fetch`, for the emulator's own requests. */
 export const nativeFetch = globalThis.fetch
+/**
+ * The real `Request` and `Response`, as they were before the app's server ran, to tell one by. Hono's Node server puts
+ * classes of its own in their place when it starts, and a real `fetch` still answers with a real `Response`, which
+ * isn't one of Hono's. One of Hono's is a real one, so these hold for both.
+ */
+export const NativeRequest = globalThis.Request
+export const NativeResponse = globalThis.Response
 
 /**
  * Stands between the app's server and the network. `answer` may reply to a request itself, which is how fetching an
@@ -451,7 +458,7 @@ async function sentText(input: Parameters<typeof fetch>[0], init: RequestInit | 
 	const body = init?.body
 	if (typeof body === "string") return body
 	if (body instanceof URLSearchParams) return body.toString()
-	if (body == null && input instanceof Request && input.body && /json|text|x-www-form-urlencoded/.test(input.headers.get("content-type") ?? "")) return input.clone().text()
+	if (body == null && input instanceof NativeRequest && input.body && /json|text|x-www-form-urlencoded/.test(input.headers.get("content-type") ?? "")) return input.clone().text()
 	return undefined
 }
 
@@ -467,7 +474,7 @@ export async function sendFetch(
 	init: RequestInit | undefined,
 	how: { check?: () => void; send: () => Promise<Response> },
 ): Promise<Response> {
-	const request = input instanceof Request ? input : undefined
+	const request = input instanceof NativeRequest ? input : undefined
 	const url = new URL(request ? request.url : String(input))
 	const site = siteFor(sites, url.hostname.toLowerCase())
 	const method = (init?.method ?? request?.method ?? "GET").toUpperCase()
@@ -475,7 +482,9 @@ export async function sendFetch(
 	try {
 		how.check?.()
 		const response = await (site ? site(request && !init ? request : new Request(input, init)) : how.send())
-		if (!(response instanceof Response)) throw new Error(`devvit-emu: sites["${url.hostname}"] answered ${response === undefined ? "nothing" : typeof response}, where it has to answer the request with a Response, as the site would: \`new Response(null, { status: 204 })\`.`)
+		// What answers in a site's place is the config's, and is held to answering as a site would. What answers
+		// otherwise is the real fetch, or whatever a test put in its place, which isn't the emulator's to judge.
+		if (site && !(response instanceof NativeResponse)) throw new Error(`devvit-emu: sites["${url.hostname}"] answered ${response === undefined ? "nothing" : typeof response}, where it has to answer the request with a Response, as the site would: \`new Response(null, { status: 204 })\`.`)
 		done({ status: response.status })
 		return response
 	} catch (error) {
@@ -552,7 +561,7 @@ export function watchServerFetch(rules: FetchRules): { forget(): void } {
 	}
 	globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
 		if (!appWork.getStore()) return nativeFetch(input, init)
-		const request = input instanceof Request ? input : undefined
+		const request = input instanceof NativeRequest ? input : undefined
 		let url: URL
 		try {
 			url = new URL(request ? request.url : String(input))

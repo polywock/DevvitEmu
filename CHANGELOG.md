@@ -3,6 +3,15 @@
 What changed in each release, newest first. Versions before 1.0 follow the README's rule: a patch for fixes and
 additions, a minor for anything a project has to change for.
 
+## Unreleased
+
+### Fixed
+
+- **A server on Hono's Node server can fetch from real sites again.** `@hono/node-server` puts a `Response` of its own
+  in place of the real one when it starts, and devvit-emu took the real `Response` a fetch answers with for something
+  else, refusing every answer with "sites[...] answered object" though no `sites` was set. Only what `sites` answers
+  is held to being a `Response` now, and a test's own stand-in for `fetch` is left to answer as it likes.
+
 ## 0.3.3
 
 ### Changed
