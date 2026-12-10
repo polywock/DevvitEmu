@@ -46,6 +46,9 @@ export function ExpandedKeyboard() {
 	return <Keyboard className="is-expanded" />
 }
 
+/** Where what the stage shows ends, inside the phone's body around it. */
+const screenBottom = (stage: HTMLElement) => stage.getBoundingClientRect().top + stage.clientTop + stage.clientHeight
+
 /**
  * At the foot of the feed at a phone's width, where nothing's expanded, and the feed moved so that the field is in
  * sight above it. The page in the feed keeps its size: Reddit sets that, and the keyboard goes over it.
@@ -57,9 +60,8 @@ export function FeedKeyboard({ stage }: { stage: HTMLElement | null }) {
 	useLayoutEffect(() => {
 		if (!frame || !stage) return
 		const measure = () => {
-			const area = stage.getBoundingClientRect()
 			const column = stage.querySelector("#column")!.getBoundingClientRect()
-			setPlace({ left: column.left, width: column.width, bottom: innerHeight - area.bottom })
+			setPlace({ left: column.left, width: column.width, bottom: innerHeight - screenBottom(stage) })
 		}
 		measure()
 		const watch = new ResizeObserver(measure)
@@ -69,7 +71,7 @@ export function FeedKeyboard({ stage }: { stage: HTMLElement | null }) {
 	const typing = s.typing
 	useLayoutEffect(() => {
 		if (!frame || !place || !stage || !typing) return
-		const top = stage.getBoundingClientRect().bottom - place.width * TALL
+		const top = screenBottom(stage) - place.width * TALL
 		const field = frame.getBoundingClientRect().top + typing.bottom + 8
 		if (field > top) stage.scrollBy({ top: field - top, behavior: "smooth" })
 	}, [frame, place, stage, typing])

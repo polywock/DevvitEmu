@@ -185,10 +185,12 @@ export function Stage() {
 	const [stage, setStage] = useState<HTMLElement | null>(null)
 	return (
 		<>
-			{/* What scrolls. The feed is a column in the middle of it, as wide as Reddit shows one, or as a phone does,
-			    with the sidebar beside it where there's room for both. With the keyboard up there's room under the
-			    feed for it, so that the last post can be moved above it. */}
-			<main className={cn("min-h-0 min-w-0 flex-1 overflow-auto px-4 pt-3 pb-20 [container-type:inline-size]", feedTyping(s) && "pb-80")} id="stage" ref={setStage} {...tonesOf(s)}>
+			{/* What scrolls. The feed is a column in the middle of it, as wide as Reddit shows one, with the sidebar
+			    beside it where there's room for both. At Mobile width it's a phone's screen instead, as wide and as tall
+			    as one, in the middle of what's left. It's the same element either way, so that no page in it is loaded
+			    again. With the keyboard up there's room under the feed for it, so that the last post can be moved
+			    above it. */}
+			<main className={cn("min-h-0 min-w-0 overflow-auto [container-type:inline-size]", s.feed === "mobile" ? "is-phone pb-6" : "flex-1 px-4 pt-3 pb-20", feedTyping(s) && "pb-80")} id="stage" ref={setStage} {...tonesOf(s)}>
 				<div className={cn("page", s.feed === "mobile" && "is-mobile", route.name === "mod" && "is-wide")}>
 					{/* Each part keeps its place among its siblings, there or not, so that the column is never made again. */}
 					{known && (route.name === "feed" || route.name === "about") && <SubredditHeader s={s} />}

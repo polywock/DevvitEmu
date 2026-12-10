@@ -132,11 +132,12 @@ underline says more when the pointer rests on it:
   app's server makes of Redis, the Reddit API and the rest, waits as long as it does on Reddit, as recorded there:
   see "How long things take" in [reddit.md](reddit.md). The seed never waits. `latency` in the config says what it
   starts as, `1` for 100%.
-- **Width**, the feed's: Reddit's 756px column on the desktop, which leaves an app's post 724px wide, as Reddit's are, or a
-  phone's 375px, where what's posted goes from edge to edge, as in Reddit's apps.
+- **Width**, the feed's: Reddit's 756px column on the desktop, which leaves an app's post 724px wide, as Reddit's are, or
+  Mobile, a phone's screen, 375px wide and 812px tall, or as tall as the window has room for, in a phone's body,
+  where what's posted goes from edge to edge, as in Reddit's apps.
 - **Keyboard**: a phone's keyboard comes up while a text field in the app's page has focus, in the feed at Mobile
   width and in the expanded view at its Mobile size, and goes when the field loses it. In the feed it covers the foot
-  of the post, and the feed moves so the field is above it. In the expanded view the page is made shorter by the
+  of the phone's screen, and the feed moves so the field is above it. In the expanded view the page is made shorter by the
   keyboard's height, 290px of 596px, so it gets a `resize` and the size in the view's bar says so. It's only the shape
   of a keyboard, to see what the page looks like with one up: it types nothing, and nobody has recorded yet what
   Reddit's apps do to a page when theirs comes up.

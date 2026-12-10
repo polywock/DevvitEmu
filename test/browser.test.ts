@@ -1051,6 +1051,8 @@ test("the expanded view's Custom size is dragged to, and remembered", { skip }, 
 test("with the keyboard on, a field being typed into brings one up, over the feed at Mobile width and shortening the expanded view's page", { skip }, async () => {
 	await openPost()
 	await choose(page, "#feed", "mobile")
+	// At Mobile width the stage is a phone's screen, as wide as Reddit's apps lay a feed out, and as tall as a phone's.
+	assert.deepEqual(await page.locator("#stage").evaluate((stage) => [stage.clientWidth, stage.clientHeight]), [375, 812])
 	await page.locator("#keyboard").click()
 	try {
 		// A field the fixture's page doesn't have, low in the post, where the keyboard would come up over it.

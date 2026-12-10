@@ -13,6 +13,8 @@ additions, a minor for anything a project has to change for.
 
 ### Changed
 
+- **Mobile width is a phone**: the feed is shown on a phone's screen, 375px by 812px, or as tall as there's room for, in
+  a phone's body, where it was a 375px column as tall as the window.
 - **Somebody's picture opens the same menu as their name**, on a post in the feed and on a comment, where it opened
   the post. On a post's own page, the subreddit's name and icon go back to its feed, as on Reddit.
 

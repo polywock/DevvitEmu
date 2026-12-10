@@ -1224,6 +1224,24 @@ img.sub-icon {
 #stage {
 	background: var(--bg);
 }
+/* At Mobile width the stage is a phone: a screen as wide as Reddit's apps lay a feed out and as tall as a phone's, or
+   as much of that as there's room for, in a phone's body, in the middle of what's left. A phone's scrollbar shows
+   only while it's scrolled, so this one doesn't take any of the screen's width. */
+#stage.is-phone {
+	--bezel: 10px;
+	--screen-corner: 38px;
+	/* Shrinking where there isn't room, which under the dock is its height. */
+	flex: 0 1 auto;
+	width: calc(var(--feed-width-mobile) + 2 * var(--bezel));
+	max-width: calc(100% - 32px);
+	height: calc(812px + 2 * var(--bezel));
+	max-height: calc(100% - 32px);
+	margin: auto;
+	border: var(--bezel) solid #0e1113;
+	border-radius: calc(var(--screen-corner) + var(--bezel));
+	box-shadow: 0 0 0 1px rgb(128 128 128 / 0.3), var(--shadow);
+	scrollbar-width: none;
+}
 #stage[data-base] .sidebar-title {
 	color: var(--sub-strong);
 }
@@ -2360,10 +2378,12 @@ img.sub-icon {
 		animation: none;
 	}
 }
-/* In the feed it's at the foot of the stage, as wide as the phone's column, measured where it's drawn. */
+/* In the feed it's at the foot of the phone's screen, as wide as it, measured where it's drawn, and rounded as the
+   screen is. */
 .keyboard.is-feed {
 	position: fixed;
 	z-index: 20;
+	border-radius: 12px 12px 38px 38px;
 }
 /* In the expanded view it's at the foot of the page's place, and the page is made shorter by it. */
 .keyboard.is-expanded {
