@@ -449,6 +449,8 @@ const routes: Record<string, (asked: Asked) => Promise<unknown>> = {
 	// The post's button, a suite to a request.
 	"POST /api/probe/run": async ({ query }) => ({ report: await runSuite(query.get("suite") ?? names()[0]!, "button") }),
 	"POST /internal/menu/launch": async () => ({ navigateTo: `https://reddit.com/r/${context.subredditName}/comments/${(await launchPost()).id}` }),
+	// More of the same post, which the suites never look at: a feed of them, for seeing what's done to one among others.
+	"POST /internal/menu/another": async () => ({ navigateTo: `https://reddit.com/r/${context.subredditName}/comments/${(await reddit.submitCustomPost({ title: "devvit-emu probe, another" })).id}` }),
 	// On the subreddit things are laid out in, that's all that's done, and it's done as soon as the app arrives.
 	// Uploaded with no post (`--unasked`), there's no post to make.
 	"POST /internal/triggers/install": async ({ body }) => (await keep(body), { status: "success", message: inTheOther() ? `Laid out ${(await layOut(true)).post}` : askingFor() === "unasked" ? "No post to make" : `Launch post is ${(await launchPost()).id}` }),

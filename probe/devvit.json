@@ -26,6 +26,13 @@
 				"location": "subreddit",
 				"forUserType": "moderator",
 				"endpoint": "/internal/menu/launch"
+			},
+			{
+				"label": "Another probe post",
+				"description": "Make one more of the probe's posts, for a feed with more than one",
+				"location": "subreddit",
+				"forUserType": "moderator",
+				"endpoint": "/internal/menu/another"
 			}
 		]
 	},

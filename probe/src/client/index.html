@@ -16,7 +16,7 @@
 				<button id="copy" type="button" hidden>Copy all</button>
 			</span>
 		</div>
-		<textarea id="output" readonly placeholder="The answers appear here, selected, ready to copy."></textarea>
+		<textarea id="output" placeholder="The answers appear here, selected, ready to copy. Typed into, it brings up a phone's keyboard."></textarea>
 		<div class="strip shop" id="shop" hidden title="Buying from the probe: each button is a way a purchase can go. Its tooltip says what to answer Reddit's sheet.">
 			<span>Buy:</span>
 		</div>
@@ -31,6 +31,7 @@
 			<button id="moves" type="button" title="Everything the page was told as it was moved about, ready to copy">Log</button>
 			<button id="forget" type="button" title="Empties the log and the counts kept in storage">Clear</button>
 		</div>
+		<input id="answer" placeholder="Type your answer…" title="A small field at the foot of the page, where a phone's keyboard comes up over it" />
 		<script type="module" src="probe.js"></script>
 	</body>
 </html>

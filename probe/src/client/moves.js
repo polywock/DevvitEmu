@@ -47,6 +47,12 @@ const mode = () => {
 	}
 }
 
+/** How big the page is, and how much of it can be seen: a phone's keyboard may make the page shorter, or only cover it. */
+const sizes = () => {
+	const seen = globalThis.visualViewport
+	return `${innerWidth}x${innerHeight}${seen ? ` seen ${Math.round(seen.width)}x${Math.round(seen.height)}${seen.offsetTop ? ` from ${Math.round(seen.offsetTop)}` : ""}` : ""}${scrollY ? ` scrolled ${Math.round(scrollY)}` : ""}`
+}
+
 const kept = () => {
 	try {
 		return JSON.parse(store("localStorage").getItem(LOG) ?? "[]")
@@ -86,7 +92,7 @@ export function watchMoves(show) {
 	const at = (id) => document.getElementById(id)
 	const draw = () => {
 		const expanded = mode() === "expanded"
-		at("kept").textContent = `${location.pathname.split("/").pop() || "/"} · mem ${memory} · session ${read("sessionStorage", COUNT)} · local ${read("localStorage", COUNT)} · ${mode()} · page ${page} · up ${Math.round((Date.now() - loaded) / 1000)}s`
+		at("kept").textContent = `${location.pathname.split("/").pop() || "/"} · mem ${memory} · session ${read("sessionStorage", COUNT)} · local ${read("localStorage", COUNT)} · ${mode()} · page ${page} · up ${Math.round((Date.now() - loaded) / 1000)}s · ${sizes()}`
 		at("expand").hidden = at("expand-entry").hidden = at("expand-other").hidden = expanded
 		at("inline").hidden = !expanded
 	}
@@ -146,6 +152,22 @@ export function watchMoves(show) {
 	addEventListener("blur", () => note("lost focus"))
 	document.addEventListener("freeze", () => note("put to sleep"))
 	document.addEventListener("resume", () => note("woken"))
+	// A phone's keyboard: what has focus, and what it does to the page, which is resized or only partly seen.
+	const field = (target) => (target instanceof HTMLElement && target.matches("input, textarea, [contenteditable]") ? `#${target.id || target.tagName.toLowerCase()}` : undefined)
+	document.addEventListener("focusin", (event) => field(event.target) && (note(`${field(event.target)} given focus: ${sizes()}`), draw()))
+	document.addEventListener("focusout", (event) => field(event.target) && (note(`${field(event.target)} lost focus: ${sizes()}`), draw()))
+	let seen = sizes()
+	let looking
+	addEventListener("scroll", () => draw(), { passive: true })
+	globalThis.visualViewport?.addEventListener("resize", () => {
+		clearTimeout(looking)
+		looking = setTimeout(() => {
+			if (seen === sizes()) return
+			note(`what's seen of it went from ${seen} to ${sizes()}`)
+			seen = sizes()
+			draw()
+		}, 300)
+	})
 	addWebViewModeListener((now) => (note(`told its view is now ${now}`), draw()))
 	let size = `${innerWidth}x${innerHeight}`
 	let settling
