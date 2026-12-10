@@ -111,6 +111,13 @@ export declare function importCommonJsAsBundled(runner: {
 /** The real `fetch`, for the emulator's own requests. */
 export declare const nativeFetch: typeof fetch;
 /**
+ * The real `Request` and `Response`, as they were before the app's server ran, to tell one by. Hono's Node server puts
+ * classes of its own in their place when it starts, and a real `fetch` still answers with a real `Response`, which
+ * isn't one of Hono's. One of Hono's is a real one, so these hold for both.
+ */
+export declare const NativeRequest: typeof import("undici-types").Request;
+export declare const NativeResponse: typeof import("undici-types").Response;
+/**
  * Stands between the app's server and the network. `answer` may reply to a request itself, which is how fetching an
  * emulated upload works. Any other host that `devvit.json` doesn't allow gets a warning: here the request goes
  * through anyway, but on Reddit it would be refused, which is better learned now.

@@ -331,6 +331,13 @@ export function importCommonJsAsBundled(runner) {
 /** The real `fetch`, for the emulator's own requests. */
 export const nativeFetch = globalThis.fetch;
 /**
+ * The real `Request` and `Response`, as they were before the app's server ran, to tell one by. Hono's Node server puts
+ * classes of its own in their place when it starts, and a real `fetch` still answers with a real `Response`, which
+ * isn't one of Hono's. One of Hono's is a real one, so these hold for both.
+ */
+export const NativeRequest = globalThis.Request;
+export const NativeResponse = globalThis.Response;
+/**
  * Stands between the app's server and the network. `answer` may reply to a request itself, which is how fetching an
  * emulated upload works. Any other host that `devvit.json` doesn't allow gets a warning: here the request goes
  * through anyway, but on Reddit it would be refused, which is better learned now.
@@ -377,7 +384,7 @@ async function sentText(input, init) {
         return body;
     if (body instanceof URLSearchParams)
         return body.toString();
-    if (body == null && input instanceof Request && input.body && /json|text|x-www-form-urlencoded/.test(input.headers.get("content-type") ?? ""))
+    if (body == null && input instanceof NativeRequest && input.body && /json|text|x-www-form-urlencoded/.test(input.headers.get("content-type") ?? ""))
         return input.clone().text();
     return undefined;
 }
@@ -387,7 +394,7 @@ async function sentText(input, init) {
  * included, so that what the app sent outside Reddit is in `emu.fetched()` and `emu.why` with the rest of what it did.
  */
 export async function sendFetch(runs, sites, input, init, how) {
-    const request = input instanceof Request ? input : undefined;
+    const request = input instanceof NativeRequest ? input : undefined;
     const url = new URL(request ? request.url : String(input));
     const site = siteFor(sites, url.hostname.toLowerCase());
     const method = (init?.method ?? request?.method ?? "GET").toUpperCase();
@@ -395,7 +402,9 @@ export async function sendFetch(runs, sites, input, init, how) {
     try {
         how.check?.();
         const response = await (site ? site(request && !init ? request : new Request(input, init)) : how.send());
-        if (!(response instanceof Response))
+        // What answers in a site's place is the config's, and is held to answering as a site would. What answers
+        // otherwise is the real fetch, or whatever a test put in its place, which isn't the emulator's to judge.
+        if (site && !(response instanceof NativeResponse))
             throw new Error(`devvit-emu: sites["${url.hostname}"] answered ${response === undefined ? "nothing" : typeof response}, where it has to answer the request with a Response, as the site would: \`new Response(null, { status: 204 })\`.`);
         done({ status: response.status });
         return response;
@@ -462,7 +471,7 @@ export function watchServerFetch(rules) {
     globalThis.fetch = (async (input, init) => {
         if (!appWork.getStore())
             return nativeFetch(input, init);
-        const request = input instanceof Request ? input : undefined;
+        const request = input instanceof NativeRequest ? input : undefined;
         let url;
         try {
             url = new URL(request ? request.url : String(input));

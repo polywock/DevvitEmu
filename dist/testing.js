@@ -20,7 +20,7 @@ import { complain, describe, say } from "./io.js";
 import { resolveLimits } from "./limits.js";
 import { clockMover } from "./plugins/platform.js";
 import { createRedis } from "./plugins/redis.js";
-import { captureAppServer, contextHeaders, headersFor, installPlatform, nativeFetch, requestMetadataOf, sendFetch } from "./runtime.js";
+import { captureAppServer, contextHeaders, headersFor, installPlatform, nativeFetch, NativeRequest, NativeResponse, requestMetadataOf, sendFetch } from "./runtime.js";
 import { beginRun, during, endRun, explain, hearConsole, keysUsed, looping, outside, runNow } from "./runs.js";
 import { defaultUserIn, seedApi, userIn } from "./seed.js";
 import { readSnapshot, takeUp, withoutSecrets, writeSnapshot } from "./snapshot.js";
@@ -87,7 +87,7 @@ function answerFetch() {
     answeringFetch = true;
     const passOn = globalThis.fetch;
     globalThis.fetch = ((input, init) => {
-        const request = input instanceof Request ? input : undefined;
+        const request = input instanceof NativeRequest ? input : undefined;
         let url;
         try {
             url = new URL(request ? request.url : String(input));
@@ -498,7 +498,7 @@ export function createTestPlatform(devvit, options = {}) {
     });
     /** What a handler answered, whether it's the answer itself or a `Response` that carries it. */
     const answerOf = async (given) => {
-        if (!(given instanceof Response))
+        if (!(given instanceof NativeResponse))
             return { ok: true, answer: given };
         const text = await given.text();
         return { ok: given.ok, answer: given.ok && text ? JSON.parse(text) : undefined };
