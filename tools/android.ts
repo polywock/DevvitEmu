@@ -10,8 +10,10 @@ import path from "node:path"
  *
  *   node tools/android.ts setup                 install the emulator and an Android with the Play Store, and make
  *                                               the phone. Once. It stops to say what only a person can do
- *   node tools/android.ts start [--headless]    start the phone, and wait until it has booted. With a window, unless
- *                                               --headless. What's signed in on it stays signed in
+ *   node tools/android.ts start [--headless] [--cold]
+ *                                               start the phone, and wait until it has booted. With a window, unless
+ *                                               --headless. Where it was left, unless --cold, which starts it afresh.
+ *                                               What's signed in on it stays signed in
  *   node tools/android.ts stop
  *   node tools/android.ts open <url>            open a link in Reddit's app: a post, a subreddit
  *   node tools/android.ts shot [file] [--wait <seconds>]
@@ -118,10 +120,6 @@ async function setup() {
 	if (fs.existsSync(avd)) console.log(`The phone ${NAME} is already made, in ${avd}.`)
 	else {
 		execFileSync(avdmanager, ["create", "avd", "--name", NAME, "--package", image.replaceAll("/", ";"), "--device", "pixel_7"], { input: "no\n", stdio: ["pipe", "inherit", "inherit"], env })
-		// Typing in its window from the Mac's keyboard, for signing in.
-		const config = path.join(avd, "config.ini")
-		const was = fs.readFileSync(config, "utf8")
-		fs.writeFileSync(config, /^hw\.keyboard\s*=.*$/m.test(was) ? was.replace(/^hw\.keyboard\s*=.*$/m, "hw.keyboard=yes") : `${was}hw.keyboard=yes\n`)
 	}
 	console.log(`
 What's left is for a person, once, in the phone's window:
@@ -134,11 +132,11 @@ What's left is for a person, once, in the phone's window:
 The phone keeps both from then on.`)
 }
 
-function start(headless: boolean) {
+function start(headless: boolean, cold: boolean) {
 	const already = phone()
 	if (already) return console.log(`The phone is running, as ${already}.`)
 	// It comes back once the phone has booted.
-	cli(["emulator", "start", ...(headless ? ["--headless"] : []), NAME], { stdio: "inherit" })
+	cli(["emulator", "start", ...(headless ? ["--headless"] : []), ...(cold ? ["--cold"] : []), NAME], { stdio: "inherit" })
 	const serial = running()
 	console.log(`The phone is running, as ${serial}.${hasReddit(serial) ? "" : " Reddit isn't installed on it yet: see what setup says is left."}`)
 }
@@ -185,7 +183,7 @@ switch (command) {
 		await setup()
 		break
 	case "start":
-		start(rest.includes("--headless"))
+		start(rest.includes("--headless"), rest.includes("--cold"))
 		break
 	case "stop":
 		if (phone()) cli(["emulator", "stop", NAME], { stdio: "inherit" })
@@ -247,5 +245,5 @@ switch (command) {
 		break
 	}
 	default:
-		stop("npm run android -- <setup | start [--headless] | stop | open <url> | shot [file] [--wait <s>] | layout [--all] | tap <x> <y> | tap <selector> | swipe <x1> <y1> <x2> <y2> [ms] | type <text> [--into <selector>] | key <name>>")
+		stop("npm run android -- <setup | start [--headless] [--cold] | stop | open <url> | shot [file] [--wait <s>] | layout [--all] | tap <x> <y> | tap <selector> | swipe <x1> <y1> <x2> <y2> [ms] | type <text> [--into <selector>] | key <name>>")
 }

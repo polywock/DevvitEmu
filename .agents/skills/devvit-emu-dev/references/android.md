@@ -18,7 +18,9 @@ says what's missing and stops, one thing at a time:
 2. **The Android SDK's licence**, which a person reads and accepts: setup prints the `sdkmanager --licenses` to run.
    The Android CLI has no way to, and an agent doesn't accept it for anybody.
 3. Then it installs the emulator, adb and the newest Android with the Play Store into `~/Library/Android/sdk`
-   (`ANDROID_HOME` moves it), some 4 GB, and makes the phone, `devvit-emu-reddit`, a Pixel 7.
+   (`ANDROID_HOME` moves it), some 4 GB, and makes the phone, `devvit-emu-reddit`, a Pixel 7, with no keyboard of
+   its own: with one, Gboard shows a small floating bar in place of its keyboard, and a page is never seen with a
+   phone's keyboard up. So what's typed in the phone's window is typed on its own keyboard, and `type` types too.
 4. **Signing in**, by a person, in the phone's window: to Google in the Play Store, to install Reddit, and to Reddit,
    as the account that's to look at the app's posts. An agent doesn't type anyone's password. The phone keeps both.
    Both are best spare accounts: an Android phone signed in to Google can be asked to approve that account's
@@ -40,8 +42,8 @@ npm run android -- shot --wait 3
 ```
 
 - **`start`** waits until the phone has booted, and says if Reddit isn't on it. After a `stop` it takes up where it
-  was, in seconds. `--headless` runs it with no window, for when nobody's watching; a person signing in needs the
-  window. **`stop`** ends it.
+  was, in seconds, or afresh with `--cold`. `--headless` runs it with no window, for when nobody's watching; a
+  person signing in needs the window. **`stop`** ends it.
 - **`open`** opens a link in Reddit's app, as a link tapped on the phone would.
 - **`shot`** saves a screenshot, 540 pixels wide, and prints where. Read it to see the screen. `--wait <seconds>`
   waits first, for what a tap set off to settle: the Bash tool doesn't let an agent sleep on its own.
@@ -61,7 +63,10 @@ npm run android -- shot --wait 3
   are, so where something is in the last screenshot is where to press. A swipe up scrolls down.
 - **`type <text>`** types into whatever has focus, and with nothing focused each letter is a key to the app in front,
   which can go anywhere: Reddit took one for its Inbox. So `type <text> --into <selector>`, which types into what
-  matches, in place of what it held. **`key back`**, `home`, `enter`, `delete`, `recents`, or any of
+  matches, in place of what it held. Now and then Gboard shows a small floating bar in place of its keyboard, as it
+  does for a keyboard plugged in: plain `type` has set it off, which sends keys as a keyboard would, and so has
+  something not found yet. `start --cold` puts it back. So where a page is to be seen with the keyboard up, focus the
+  field with a tap at its place, and type with `--into` or with Gboard's own keys. **`key back`**, `home`, `enter`, `delete`, `recents`, or any of
   Android's `KEYCODE_` names.
 
 The loop is a screenshot or `layout`, a tap, and a screenshot with a wait. Pressing something in an app's page works
