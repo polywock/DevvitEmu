@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type CSSProperties } from "react"
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react"
 import { frames } from "@/frames"
 import { cn } from "@/lib/utils"
 import { useShell, type Shell } from "@/store"
@@ -53,8 +53,12 @@ export function ExpandedKeyboard({ phone }: { phone?: boolean }) {
 const screenBottom = (stage: HTMLElement) => stage.getBoundingClientRect().top + stage.clientTop + stage.clientHeight
 
 /**
- * At the foot of the feed at a phone's width, where nothing's expanded, and the feed moved so that the field is in
- * sight above it. The page in the feed keeps its size: Reddit sets that, and the keyboard goes over it.
+ * At the foot of the feed at a phone's width, where nothing's expanded, over whatever's there. The feed stays where it
+ * is, as in Reddit's app on Android's emulator, and so does the post's box, but the page in it may slide up, to bring
+ * the field being typed into to the middle of what Android's WebView takes to be seen of it. How much it takes to be
+ * seen was measured, and isn't the part above the keyboard: it's the box made shorter by the keyboard's height less
+ * twice what's under the box, so a box well clear of the foot of the screen doesn't slide at all, and one reaching it
+ * slides as far as the page goes, which can leave the field under the keyboard.
  */
 export function FeedKeyboard({ stage }: { stage: HTMLElement | null }) {
 	const s = useShell()
@@ -74,15 +78,52 @@ export function FeedKeyboard({ stage }: { stage: HTMLElement | null }) {
 	const typing = s.typing
 	useLayoutEffect(() => {
 		if (!frame || !place || !stage || !typing) return
-		const top = screenBottom(stage) - place.width * TALL
-		const field = frame.getBoundingClientRect().top + typing.bottom + 8
-		if (field > top) stage.scrollBy({ top: field - top, behavior: "smooth" })
+		const slide = () => {
+			const box = frame.parentElement!.getBoundingClientRect()
+			const top = box.top + frame.parentElement!.clientTop
+			const tall = frame.offsetHeight
+			const under = screenBottom(stage) - (top + tall)
+			const seen = tall - Math.min(tall, Math.max(0, place.width * TALL - 2 * under))
+			const field = typing.bottom - typing.top
+			const by = typing.bottom <= seen ? 0 : Math.round(Math.min(tall - seen, Math.max(0, typing.top + field / 2 - seen / 2)))
+			frame.style.transform = by ? `translateY(${-by}px)` : ""
+		}
+		slide()
+		stage.addEventListener("scroll", slide, { passive: true })
+		return () => {
+			stage.removeEventListener("scroll", slide)
+			frame.style.transform = ""
+		}
 	}, [frame, place, stage, typing])
 	if (!frame || !place) return null
 	return <Keyboard className="is-feed" style={{ left: place.left, width: place.width, bottom: place.bottom }} />
 }
 
-/** Whether the feed has the keyboard at its foot, which it leaves room for, so the last post can be moved above it. */
-export function feedTyping(s: Shell): boolean {
-	return s.feed === "mobile" && !s.expanded && Boolean(typingIn(s, "inline"))
+/**
+ * The feed at a phone's width moved to bring a field into sight, the first time one in a post's page takes focus, as
+ * in Reddit's app on Android's emulator: a field whose top is off the top of the screen, down to just under it. One
+ * low on the screen isn't, even under the keyboard. Again in the same page it doesn't move, until a field in another
+ * page has had focus or the feed was left. A button pressed first doesn't count. It's the field being typed into,
+ * whether or not the keyboard's switched on, since it's Android's focus that does it and not the keyboard.
+ */
+export function useFieldBroughtIntoSight(stage: HTMLElement | null) {
+	const s = useShell()
+	const last = useRef<HTMLIFrameElement>(undefined)
+	const where = `${s.views.at(-1)?.key}:${Boolean(s.expanded)}:${s.feed}`
+	const was = useRef(where)
+	if (was.current !== where) {
+		was.current = where
+		last.current = undefined
+	}
+	const typing = s.typing
+	useLayoutEffect(() => {
+		if (!typing || !stage || s.feed !== "mobile" || s.expanded || typing.frame === last.current) return
+		last.current = typing.frame
+		if (frames.get(typing.frame)?.mode !== "inline") return
+		const box = typing.frame.parentElement!.getBoundingClientRect()
+		const at = box.top + typing.frame.parentElement!.clientTop
+		const top = stage.getBoundingClientRect().top + stage.clientTop
+		const by = at + typing.top - top
+		if (by <= -1) stage.scrollBy({ top: by, behavior: "smooth" })
+	}, [typing, stage, s.feed, s.expanded])
 }

@@ -8,8 +8,9 @@ import path from "node:path"
  * Reddit's app installed on it from there, and a command for each thing an agent does with a phone. It's for working
  * on devvit-emu, and isn't shipped.
  *
- *   node tools/android.ts setup                 install the emulator and an Android with the Play Store, and make
- *                                               the phone. Once. It stops to say what only a person can do
+ *   node tools/android.ts setup [--fresh]       install the emulator and an Android with the Play Store, and make
+ *                                               the phone. Once. It stops to say what only a person can do. With
+ *                                               --fresh, a phone on an older Android is made again on the newest
  *   node tools/android.ts start [--headless] [--cold]
  *                                               start the phone, and wait until it has booted. With a window, unless
  *                                               --headless. Where it was left, unless --cold, which starts it afresh.
@@ -96,7 +97,7 @@ const at = (serial: string, ...coordinates: string[]) => {
 
 const sleep = (seconds: number) => new Promise((resolve) => setTimeout(resolve, seconds * 1000))
 
-async function setup() {
+async function setup(fresh: boolean) {
 	const android = cliPath()
 	// Accepting Google's licence is for a person to do: this only says how. The Android CLI has no way to, so it's
 	// sdkmanager's, which comes with it.
@@ -106,9 +107,11 @@ async function setup() {
 	// The newest Android with the Play Store, for this Mac's processor, leaving out the canaries.
 	const abi = process.arch === "arm64" ? "arm64-v8a" : "x86_64"
 	const listed = cli(["sdk", "list", "--all"])
-	const levels = [...listed.matchAll(new RegExp(`system-images/android-(\\d+)/google_apis_playstore/${abi}\\s`, "g"))].map((match) => Number(match[1]))
+	// Named android-36, android-36.1 or android-37.0: the -ext ones are the same Android with more SDK extensions.
+	const levels = [...listed.matchAll(new RegExp(`system-images/android-(\\d+(?:\\.\\d+)?)/google_apis_playstore/${abi}\\s`, "g"))].map((match) => match[1]!)
 	if (!levels.length) stop(`The Android CLI offers no Android with the Play Store for ${abi}.`)
-	const image = `system-images/android-${Math.max(...levels)}/google_apis_playstore/${abi}`
+	const level = levels.reduce((newest, one) => (Number(one) > Number(newest) ? one : newest))
+	const image = `system-images/android-${level}/google_apis_playstore/${abi}`
 	console.log(`Installing the emulator, adb, Google's command-line tools and ${image} into ${sdk}. Some 4 GB, the first time.`)
 	// The command-line tools again, inside the SDK: avdmanager has no way to be told where the SDK is, and looks for
 	// images beside wherever it was installed, which for Homebrew's is somewhere else.
@@ -117,9 +120,14 @@ async function setup() {
 	const avdmanager = path.join(sdk, "cmdline-tools/latest/bin/avdmanager")
 
 	const avd = path.join(os.homedir(), ".android/avd", `${NAME}.avd`)
-	if (fs.existsSync(avd)) console.log(`The phone ${NAME} is already made, in ${avd}.`)
+	const has = fs.existsSync(avd) ? /^image\.sysdir\.1=(.*?)\/?$/m.exec(fs.readFileSync(path.join(avd, "config.ini"), "utf8"))?.[1] : undefined
+	if (has && has !== image && fresh) {
+		if (phone()) cli(["emulator", "stop", NAME], { stdio: "inherit" })
+		execFileSync(avdmanager, ["delete", "avd", "--name", NAME], { stdio: "inherit", env })
+	}
+	if (fs.existsSync(avd)) console.log(has === image ? `The phone ${NAME} is already made, in ${avd}.` : `The phone ${NAME} has ${has}, and ${image} is newer. \`setup --fresh\` makes it again with that, and it's signed in to again.`)
 	else {
-		execFileSync(avdmanager, ["create", "avd", "--name", NAME, "--package", image.replaceAll("/", ";"), "--device", "pixel_7"], { input: "no\n", stdio: ["pipe", "inherit", "inherit"], env })
+		execFileSync(avdmanager, ["create", "avd", "--name", NAME, "--package", image.replaceAll("/", ";"), "--device", "pixel_10"], { input: "no\n", stdio: ["pipe", "inherit", "inherit"], env })
 	}
 	console.log(`
 What's left is for a person, once, in the phone's window:
@@ -180,7 +188,7 @@ const keys: Record<string, string> = { back: "KEYCODE_BACK", home: "KEYCODE_HOME
 
 switch (command) {
 	case "setup":
-		await setup()
+		await setup(rest.includes("--fresh"))
 		break
 	case "start":
 		start(rest.includes("--headless"), rest.includes("--cold"))

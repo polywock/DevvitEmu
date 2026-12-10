@@ -68,12 +68,21 @@ There's more, with the error each one throws, in [redis.md](redis.md).
   back as it was, knowing nothing of what happened meanwhile unless it looks again on `focus`. Only `localStorage`
   and the server carry over on all three. Try each with **Webview behavior** in the shell's General tab, and see
   "What a page keeps" in [shell.md](shell.md).
-- **A phone's keyboard moves the feed, not the page.** In Reddit's app on Android, a field in a post's page brings
-  up the keyboard over the bottom of the screen, and the feed scrolls so the field is just above it. A page that
-  scrolls is scrolled inside its box too. The page isn't resized, and its `visualViewport` stays whole, so it can't
-  tell the keyboard is there. In the expanded view it's made shorter instead, and gets a `resize`. Not every phone
-  scrolls: on Android's emulator, with Reddit 2026.49.0, the feed stayed put and the field was typed into unseen, so
-  a field is safest high in an inline page, or in the expanded view.
+- **A phone's keyboard goes over a post's page in the feed.** In Reddit's app 2026.49.0 on Android's emulator, on
+  Android 17 with WebView 145, a field in a post's page brings up the keyboard over the bottom of the screen, 336dp of
+  it on a Pixel, and the post's box stays where it is. The page isn't resized, but its `visualViewport` is: to the
+  part of the box on the screen, so a box running off the screen's foot says so with no keyboard at all, and with the
+  keyboard up, by the keyboard's height less twice what's under the box, to nothing for a box 168dp or more clear of
+  the screen's foot. Measured with the box's foot 181, 124, 64 and 8dp from the screen's: 512 high, 422, 304 and 193.
+  The field being typed into is brought to the middle of that, as far as the page goes, so the page slides up in its
+  box: a field at a page's foot goes to the foot, and is under the keyboard where the box was more than 8dp or so
+  clear. The feed scrolls only the first time a field in a page takes focus, and only for a field whose top is off the
+  top of the screen, to just under the app's bar: not for one under the keyboard, nor for one under the navigation
+  bar, nor again in that page until a field in another post's page has had focus or the feed was left and come back
+  to. A button pressed in the page first doesn't count. With WebView 133, on Android 16, the `visualViewport` stayed
+  whole and nothing slid. A real phone, on Android 17, was seen scrolling the feed to put the field above the
+  keyboard, so not every phone leaves it there. A field is safest high in an inline page, or in the expanded view,
+  where the page is made shorter instead and gets a `resize`.
 - **`context.client` says which app a page is in**: `{ name: "ANDROID" | "IOS", version }` in Reddit's apps, and
   `undefined` on its site. It's how a page can tell whether expanding will move it or load another page. The shell
   says so by its **Behavior**.

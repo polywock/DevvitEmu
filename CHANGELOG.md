@@ -3,6 +3,17 @@
 What changed in each release, newest first. Versions before 1.0 follow the README's rule: a patch for fixes and
 additions, a minor for anything a project has to change for.
 
+## Unreleased
+
+### Fixed
+
+- **On the phone, the keyboard may slide a post's page up in its box**, as in Reddit's app on Android's emulator: the
+  feed and the post stay where they are, and the page slides by the keyboard's height less twice what's under the
+  box, to bring the field to the middle of the rest. The shell moved the feed instead.
+- **On the phone, the first field to take focus in a post's page is brought into sight** when its top is off the top
+  of the screen, as Reddit's app on Android brings it: the feed moves just enough, and not again in that page until
+  another post's page has had a field in focus or the feed was left.
+
 ## 0.3.5
 
 ### Changed

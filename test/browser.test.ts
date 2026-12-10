@@ -1054,26 +1054,88 @@ test("with the keyboard on, a field being typed into brings one up, over the fee
 	// At Mobile width the stage is a phone's screen, as wide as Reddit's apps lay a feed out, and as tall as a phone's.
 	assert.deepEqual(await page.locator("#stage").evaluate((stage) => [stage.clientWidth, stage.clientHeight]), [375, 812])
 	await page.locator("#keyboard").click()
+	// Comments under the counter, for the page to scroll far enough to have the top of the post's page off the screen.
+	const under = [1, 2].map(() => emulator.emu.addComment({ on: post.id, text: "Room to scroll. ".repeat(60), author: "player_two" }))
 	try {
-		// A field the fixture's page doesn't have, low in the post, where the keyboard would come up over it.
+		await settles(async () => assert.equal(await page.locator(".comment").count(), 2))
+		// Fields the fixture's page doesn't have: one at its top, tall enough to be pressed with its top off the screen,
+		// and one low in the post, where the keyboard comes up over it.
 		await inline().locator("body").evaluate((body) => {
-			const field = Object.assign(body.ownerDocument.createElement("input"), { id: "typed" })
-			field.style.cssText = "position: fixed; bottom: 4px; left: 4px"
-			body.append(field)
+			for (const [id, css] of [["high", "top: 4px; height: 80px"], ["typed", "bottom: 4px"]]) {
+				const field = Object.assign(body.ownerDocument.createElement("input"), { id })
+				field.style.cssText = `position: fixed; left: 4px; ${css}`
+				body.append(field)
+			}
 		})
-		await inline().locator("#typed").click()
+		const stage = page.locator("#stage")
+		const box = page.locator(".post .frame").first()
+		const title = page.locator(".post-title")
+		/** Scrolls the feed to have the post's box `by` under the top of the screen, and says where that is. */
+		const scrollTo = (by: number) =>
+			stage.evaluate((stage, by) => {
+				const top = stage.getBoundingClientRect().top + stage.clientTop
+				stage.scrollTop += stage.querySelector(".post .frame")!.getBoundingClientRect().top - top - by
+				return { top, scrolled: stage.scrollTop }
+			}, by)
+		/** Presses the field at the page's top, where it shows, with its top 40px off the screen. */
+		const pressHigh = async () => {
+			const { top } = await scrollTo(-40)
+			const at = (await box.boundingBox())!
+			await page.mouse.click(at.x + 40, top + 20)
+			return top
+		}
+
+		// The first time a field in the page has focus, the feed moves it into sight, as Reddit's app on Android does.
+		const top = await pressHigh()
+		await settles(async () => assert.equal(Math.round((await inline().locator("#high").boundingBox())!.y), Math.round(top)))
+		await title.click()
+		await gone(page.locator(".keyboard"))
+		// Not the next time.
+		await pressHigh()
+		await page.locator(".keyboard.is-feed").waitFor({ timeout: 8000 })
+		const still = await stage.evaluate((stage) => stage.scrollTop)
+		await new Promise((resolve) => setTimeout(resolve, 500))
+		assert.equal(await stage.evaluate((stage) => stage.scrollTop), still, "the feed moved the second time")
+		await title.click()
+		await gone(page.locator(".keyboard"))
+
+		// Low in the post, the keyboard comes up over the field. The feed and the post's box stay where they are, as in
+		// Reddit's app on Android's emulator, and a box well clear of the foot of the screen doesn't slide.
 		const keyboard = page.locator(".keyboard.is-feed")
+		const frame = page.locator('.post iframe[title="Post"]')
+		const { scrolled } = await scrollTo(100)
+		const stayed = (await box.boundingBox())!.y
+		await inline().locator("#typed").click()
 		await keyboard.waitFor({ timeout: 8000 })
-		// The feed moves the field into sight above it, as a phone does.
+		await new Promise((resolve) => setTimeout(resolve, 500))
+		assert.ok((await inline().locator("#typed").boundingBox())!.y > (await keyboard.boundingBox())!.y, "the field isn't under the keyboard")
+		assert.equal(Math.round((await frame.boundingBox())!.y), Math.round(stayed + 1), "the page slid")
+		assert.equal(await stage.evaluate((stage) => stage.scrollTop), scrolled, "the feed moved")
+		await title.click()
+		await gone(keyboard)
+		// One reaching near the foot slides up by the keyboard's height less twice what's under the box, to its foot,
+		// where the field is.
+		// The stage is given room above the post for that, as a feed with posts above it has.
+		await stage.evaluate((stage) => (stage.style.paddingTop = "400px"))
+		const near = await scrollTo(812 - 512 - 2 - 20)
+		const low = (await box.boundingBox())!
+		const unslid = (await frame.boundingBox())!
+		const under = near.top + 812 - (unslid.y + unslid.height)
+		await inline().locator("#typed").click()
+		await keyboard.waitFor({ timeout: 8000 })
 		await settles(async () => {
-			const field = (await inline().locator("#typed").boundingBox())!
-			assert.ok(field.y + field.height <= (await keyboard.boundingBox())!.y, "the field is under the keyboard")
+			const slid = (await frame.boundingBox())!.y
+			assert.equal(Math.round(low.y + 1 - slid), Math.round((await keyboard.boundingBox())!.height - 2 * under), "the page didn't slide as far as on Android")
 		})
-		// A press on the keyboard keeps it, and one anywhere else puts it away.
+		assert.equal((await box.boundingBox())!.y, low.y, "the post's box moved")
+		assert.equal(await stage.evaluate((stage) => stage.scrollTop), near.scrolled, "the feed moved")
+		// A press on the keyboard keeps it, and one anywhere else puts it away, and the page back.
 		await keyboard.click()
 		assert.equal(await keyboard.isVisible(), true)
-		await page.locator(".post-title").click()
+		await title.click()
 		await gone(keyboard)
+		assert.equal(Math.round((await frame.boundingBox())!.y), Math.round((await box.boundingBox())!.y + 1), "the page didn't slide back")
+		await stage.evaluate((stage) => (stage.style.paddingTop = ""))
 
 		// Expanded at Mobile width, the view is the phone's whole screen, as in Reddit's app, with no size to pick.
 		await inline().locator("#expand").click()
@@ -1112,6 +1174,7 @@ test("with the keyboard on, a field being typed into brings one up, over the fee
 		await page.locator(".expanded").getByRole("button", { name: "Close" }).click()
 		await gone(page.locator(".expanded"))
 	} finally {
+		for (const one of under) await emulator.emu.as("player_two").delete(one)
 		await page.locator("#keyboard").click()
 		await choose(page, "#feed", "desktop")
 	}

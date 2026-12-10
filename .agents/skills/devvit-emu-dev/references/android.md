@@ -18,7 +18,7 @@ says what's missing and stops, one thing at a time:
 2. **The Android SDK's licence**, which a person reads and accepts: setup prints the `sdkmanager --licenses` to run.
    The Android CLI has no way to, and an agent doesn't accept it for anybody.
 3. Then it installs the emulator, adb and the newest Android with the Play Store into `~/Library/Android/sdk`
-   (`ANDROID_HOME` moves it), some 4 GB, and makes the phone, `devvit-emu-reddit`, a Pixel 7, with no keyboard of
+   (`ANDROID_HOME` moves it), some 4 GB, and makes the phone, `devvit-emu-reddit`, a Pixel 10, with no keyboard of
    its own: with one, Gboard shows a small floating bar in place of its keyboard, and a page is never seen with a
    phone's keyboard up. So what's typed in the phone's window is typed on its own keyboard, and `type` types too.
 4. **Signing in**, by a person, in the phone's window: to Google in the Play Store, to install Reddit, and to Reddit,
@@ -26,6 +26,9 @@ says what's missing and stops, one thing at a time:
    Both are best spare accounts: an Android phone signed in to Google can be asked to approve that account's
    sign-ins, and an agent presses whatever's on this one, as whoever Reddit has signed in. The Reddit one needs to
    see the posts, so a moderator of the probe's subreddit; a record that needs the app's owner is the exception.
+
+When a newer Android is out, `setup` says so, and `setup --fresh` makes the phone again on it, to be signed in to
+again. Reddit's app does things on one Android it doesn't on another, so the phone is kept on the newest.
 
 ## Using it
 

@@ -140,10 +140,15 @@ underline says more when the pointer rests on it:
   wide on this phone, 379px on the Android one Reddit's app was watched on.
 - **Keyboard**: a phone's keyboard comes up while a text field in the app's page has focus, on the phone, in the feed
   and in the expanded view, and in the expanded window at Mobile size, and goes when the field loses it. In the feed
-  it covers the foot of the phone's screen, and the feed moves so the field is above it, as Reddit's app on Android
-  does: the page keeps its size. In the expanded view the page is made shorter by the keyboard's height, 307px, so
-  it gets a `resize` and the size in the view's bar says so, and on the phone the post's bar under the page rides up
-  above the keyboard. It's as tall for its width as Gboard is, and only the shape of a keyboard: it types nothing.
+  it covers the foot of the phone's screen and the post's box stays where it is, as in Reddit's app on Android's
+  emulator, but the page in it may slide up, by the keyboard's height less twice what's under the box, to bring the
+  field to the middle of the rest: not at all for a box well clear of the screen's foot, and as far as the page goes
+  for one reaching it, which can leave a field at the page's foot under the keyboard. The first time a field in a
+  post's page has focus, the feed moves a field whose top is off the top of the screen down into sight, as there too:
+  not again in the same page until a field in another post's page has had focus or the feed was left. That's with the
+  keyboard off too. In the expanded view the page is made shorter by the keyboard's height, 307px, so it gets a
+  `resize` and the size in the view's bar says so, and on the phone the post's bar under the page rides up above the
+  keyboard. It's as tall for its width as Gboard is, and only the shape of a keyboard: it types nothing.
 - **Behavior: Web-like, Android-like or iOS-like.** See "What a page keeps" below, where the three are kept,
   fresh and stacked.
 - **Dark mode.**
