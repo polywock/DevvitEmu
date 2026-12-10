@@ -1,6 +1,6 @@
 {
 	"name": "devvit-emu",
-	"version": "0.3.4",
+	"version": "0.3.5",
 	"description": "A local Reddit for Devvit Web apps: run the real client and server against an emulated platform, in a browser or in unit tests. Unofficial.",
 	"keywords": [
 		"devvit",
