@@ -66,6 +66,17 @@ const empty = async (locator: Locator) => {
 	}
 	assert.equal(await locator.innerText(), "")
 }
+/** Checks until `check` passes, for what takes a moment to settle: a smooth scroll, a page told its new size. */
+const settles = async (check: () => Promise<void>) => {
+	for (let tries = 0; ; tries++) {
+		try {
+			return await check()
+		} catch (error) {
+			if (tries >= 40) throw error
+		}
+		await new Promise((resolve) => setTimeout(resolve, 100))
+	}
+}
 const inline = (): FrameLocator => page.frameLocator('.post iframe[title="Post"]')
 const expanded = (): FrameLocator => page.frameLocator(".expanded iframe")
 const openPost = () => page.goto(`${emulator.url}/?post=counter`)
@@ -1034,6 +1045,48 @@ test("the expanded view's Custom size is dragged to, and remembered", { skip }, 
 		await size.selectOption({ label: "Mobile" })
 		await page.locator(".expanded").getByRole("button", { name: "Close" }).click()
 		await gone(page.locator(".expanded"))
+	}
+})
+
+test("with the keyboard on, a field being typed into brings one up, over the feed at Mobile width and shortening the expanded view's page", { skip }, async () => {
+	await openPost()
+	await choose(page, "#feed", "mobile")
+	await page.locator("#keyboard").click()
+	try {
+		// A field the fixture's page doesn't have, low in the post, where the keyboard would come up over it.
+		await inline().locator("body").evaluate((body) => {
+			const field = Object.assign(body.ownerDocument.createElement("input"), { id: "typed" })
+			field.style.cssText = "position: fixed; bottom: 4px; left: 4px"
+			body.append(field)
+		})
+		await inline().locator("#typed").click()
+		const keyboard = page.locator(".keyboard.is-feed")
+		await keyboard.waitFor({ timeout: 8000 })
+		// The feed moves the field into sight above it, as a phone does.
+		await settles(async () => {
+			const field = (await inline().locator("#typed").boundingBox())!
+			assert.ok(field.y + field.height <= (await keyboard.boundingBox())!.y, "the field is under the keyboard")
+		})
+		// A press on the keyboard keeps it, and one anywhere else puts it away.
+		await keyboard.click()
+		assert.equal(await keyboard.isVisible(), true)
+		await page.locator(".post-title").click()
+		await gone(keyboard)
+
+		// Expanded at a phone's size, the page itself is made shorter, and told so.
+		await inline().locator("#expand").click()
+		await sees(expanded().locator("#mode"), "expanded")
+		await page.locator('.expanded select[aria-label="Size"]').selectOption({ label: "Mobile" })
+		await expanded().locator("#typed").click()
+		await page.locator(".keyboard.is-expanded").waitFor({ timeout: 8000 })
+		await sees(page.locator(".expanded-size"), /375\D+306/)
+		await settles(async () => assert.equal(await expanded().locator("body").evaluate((body) => body.ownerDocument.defaultView.innerHeight), 306))
+		await page.locator(".expanded").getByRole("button", { name: "Close" }).click()
+		await gone(page.locator(".expanded"))
+		await gone(page.locator(".keyboard"))
+	} finally {
+		await page.locator("#keyboard").click()
+		await choose(page, "#feed", "desktop")
 	}
 })
 

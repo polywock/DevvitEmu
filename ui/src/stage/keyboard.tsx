@@ -1,0 +1,83 @@
+import { useLayoutEffect, useState, type CSSProperties } from "react"
+import { frames } from "@/frames"
+import { cn } from "@/lib/utils"
+import { useShell, type Shell } from "@/store"
+
+/** How tall a phone's keyboard is for how wide, Gboard's and the iPhone's alike, with their row of suggestions. */
+export const TALL = 290 / 375
+
+/** Each row's keys, by how wide each is: 1 is a letter's. */
+const ROWS = [Array<number>(10).fill(1), Array<number>(9).fill(1), [1.5, ...Array<number>(7).fill(1), 1.5], [2.5, 5, 2.5]]
+
+/**
+ * The page a field is being typed into, where the keyboard's switched on and that page is in the feed or in the
+ * expanded view, as asked: the keyboard comes up over that page and no other.
+ */
+function typingIn(s: Shell, mode: "inline" | "expanded"): HTMLIFrameElement | undefined {
+	const frame = s.typing?.frame
+	return s.keyboard && frame?.isConnected && frames.get(frame)?.mode === mode ? frame : undefined
+}
+
+/**
+ * The shape of a phone's keyboard, which types nothing: what an app's page looks like with one over it is what's
+ * wanted. A press on it doesn't take focus from the field, as a press on a keyboard doesn't.
+ */
+function Keyboard({ className, style }: { className?: string; style?: CSSProperties }) {
+	return (
+		<div className={cn("keyboard", className)} style={style} aria-hidden="true" onPointerDown={(event) => event.preventDefault()}>
+			{ROWS.map((row, index) => (
+				<div className="keyboard-row" key={index}>
+					{row.map((wide, key) => (
+						<span className="key" key={key} style={{ flexGrow: wide }} />
+					))}
+				</div>
+			))}
+		</div>
+	)
+}
+
+/** Whether the expanded view at that size has the keyboard up, at its foot, which makes its page shorter. */
+export function expandedTyping(s: Shell, device: string): boolean {
+	return device === "mobile" && Boolean(typingIn(s, "expanded"))
+}
+
+/** At the foot of the expanded view at a phone's size, whose page is made shorter by it, as a phone's browser is. */
+export function ExpandedKeyboard() {
+	return <Keyboard className="is-expanded" />
+}
+
+/**
+ * At the foot of the feed at a phone's width, where nothing's expanded, and the feed moved so that the field is in
+ * sight above it. The page in the feed keeps its size: Reddit sets that, and the keyboard goes over it.
+ */
+export function FeedKeyboard({ stage }: { stage: HTMLElement | null }) {
+	const s = useShell()
+	const frame = s.feed === "mobile" && !s.expanded ? typingIn(s, "inline") : undefined
+	const [place, setPlace] = useState<{ left: number; width: number; bottom: number }>()
+	useLayoutEffect(() => {
+		if (!frame || !stage) return
+		const measure = () => {
+			const area = stage.getBoundingClientRect()
+			const column = stage.querySelector("#column")!.getBoundingClientRect()
+			setPlace({ left: column.left, width: column.width, bottom: innerHeight - area.bottom })
+		}
+		measure()
+		const watch = new ResizeObserver(measure)
+		watch.observe(stage)
+		return () => watch.disconnect()
+	}, [frame, stage])
+	const typing = s.typing
+	useLayoutEffect(() => {
+		if (!frame || !place || !stage || !typing) return
+		const top = stage.getBoundingClientRect().bottom - place.width * TALL
+		const field = frame.getBoundingClientRect().top + typing.bottom + 8
+		if (field > top) stage.scrollBy({ top: field - top, behavior: "smooth" })
+	}, [frame, place, stage, typing])
+	if (!frame || !place) return null
+	return <Keyboard className="is-feed" style={{ left: place.left, width: place.width, bottom: place.bottom }} />
+}
+
+/** Whether the feed has the keyboard at its foot, which it leaves room for, so the last post can be moved above it. */
+export function feedTyping(s: Shell): boolean {
+	return s.feed === "mobile" && !s.expanded && Boolean(typingIn(s, "inline"))
+}

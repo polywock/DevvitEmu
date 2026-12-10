@@ -239,6 +239,11 @@ export function setFeed(feed: Shell["feed"]) {
 	set({ feed })
 }
 
+export function setKeyboard(keyboard: boolean) {
+	saved.set("keyboard", keyboard ? "on" : "")
+	set({ keyboard })
+}
+
 export function setPages(way: Way) {
 	// Whatever was stacked or expanded was so under the old way. What's showing stays where it is, and nothing
 	// beneath it.

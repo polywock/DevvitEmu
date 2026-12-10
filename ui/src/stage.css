@@ -2322,6 +2322,64 @@ img.sub-icon {
 	cursor: nwse-resize;
 }
 
+/* A phone's keyboard, only the shape of one: a strip for suggestions, four rows of keys, and room under them. It's as
+   tall for its width as a phone's, and comes up from under what it's over. */
+.keyboard {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	aspect-ratio: 375 / 290;
+	padding: 36px 3px 24px;
+	border-radius: 12px 12px 0 0;
+	background: var(--surface-2);
+	box-shadow: 0 -1px 0 var(--line-weak);
+	animation: keyboard-up 180ms ease-out;
+}
+.keyboard-row {
+	display: flex;
+	flex: 1;
+	gap: 6px;
+}
+.keyboard-row:nth-child(2) {
+	padding: 0 5%;
+}
+.key {
+	flex-basis: 0;
+	border-radius: 5px;
+	background: var(--surface);
+	box-shadow: 0 1px 0 rgb(0 0 0 / 0.25);
+}
+@keyframes keyboard-up {
+	from {
+		transform: translateY(24px);
+		opacity: 0;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.keyboard {
+		animation: none;
+	}
+}
+/* In the feed it's at the foot of the stage, as wide as the phone's column, measured where it's drawn. */
+.keyboard.is-feed {
+	position: fixed;
+	z-index: 20;
+}
+/* In the expanded view it's at the foot of the page's place, and the page is made shorter by it. */
+.keyboard.is-expanded {
+	grid-area: 1 / 1;
+	align-self: end;
+	z-index: 1;
+	border-radius: 0;
+}
+.expanded[data-keyboard] .expanded-frame {
+	grid-area: 1 / 1;
+	container-type: inline-size;
+}
+.expanded[data-keyboard] .expanded-frame iframe {
+	height: calc(100% - 100cqw * 290 / 375);
+}
+
 /*
  * Reddit's sheet for buying something, as a playtest shows it. The gold is Reddit's and the same in light and dark.
  * The rest is the shell's own colors.

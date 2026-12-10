@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { setFeed, setPages, setViewer, showSubreddit, toggleTheme } from "@/actions"
+import { setFeed, setKeyboard, setPages, setViewer, showSubreddit, toggleTheme } from "@/actions"
 import { Row, Rule, Switch, ValueButton } from "@/components/reddit"
 import { StandardTooltip } from "@/components/standard-tooltip"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -120,6 +120,11 @@ export function Inspector({ errors, show }: PanelProps) {
 					}
 					entries={() => (Object.keys(FEEDS) as Shell["feed"][]).map((feed) => ({ label: FEEDS[feed], chosen: feed === s.feed, run: () => setFeed(feed), data: { value: feed } }))}
 				/>
+			</Row>
+
+			{/* A phone's keyboard, over a page with a field being typed into, to see what the page makes of it. */}
+			<Row label="Keyboard" labelId="keyboard-label" tip="A phone's keyboard comes up when a text field in the app's page has focus: in the feed at Mobile width, and in the expanded view at Mobile size, whose page it makes shorter. It's only the shape of one, and types nothing.">
+				<Switch id="keyboard" aria-labelledby="keyboard-label" checked={s.keyboard} onChange={setKeyboard} />
 			</Row>
 
 			{/* What becomes of a post's page as it's moved about, which each of Reddit's clients does its own way. */}

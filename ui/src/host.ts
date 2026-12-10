@@ -4,7 +4,7 @@
 import { askForm, askPurchase, navigate, toast } from "./actions"
 import { act, bridge, note } from "./emu"
 import { closeExpanded, frames, IMMERSIVE, openExpanded, reply } from "./frames"
-import { get, viewerId } from "./store"
+import { get, set, viewerId } from "./store"
 import type { FormField } from "./types"
 
 const CONSENT_GRANTED = 2
@@ -73,6 +73,12 @@ async function onMessage(event: MessageEvent) {
 	if (frame && data && event.origin === data.webviewOrigin && (event.data as { type?: unknown })?.type === "devvit-emu-scrolled-over") {
 		const live = frames.get(frame)!
 		if (live.mode === "inline") scrolledOver(live.postId, Boolean((event.data as { down?: unknown }).down))
+		return
+	}
+	if (frame && data && event.origin === data.webviewOrigin && (event.data as { type?: unknown })?.type === "devvit-emu-typing") {
+		const said = event.data as { on?: unknown; top?: unknown; bottom?: unknown }
+		if (said.on) set({ typing: { frame, top: Number(said.top) || 0, bottom: Number(said.bottom) || 0 } })
+		else if (get().typing?.frame === frame) set({ typing: undefined })
 		return
 	}
 	// A frame only speaks for the app while it's still showing one of the app's pages.

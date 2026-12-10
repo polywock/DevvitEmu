@@ -75,6 +75,10 @@ export interface Shell {
 	/** How the feed is ordered, as Reddit's sort row picks. */
 	sort: Sort
 	way: Way
+	/** Whether a phone's keyboard comes up over a page when a field in it that's typed into has focus. */
+	keyboard: boolean
+	/** The page with a field being typed into, and where the field is in it, while one has focus. */
+	typing?: { frame: HTMLIFrameElement; top: number; bottom: number }
 	/** Moves on every minute, so that times like "5 min. ago" are drawn again. */
 	tick: number
 	/**
@@ -129,6 +133,7 @@ let shell: Shell = {
 	feed: saved.get("feed", "desktop") === "mobile" ? "mobile" : "desktop",
 	sort: (["best", "hot", "new", "top"] as const).find((one) => one === saved.get("sort", "new")) ?? "new",
 	way: way === "fresh" || way === "stacked" ? way : "kept",
+	keyboard: saved.get("keyboard", "") === "on",
 	tick: 0,
 	kept: { redis: 0, blob: 0, wiki: 0, media: 0 },
 }

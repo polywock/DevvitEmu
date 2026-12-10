@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils"
 import { columnKey, isAbout, loaded, seeding, sorted, topRoute, useShell, visiblePosts, type Expanded, type Shell, type Sort, type View } from "@/store"
 import type { Post, Shared } from "@/types"
 import { Comments } from "./comments"
+import { FeedKeyboard, feedTyping } from "./keyboard"
 import { ModTools } from "./modtools"
 import { Submit } from "./submit"
 import { PostCard } from "./post"
@@ -181,31 +182,36 @@ export function Stage() {
 	// its sidebar beside the feed and a post, where the feed is as wide as Reddit's.
 	const known = Boolean(s.data) && !seeding(s) && loaded(s)
 	const route = topRoute(s)
+	const [stage, setStage] = useState<HTMLElement | null>(null)
 	return (
-		// What scrolls. The feed is a column in the middle of it, as wide as Reddit shows one, or as a phone does,
-		// with the sidebar beside it where there's room for both.
-		<main className="min-h-0 min-w-0 flex-1 overflow-auto px-4 pt-3 pb-20 [container-type:inline-size]" id="stage" {...tonesOf(s)}>
-			<div className={cn("page", s.feed === "mobile" && "is-mobile", route.name === "mod" && "is-wide")}>
-				{/* Each part keeps its place among its siblings, there or not, so that the column is never made again. */}
-				{known && (route.name === "feed" || route.name === "about") && <SubredditHeader s={s} />}
-				<div className="page-body">
-					<div className="column" id="column">
-						{!s.data ? null : seeding(s) ? (
-							<div className="view">
-								<p className="empty">Seeding…</p>
-							</div>
-						) : (
-							s.views.map((view, index) => (
-								<div className="view" key={view.key} hidden={index !== s.views.length - 1}>
-									{/* Nothing yet, for a view of a subreddit that hasn't been heard about since it was gone to. */}
-									{drawnFor.current.has(view.key) && <Held key={drawnFor.current.get(view.key)} view={view} s={s} />}
+		<>
+			{/* What scrolls. The feed is a column in the middle of it, as wide as Reddit shows one, or as a phone does,
+			    with the sidebar beside it where there's room for both. With the keyboard up there's room under the
+			    feed for it, so that the last post can be moved above it. */}
+			<main className={cn("min-h-0 min-w-0 flex-1 overflow-auto px-4 pt-3 pb-20 [container-type:inline-size]", feedTyping(s) && "pb-80")} id="stage" ref={setStage} {...tonesOf(s)}>
+				<div className={cn("page", s.feed === "mobile" && "is-mobile", route.name === "mod" && "is-wide")}>
+					{/* Each part keeps its place among its siblings, there or not, so that the column is never made again. */}
+					{known && (route.name === "feed" || route.name === "about") && <SubredditHeader s={s} />}
+					<div className="page-body">
+						<div className="column" id="column">
+							{!s.data ? null : seeding(s) ? (
+								<div className="view">
+									<p className="empty">Seeding…</p>
 								</div>
-							))
-						)}
+							) : (
+								s.views.map((view, index) => (
+									<div className="view" key={view.key} hidden={index !== s.views.length - 1}>
+										{/* Nothing yet, for a view of a subreddit that hasn't been heard about since it was gone to. */}
+										{drawnFor.current.has(view.key) && <Held key={drawnFor.current.get(view.key)} view={view} s={s} />}
+									</div>
+								))
+							)}
+						</div>
+						{known && s.feed !== "mobile" && (route.name === "feed" || route.name === "post" || route.name === "submit") && <Sidebar s={s} />}
 					</div>
-					{known && s.feed !== "mobile" && (route.name === "feed" || route.name === "post" || route.name === "submit") && <Sidebar s={s} />}
 				</div>
-			</div>
-		</main>
+			</main>
+			<FeedKeyboard stage={stage} />
+		</>
 	)
 }

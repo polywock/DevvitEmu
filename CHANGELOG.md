@@ -5,6 +5,12 @@ additions, a minor for anything a project has to change for.
 
 ## Unreleased
 
+### Added
+
+- **Keyboard**, in the shell's General tab: while a text field in the app's page has focus, a phone's keyboard comes
+  up over it, in the feed at Mobile width, where the feed moves the field above it, and in the expanded view at Mobile
+  size, whose page it makes shorter. Only the shape of one: it types nothing.
+
 ### Changed
 
 - **Somebody's picture opens the same menu as their name**, on a post in the feed and on a comment, where it opened

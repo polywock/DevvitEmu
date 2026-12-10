@@ -7,6 +7,7 @@ import { closeExpanded, fillExpanded } from "@/frames"
 import { cn } from "@/lib/utils"
 import { saved } from "@/saved"
 import { parseRoute, useShell, type Expanded } from "@/store"
+import { ExpandedKeyboard, expandedTyping, TALL } from "./keyboard"
 
 /** The sizes the expanded view offers. The first two are Reddit's own; Custom is dragged to whatever's wanted. */
 const DEVICES = ["mobile", "desktop", "fullscreen", "custom"] as const
@@ -33,7 +34,8 @@ function addressSays(postId: string, device: Device | undefined) {
  * draws the view and its sizes. The page inside is frames.ts's: the box for it is drawn empty, and filled there.
  */
 export function ExpandedView({ expanded }: { expanded: Expanded }) {
-	const { theme, data } = useShell()
+	const s = useShell()
+	const { theme, data } = s
 	// What's behind the page until it has loaded, as in the feed.
 	const post = data?.posts.find((one) => one.id === expanded.postId)
 	const background = theme === "dark" ? post?.background.dark : post?.background.light
@@ -46,7 +48,10 @@ export function ExpandedView({ expanded }: { expanded: Expanded }) {
 	})
 	// A Custom size, in pixels. The others are the stylesheet's.
 	const [custom, setCustom] = useState<{ width: number; height: number }>()
-	const [size, setSize] = useState("")
+	const [size, setSize] = useState<{ width: number; height: number }>()
+	// What the page has to work with, which the keyboard takes its height from.
+	const typing = expandedTyping(s, device)
+	const sizeSaid = size && `${size.width} × ${size.height - (typing ? Math.round(size.width * TALL) : 0)}`
 	const [resizing, setResizing] = useState(false)
 
 	/** Gives the page a Custom size, within what this window can show, and remembers it for next time. */
@@ -80,7 +85,7 @@ export function ExpandedView({ expanded }: { expanded: Expanded }) {
 			const [width, height] = saved.get("custom", "").split("x").map(Number)
 			fitCustom(width || 375, height || 596)
 		}
-		const measure = new ResizeObserver(() => setSize(`${element.offsetWidth} × ${element.offsetHeight}`))
+		const measure = new ResizeObserver(() => setSize({ width: element.offsetWidth, height: element.offsetHeight }))
 		measure.observe(element)
 		fillExpanded(element)
 		return () => measure.disconnect()
@@ -118,11 +123,11 @@ export function ExpandedView({ expanded }: { expanded: Expanded }) {
 
 	return (
 		<div className="scrim" onPointerDown={(event) => event.target === event.currentTarget && closeExpanded()}>
-			<div className={cn("expanded", resizing && "is-resizing")} role="dialog" aria-modal="true" aria-label={expanded.title} data-device={device} ref={box}>
+			<div className={cn("expanded", resizing && "is-resizing")} role="dialog" aria-modal="true" aria-label={expanded.title} data-device={device} data-keyboard={typing || undefined} ref={box}>
 				<div className="expanded-bar">
 					<span className="expanded-title">{expanded.title}</span>
 					<StandardTooltip text="The size the page has to work with">
-						<span className="expanded-size">{size}</span>
+						<span className="expanded-size">{sizeSaid}</span>
 					</StandardTooltip>
 					<StandardTooltip text="Switch between dark and light">
 						<Button variant="secondary" size="icon" className="rounded-full" aria-label="Switch between dark and light" onClick={toggleTheme}>
@@ -145,6 +150,7 @@ export function ExpandedView({ expanded }: { expanded: Expanded }) {
 				<div className="expanded-body">
 					{/* Drawn empty: the page is put in it by frames.ts. */}
 					<div className="expanded-frame" ref={holder} style={{ ...(custom ? { width: custom.width, height: custom.height } : {}), ...(background ? { background } : {}) }} />
+					{typing && <ExpandedKeyboard />}
 					{grip("x", "⋮")}
 					{grip("y", "⋯")}
 					{grip("xy", "◢")}

@@ -134,6 +134,12 @@ underline says more when the pointer rests on it:
   starts as, `1` for 100%.
 - **Width**, the feed's: Reddit's 756px column on the desktop, which leaves an app's post 724px wide, as Reddit's are, or a
   phone's 375px, where what's posted goes from edge to edge, as in Reddit's apps.
+- **Keyboard**: a phone's keyboard comes up while a text field in the app's page has focus, in the feed at Mobile
+  width and in the expanded view at its Mobile size, and goes when the field loses it. In the feed it covers the foot
+  of the post, and the feed moves so the field is above it. In the expanded view the page is made shorter by the
+  keyboard's height, 290px of 596px, so it gets a `resize` and the size in the view's bar says so. It's only the shape
+  of a keyboard, to see what the page looks like with one up: it types nothing, and nobody has recorded yet what
+  Reddit's apps do to a page when theirs comes up.
 - **Behavior: Web-like, Android-like or iOS-like.** See "What a page keeps" below, where the three are kept,
   fresh and stacked.
 - **Dark mode.**

@@ -23,6 +23,14 @@ const item = (one: Caught, fresh = false) => {
 	return line
 }
 
+// Who's in the list, narrowed to the name being typed.
+const find = el("find") as HTMLInputElement
+const narrow = () => {
+	const wanted = find.value.trim().toLowerCase()
+	for (const line of el("list").children) (line as HTMLElement).hidden = Boolean(wanted) && !line.textContent!.toLowerCase().includes(wanted)
+}
+find.addEventListener("input", narrow)
+
 async function load() {
 	const board = await api<Board>("/api/board")
 	el("where").textContent = `r/${board.subreddit} · ${board.viewer ? `u/${board.viewer}` : "logged out"}`
@@ -38,6 +46,7 @@ async function load() {
 	newest = board.caught[0]
 	el("supporters").textContent = board.supporters.length ? board.supporters.map((name) => `u/${name}`).join(", ") : "Nobody yet."
 	el("support").textContent = board.mine ? "You're a supporter" : "Become a supporter"
+	narrow()
 }
 
 const showMode = (mode: string) => {
@@ -57,7 +66,10 @@ connectRealtime<{ caught?: Caught; bought?: string; wave?: string }>({
 	onDisconnect: () => el("live").classList.remove("on"),
 	onMessage: (message) => {
 		if (message.wave) showToast(`u/${message.wave} waves`)
-		if (message.caught) el("list").prepend(item(message.caught, true))
+		if (message.caught) {
+			el("list").prepend(item(message.caught, true))
+			narrow()
+		}
 		void load()
 	},
 })

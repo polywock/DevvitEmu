@@ -1097,6 +1097,35 @@ export async function startEmulator(options: StartOptions = {}) {
 				from = y
 			}, { capture: true, passive: true })
 		})()
+	// Whether a field that's typed into has focus, and where it is, for the shell to bring a phone's keyboard up over
+	// the page and keep the field in sight above it, where it's asked to.
+	if (window.parent !== window)
+		(function () {
+			var UNTYPED = /^(button|checkbox|color|file|hidden|image|radio|range|reset|submit)$/i
+			var typed = function (element) {
+				if (!element || element.disabled || element.readOnly) return false
+				if (element.isContentEditable || element.tagName === "TEXTAREA") return true
+				return element.tagName === "INPUT" && !UNTYPED.test(element.type)
+			}
+			var was = false
+			var tell = function () {
+				var element = document.activeElement
+				var on = document.hasFocus() && typed(element)
+				if (!on && !was) return
+				was = on
+				var box = on ? element.getBoundingClientRect() : { top: 0, bottom: 0 }
+				parent.postMessage({ type: "devvit-emu-typing", on: on, top: box.top, bottom: box.bottom }, "*")
+			}
+			// Asked a moment later, when focus has finished moving: from one field to the next is still typing.
+			var soon = function () { setTimeout(tell) }
+			addEventListener("focusin", soon, true)
+			addEventListener("focusout", soon, true)
+			addEventListener("blur", soon)
+			// Made shorter by the keyboard, a phone's browser keeps the field being typed into in sight.
+			addEventListener("resize", function () {
+				if (was && typed(document.activeElement)) document.activeElement.scrollIntoView({ block: "nearest" })
+			})
+		})()
 	// The shell names each frame with its context. A page in a tab of its own asks for one every time, as a tab keeps
 	// its name from page to page and whatever is there was meant for another page, run or project.
 	if (window.parent !== window) {
