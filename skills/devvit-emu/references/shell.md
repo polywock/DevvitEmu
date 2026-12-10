@@ -138,10 +138,10 @@ underline says more when the pointer rests on it:
   wide on this phone, 379px on the Android one Reddit's app was watched on.
 - **Keyboard**: a phone's keyboard comes up while a text field in the app's page has focus, in the feed at Mobile
   width and in the expanded view at its Mobile size, and goes when the field loses it. In the feed it covers the foot
-  of the phone's screen, and the feed moves so the field is above it. In the expanded view the page is made shorter by the
-  keyboard's height, 290px of 596px, so it gets a `resize` and the size in the view's bar says so. It's only the shape
-  of a keyboard, to see what the page looks like with one up: it types nothing, and nobody has recorded yet what
-  Reddit's apps do to a page when theirs comes up.
+  of the phone's screen, and the feed moves so the field is above it, as Reddit's app on Android does: the page keeps
+  its size. In the expanded view the page is made shorter by the keyboard's height, 307px of 596px, so it gets a
+  `resize` and the size in the view's bar says so. It's as tall for its width as Gboard is, and only the shape of a
+  keyboard: it types nothing.
 - **Behavior: Web-like, Android-like or iOS-like.** See "What a page keeps" below, where the three are kept,
   fresh and stacked.
 - **Dark mode.**

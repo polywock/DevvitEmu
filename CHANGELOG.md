@@ -9,6 +9,8 @@ additions, a minor for anything a project has to change for.
 
 - **An app's page at Mobile width is in a box, as in Reddit's app on Android**, 16px in from either side with a line
   round it, where it went from edge to edge before. So it's 341px wide on the shell's phone, not 375.
+- **The Keyboard setting's keyboard is as tall as Gboard is**, so the expanded view's page at Mobile is 289px tall
+  with it up, not 306.
 
 ## 0.3.4
 

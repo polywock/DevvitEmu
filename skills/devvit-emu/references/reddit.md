@@ -68,6 +68,12 @@ There's more, with the error each one throws, in [redis.md](redis.md).
   back as it was, knowing nothing of what happened meanwhile unless it looks again on `focus`. Only `localStorage`
   and the server carry over on all three. Try each with **Webview behavior** in the shell's General tab, and see
   "What a page keeps" in [shell.md](shell.md).
+- **A phone's keyboard moves the feed, not the page.** In Reddit's app on Android, a field in a post's page brings
+  up the keyboard over the bottom of the screen, and the feed scrolls so the field is just above it. A page that
+  scrolls is scrolled inside its box too. The page isn't resized, and its `visualViewport` stays whole, so it can't
+  tell the keyboard is there. In the expanded view it's made shorter instead, and gets a `resize`. Not every phone
+  scrolls: on Android's emulator, with Reddit 2026.49.0, the feed stayed put and the field was typed into unseen, so
+  a field is safest high in an inline page, or in the expanded view.
 - **`context.client` says which app a page is in**: `{ name: "ANDROID" | "IOS", version }` in Reddit's apps, and
   `undefined` on its site. It's how a page can tell whether expanding will move it or load another page. The shell
   says so by its **Behavior**.

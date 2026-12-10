@@ -2346,7 +2346,7 @@ img.sub-icon {
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
-	aspect-ratio: 375 / 290;
+	aspect-ratio: 411 / 336;
 	padding: 36px 3px 24px;
 	border-radius: 12px 12px 0 0;
 	background: var(--surface-2);
@@ -2397,7 +2397,7 @@ img.sub-icon {
 	container-type: inline-size;
 }
 .expanded[data-keyboard] .expanded-frame iframe {
-	height: calc(100% - 100cqw * 290 / 375);
+	height: calc(100% - 100cqw * 336 / 411);
 }
 
 /*

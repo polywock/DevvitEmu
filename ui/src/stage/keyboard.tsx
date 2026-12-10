@@ -3,8 +3,8 @@ import { frames } from "@/frames"
 import { cn } from "@/lib/utils"
 import { useShell, type Shell } from "@/store"
 
-/** How tall a phone's keyboard is for how wide, Gboard's and the iPhone's alike, with their row of suggestions. */
-export const TALL = 290 / 375
+/** How tall a phone's keyboard is for how wide: Gboard's, with its row of tools, on a Pixel 7 in Reddit's app. */
+export const TALL = 336 / 411
 
 /** Each row's keys, by how wide each is: 1 is a letter's. */
 const ROWS = [Array<number>(10).fill(1), Array<number>(9).fill(1), [1.5, ...Array<number>(7).fill(1), 1.5], [2.5, 5, 2.5]]
