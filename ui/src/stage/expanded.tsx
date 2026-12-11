@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { closeExpanded, fillExpanded } from "@/frames"
 import { cn } from "@/lib/utils"
 import { saved } from "@/saved"
-import { parseRoute, useShell, type Expanded } from "@/store"
+import { onPhone, parseRoute, useShell, type Expanded } from "@/store"
 import { ExpandedKeyboard, expandedTyping, TALL } from "./keyboard"
 import { Vote } from "./post"
 
@@ -79,7 +79,7 @@ export function ExpandedView({ expanded }: { expanded: Expanded }) {
 	// A Custom size, in pixels. The others are the stylesheet's.
 	const [custom, setCustom] = useState<{ width: number; height: number }>()
 	const [size, setSize] = useState<{ width: number; height: number }>()
-	const phone = s.feed === "mobile"
+	const phone = onPhone(s)
 	const screen = usePhoneScreen(phone)
 	const shown = phone ? "phone" : device
 	// What the page has to work with. On the phone the keyboard is beside the page and its box is already smaller; in

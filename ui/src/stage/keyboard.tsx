@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react"
 import { frames } from "@/frames"
 import { cn } from "@/lib/utils"
-import { useShell, type Shell } from "@/store"
+import { onPhone, useShell, type Shell } from "@/store"
 
 /** How tall a phone's keyboard is for how wide: Gboard's, with its row of tools, on a Pixel 7 in Reddit's app. */
 export const TALL = 336 / 411
@@ -62,7 +62,7 @@ const screenBottom = (stage: HTMLElement) => stage.getBoundingClientRect().top +
  */
 export function FeedKeyboard({ stage }: { stage: HTMLElement | null }) {
 	const s = useShell()
-	const frame = s.feed === "mobile" && !s.expanded ? typingIn(s, "inline") : undefined
+	const frame = onPhone(s) && !s.expanded ? typingIn(s, "inline") : undefined
 	const [place, setPlace] = useState<{ left: number; width: number; bottom: number }>()
 	useLayoutEffect(() => {
 		if (!frame || !stage) return
@@ -109,7 +109,8 @@ export function FeedKeyboard({ stage }: { stage: HTMLElement | null }) {
 export function useFieldBroughtIntoSight(stage: HTMLElement | null) {
 	const s = useShell()
 	const last = useRef<HTMLIFrameElement>(undefined)
-	const where = `${s.views.at(-1)?.key}:${Boolean(s.expanded)}:${s.feed}`
+	const phone = onPhone(s)
+	const where = `${s.views.at(-1)?.key}:${Boolean(s.expanded)}:${phone}`
 	const was = useRef(where)
 	if (was.current !== where) {
 		was.current = where
@@ -117,7 +118,7 @@ export function useFieldBroughtIntoSight(stage: HTMLElement | null) {
 	}
 	const typing = s.typing
 	useLayoutEffect(() => {
-		if (!typing || !stage || s.feed !== "mobile" || s.expanded || typing.frame === last.current) return
+		if (!typing || !stage || !phone || s.expanded || typing.frame === last.current) return
 		last.current = typing.frame
 		if (frames.get(typing.frame)?.mode !== "inline") return
 		const box = typing.frame.parentElement!.getBoundingClientRect()
@@ -125,5 +126,5 @@ export function useFieldBroughtIntoSight(stage: HTMLElement | null) {
 		const top = stage.getBoundingClientRect().top + stage.clientTop
 		const by = at + typing.top - top
 		if (by <= -1) stage.scrollBy({ top: by, behavior: "smooth" })
-	}, [typing, stage, s.feed, s.expanded])
+	}, [typing, stage, phone, s.expanded])
 }

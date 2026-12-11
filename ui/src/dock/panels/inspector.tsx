@@ -111,15 +111,22 @@ export function Inspector({ errors, show }: PanelProps) {
 				/>
 			</Row>
 
-			<Row label="Device">
-				<Menu
-					trigger={
-						<ValueButton id="feed" aria-label={`Device: ${FEEDS[s.feed]}`} data-value={s.feed}>
-							{FEEDS[s.feed]}
-						</ValueButton>
-					}
-					entries={() => (Object.keys(FEEDS) as Shell["feed"][]).map((feed) => ({ label: FEEDS[feed], chosen: feed === s.feed, run: () => setFeed(feed), data: { value: feed } }))}
-				/>
+			{/* A window as narrow as a phone's is the phone, and there's nothing to choose until it's wider. */}
+			<Row label="Device" tip={s.phoneWindow ? "The window is as narrow as a phone's screen, so it's the phone. Widen it to choose." : undefined}>
+				{s.phoneWindow ? (
+					<span id="feed" data-value="mobile" className="pr-2 text-sm text-(--muted)">
+						{FEEDS.mobile}
+					</span>
+				) : (
+					<Menu
+						trigger={
+							<ValueButton id="feed" aria-label={`Device: ${FEEDS[s.feed]}`} data-value={s.feed}>
+								{FEEDS[s.feed]}
+							</ValueButton>
+						}
+						entries={() => (Object.keys(FEEDS) as Shell["feed"][]).map((feed) => ({ label: FEEDS[feed], chosen: feed === s.feed, run: () => setFeed(feed), data: { value: feed } }))}
+					/>
+				)}
 			</Row>
 
 			{/* A phone's keyboard, over a page with a field being typed into, to see what the page makes of it. */}

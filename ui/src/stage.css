@@ -1244,6 +1244,21 @@ img.sub-icon {
 	box-shadow: 0 0 0 1px rgb(128 128 128 / 0.3), var(--shadow);
 	scrollbar-width: none;
 }
+/* Where the window is itself as narrow as a phone's screen, as with Chrome's device toolbar, it's the phone: the
+   stage is the whole of it, with no body around it, and the feed is as wide as the window (index.css). */
+@media (max-width: 500px) {
+	#stage.is-phone {
+		flex: 1 1 auto;
+		width: auto;
+		max-width: none;
+		height: auto;
+		max-height: none;
+		margin: 0;
+		border: 0;
+		border-radius: 0;
+		box-shadow: none;
+	}
+}
 #stage[data-base] .sidebar-title {
 	color: var(--sub-strong);
 }
@@ -2243,9 +2258,11 @@ img.sub-icon {
 	grid-template: 1fr / 1fr;
 }
 /* At Mobile width, the phone's screen: Reddit's bar to close it, the page, and the post's bar, from top to bottom,
-   with the page taking what's left. The scrim is put where the screen is, and rounded as it is. */
+   with the page taking what's left. The scrim is put where the screen is, and rounded as it is. It's under the dock
+   where that's a sheet over a phone's window, and under the button that opens it. */
 .scrim.is-phone {
 	position: fixed;
+	z-index: 30;
 	inset: auto;
 	display: flex;
 	place-items: stretch;
@@ -2421,6 +2438,15 @@ img.sub-icon {
 	position: fixed;
 	z-index: 20;
 	border-radius: 12px 12px 38px 38px;
+}
+/* A window that's a phone's screen has corners of its own. */
+@media (max-width: 500px) {
+	.scrim.is-phone {
+		border-radius: 0;
+	}
+	.keyboard.is-feed {
+		border-radius: 12px 12px 0 0;
+	}
 }
 /* In the expanded view it's at the foot of the page's place, and the page is made shorter by it. */
 .keyboard.is-expanded {

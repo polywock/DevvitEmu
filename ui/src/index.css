@@ -66,6 +66,12 @@
 	--radius: 0.625rem;
 	color-scheme: dark;
 }
+/* A window as narrow as a phone's screen is the phone, and Reddit's app lays its feed out as wide as the screen. */
+@media (max-width: 500px) {
+	:root {
+		--feed-width-mobile: 100%;
+	}
+}
 :root[data-theme="light"] {
 	--bg: #ffffff;
 	--surface: #f6f8f9;

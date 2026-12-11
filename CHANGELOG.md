@@ -3,6 +3,16 @@
 What changed in each release, newest first. Versions before 1.0 follow the README's rule: a patch for fixes and
 additions, a minor for anything a project has to change for.
 
+## Unreleased
+
+### Added
+
+- **A window as narrow as a phone's screen is the phone**, 500px wide or less, as Chrome's device toolbar makes one:
+  the feed is as wide as the window, with no phone's body around it, and the expanded view is the whole window. The
+  tools are a sheet over the window's foot, brought up by a button in the corner, so the phone stays its size. Device
+  says Phone then, with nothing to choose, and is what it was again when the window's widened. In the device toolbar
+  an app's page gets touch, a coarse pointer and a phone's user agent, which the shell's own phone can't give it.
+
 ## 0.3.6
 
 ### Fixed

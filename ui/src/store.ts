@@ -71,7 +71,13 @@ export interface Shell {
 	expanded?: Expanded
 	dialog?: DialogState
 	theme: "dark" | "light"
+	/** The Device chosen in General: Reddit's site, or a phone beside the dock. */
 	feed: "desktop" | "mobile"
+	/**
+	 * Whether the window is as narrow as a phone's screen, as with Chrome's device toolbar on a phone. Then the window
+	 * is the phone, whatever Device says: `onPhone`.
+	 */
+	phoneWindow: boolean
 	/** How the feed is ordered, as Reddit's sort row picks. */
 	sort: Sort
 	way: Way
@@ -87,6 +93,9 @@ export interface Shell {
 	 */
 	kept: { redis: number; blob: number; wiki: number; media: number }
 }
+
+/** A window this narrow is a phone's screen: no phone held upright is wider, and a computer's window is seldom as narrow. */
+export const PHONE_WINDOW = "(max-width: 500px)"
 
 const OPENED_AS: OpenedAs[] = ["mobile", "desktop", "fullscreen", "isolated"]
 const MOD_PAGES: ModPage[] = ["queue", "modmail", "banned", "moderators", "log", "rules", "removalreasons", "settings", "postflair", "userflair", "wiki"]
@@ -131,6 +140,7 @@ let shell: Shell = {
 	views: [{ key: 0, route: parseRoute() }],
 	theme: saved.get("theme", "dark") === "light" ? "light" : "dark",
 	feed: saved.get("feed", "desktop") === "mobile" ? "mobile" : "desktop",
+	phoneWindow: matchMedia(PHONE_WINDOW).matches,
 	sort: (["best", "hot", "new", "top"] as const).find((one) => one === saved.get("sort", "new")) ?? "new",
 	way: way === "fresh" || way === "stacked" ? way : "kept",
 	keyboard: saved.get("keyboard", "") === "on",
@@ -158,6 +168,8 @@ export function viewerId(s: Shell = shell): string {
 	const named = s.data?.users.find((user) => user.id === s.viewer || user.name.toLowerCase() === s.viewer.replace(/^u\//i, "").toLowerCase())
 	return named?.id ?? s.data?.users[0]?.id ?? "none"
 }
+/** Whether Reddit is shown as on a phone: chosen in General, or because the window is one. */
+export const onPhone = (s: Shell = shell): boolean => s.phoneWindow || s.feed === "mobile"
 export const viewerUser = (s: Shell = shell): User | undefined => s.data?.users.find((user) => user.id === viewerId(s))
 /** The posts this viewer can see. What's been removed is still there for a moderator, as it is on Reddit. */
 export const visiblePosts = (s: Shell = shell): Post[] => (s.data?.posts ?? []).filter((post) => !post.removed || viewerUser(s)?.moderator)

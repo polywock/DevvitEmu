@@ -6,7 +6,7 @@ import { openExpanded } from "@/frames"
 import { Menu } from "@/overlay/menu"
 import { subredditTones } from "@/lib/tone"
 import { cn } from "@/lib/utils"
-import { columnKey, isAbout, loaded, seeding, sorted, topRoute, useShell, visiblePosts, type Expanded, type Shell, type Sort, type View } from "@/store"
+import { columnKey, isAbout, loaded, onPhone, seeding, sorted, topRoute, useShell, visiblePosts, type Expanded, type Shell, type Sort, type View } from "@/store"
 import type { Post, Shared } from "@/types"
 import { Comments } from "./comments"
 import { FeedKeyboard, useFieldBroughtIntoSight } from "./keyboard"
@@ -188,10 +188,11 @@ export function Stage() {
 		<>
 			{/* What scrolls. The feed is a column in the middle of it, as wide as Reddit shows one, with the sidebar
 			    beside it where there's room for both. At Mobile width it's a phone's screen instead, as wide and as tall
-			    as one, in the middle of what's left. It's the same element either way, so that no page in it is loaded
-			    again. */}
-			<main className={cn("min-h-0 min-w-0 overflow-auto [container-type:inline-size]", s.feed === "mobile" ? "is-phone pb-6" : "flex-1 px-4 pt-3 pb-20")} id="stage" ref={setStage} {...tonesOf(s)}>
-				<div className={cn("page", s.feed === "mobile" && "is-mobile", route.name === "mod" && "is-wide")}>
+			    as one, in the middle of what's left, and in a window as narrow as a phone's, the whole window. It's the
+			    same element every way, so that no page in it is loaded again. There, the foot has room for the button
+			    that brings up the tools, for the end of the feed to scroll clear of it. */}
+			<main className={cn("min-h-0 min-w-0 overflow-auto [container-type:inline-size]", onPhone(s) ? "is-phone pb-6 max-[500px]:pb-16" : "flex-1 px-4 pt-3 pb-20")} id="stage" ref={setStage} {...tonesOf(s)}>
+				<div className={cn("page", onPhone(s) && "is-mobile", route.name === "mod" && "is-wide")}>
 					{/* Each part keeps its place among its siblings, there or not, so that the column is never made again. */}
 					{known && (route.name === "feed" || route.name === "about") && <SubredditHeader s={s} />}
 					<div className="page-body">
@@ -209,7 +210,7 @@ export function Stage() {
 								))
 							)}
 						</div>
-						{known && s.feed !== "mobile" && (route.name === "feed" || route.name === "post" || route.name === "submit") && <Sidebar s={s} />}
+						{known && !onPhone(s) && (route.name === "feed" || route.name === "post" || route.name === "submit") && <Sidebar s={s} />}
 					</div>
 				</div>
 			</main>

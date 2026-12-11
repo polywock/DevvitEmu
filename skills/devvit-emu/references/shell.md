@@ -80,7 +80,8 @@ the tools for looking into it docked beside.
   Reddit's site, which doesn't go larger on a big screen. Custom adds handles to drag the page to any other size. The
   bar shows the size the page has. On the phone it's the phone's whole screen instead, as in Reddit's app on
   Android: a bar to close it above the page, the post's vote and comments under it, and the page between, with
-  nothing to pick. The tools beside the phone can still be used.
+  nothing to pick, and in a window as narrow as a phone's, the whole window. The tools beside the phone can still be
+  used.
 - **What's written is drawn as Reddit draws it.** Markdown is read as Reddit reads it (a line's end is only a space),
   with tables, small print (`^(…)`) and spoilers. A comment written with `RichTextBuilder` is drawn from that, with
   any picture or video the app uploaded in it.
@@ -115,7 +116,10 @@ the tools for looking into it docked beside.
 
 **Devvit Emu**, a pane of tabs on the left of the feed, drawn as Reddit would draw it, in Reddit's own colours, whatever the subreddit's are.
 A bar between it and the feed drags it wider or narrower, and in a narrow window it goes under the feed. The sidebar
-button beside its name hides it, and over the feed's corner, shows it again as it was. Each is remembered.
+button beside its name hides it, and over the feed's corner, shows it again as it was. Each is remembered. In a
+window as narrow as a phone's, it's a sheet over the foot of the window, which leaves the phone its size: a button in
+the bottom corner brings it up, over the expanded view too, the button beside its name puts it away, and it starts
+put away.
 
 **General** is always the first tab, laid out as Reddit's settings are, a row for each thing that's chosen. A label with a dotted
 underline says more when the pointer rests on it:
@@ -137,7 +141,11 @@ underline says more when the pointer rests on it:
 - **Device**: Desktop, Reddit's site, with its 756px column, which leaves an app's post 724px wide, as Reddit's are, or
   Phone, a phone's screen, 375px wide and 812px tall, or as tall as the window has room for, in a phone's body,
   where an app's page is in a box with a line round it, 16px in from either side, as in Reddit's app on Android: 341px
-  wide on this phone, 379px on the Android one Reddit's app was watched on.
+  wide on this phone, 379px on the Android one Reddit's app was watched on. A window 500px wide or narrower, as
+  Chrome's device toolbar makes one, is the phone itself: the feed is as wide as the window, with no body around it,
+  and Device says Phone with nothing to choose until the window's wider, when it's what it was. That's the way to
+  try an app's page with touch: in the device toolbar the page gets a phone's touch, its pointer and its user agent,
+  which the shell's own phone, worked with a mouse, can't give it.
 - **Keyboard**: a phone's keyboard comes up while a text field in the app's page has focus, on the phone, in the feed
   and in the expanded view, and in the expanded window at Mobile size, and goes when the field loses it. In the feed
   it covers the foot of the phone's screen and the post's box stays where it is, as in Reddit's app on Android's

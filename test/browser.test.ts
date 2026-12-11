@@ -1180,6 +1180,73 @@ test("with the keyboard on, a field being typed into brings one up, over the fee
 	}
 })
 
+test("a window as narrow as a phone's is the phone, with the tools in a sheet over its foot", { skip }, async () => {
+	// As Chrome's device toolbar makes one: a Pixel 7's screen, touched, in a window of its own with nothing remembered.
+	const phone = await browser!.newPage({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true })
+	phone.on("pageerror", (error) => problems.push(String(error)))
+	try {
+		await phone.goto(`${emulator.url}/?post=counter`)
+		const inPost = phone.frameLocator('.post iframe[title="Post"]')
+		await sees(inPost.locator("#mode"), "inline")
+		// A mark on the page, which a page loaded again wouldn't have: nothing here loads it again.
+		const kept = () => inPost.locator("body").evaluate((body) => (body.ownerDocument.defaultView as any).kept === true)
+		await inPost.locator("body").evaluate((body) => ((body.ownerDocument.defaultView as any).kept = true))
+
+		// The stage is the whole window, with no phone's body around it, and the feed is as wide as the window.
+		const stage = phone.locator("#stage")
+		const screen = () => stage.evaluate((stage) => [stage.getBoundingClientRect().x, stage.getBoundingClientRect().y, stage.clientWidth, stage.clientHeight].map(Math.round))
+		assert.deepEqual(await screen(), [0, 0, 412, 915])
+		assert.equal(Math.round((await phone.locator("#column").boundingBox())!.width), 412)
+		// The tools start put away, with a button in the corner that brings them up over the foot of the window, and
+		// the stage under them stays the phone's size.
+		assert.equal(await phone.locator("#dock").isVisible(), false)
+		await phone.getByRole("button", { name: "Show the tools" }).tap()
+		const dock = (await phone.locator("#dock").boundingBox())!
+		assert.deepEqual([dock.x, dock.width, dock.y + dock.height].map(Math.round), [0, 412, 915])
+		assert.deepEqual(await screen(), [0, 0, 412, 915])
+		// Device is the phone, with nothing to choose.
+		await general(phone)
+		assert.equal(await phone.locator("#feed").innerText(), "Phone")
+		assert.equal(await phone.locator("#feed").evaluate((element) => element.tagName), "SPAN")
+		await phone.getByRole("button", { name: "Hide the tools" }).tap()
+		await phone.locator("#dock").waitFor({ state: "hidden" })
+
+		// Expanded, the page has the whole window, as in Reddit's app, and the tools still come up over it.
+		await inPost.locator("#expand").tap()
+		await sees(phone.frameLocator(".expanded iframe").locator("#mode"), "expanded")
+		const covers = (await phone.locator('.scrim:has(.expanded[data-device="phone"])').boundingBox())!
+		assert.deepEqual([covers.x, covers.y, covers.width, covers.height].map(Math.round), [0, 0, 412, 915])
+		await phone.getByRole("button", { name: "Show the tools" }).tap()
+		const over = await phone.locator("#dock").evaluate((dock) => {
+			const box = dock.getBoundingClientRect()
+			return dock.contains(dock.ownerDocument.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+		})
+		assert.ok(over, "the expanded view is over the tools")
+		await phone.getByRole("button", { name: "Hide the tools" }).tap()
+		await phone.locator(".expanded").getByRole("button", { name: "Close" }).tap()
+		await gone(phone.locator(".expanded"))
+		assert.ok(await kept(), "the page was loaded again")
+
+		// Widened to a computer's window, it's Reddit's site again, as Device says, with the dock beside it, and the
+		// same page.
+		await phone.setViewportSize({ width: 1280, height: 900 })
+		await phone.locator("#dock").waitFor()
+		await settles(async () => assert.equal(await phone.locator("#feed").getAttribute("data-value"), "desktop"))
+		assert.equal(await stage.evaluate((stage) => stage.classList.contains("is-phone")), false)
+		assert.ok((await phone.locator("#dock").boundingBox())!.x < (await stage.boundingBox())!.x)
+		assert.ok(await kept(), "the page was loaded again")
+		// Expanded in a window there, and narrowed to a phone's again, the view closes, as for a change of Device.
+		await inPost.locator("#expand").click()
+		await phone.locator('.expanded[data-device]:not([data-device="phone"])').waitFor({ timeout: 8000 })
+		await phone.setViewportSize({ width: 412, height: 915 })
+		await gone(phone.locator(".expanded"))
+		assert.deepEqual(await screen(), [0, 0, 412, 915])
+		assert.ok(await kept(), "the page was loaded again")
+	} finally {
+		await phone.close()
+	}
+})
+
 test("the shell is drawn at the sizes it was designed at", { skip }, async () => {
 	// In a window of its own, with nothing remembered: no dock dragged wider, no tab left open.
 	const fresh = await browser!.newPage({ viewport: { width: 1280, height: 900 } })
