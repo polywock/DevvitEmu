@@ -1057,6 +1057,20 @@ export async function startEmulator(options = {}) {
 				from = y
 			}, { capture: true, passive: true })
 		})()
+	// The page's name is the context it loads with, and says the view it was loaded in. A page kept when it's expanded
+	// is told its view has changed and keeps that in its name, so that loaded again where it is, as the dev server
+	// does after a change, it starts in the view it's in. The shell can't rename it: a frame renamed from outside
+	// keeps the name it had inside.
+	if (window.parent !== window)
+		addEventListener("message", function (event) {
+			var said = event.source === parent && event.data && event.data.type === "devvit-message" && event.data.data
+			if (!said || !said.immersiveModeEvent) return
+			try {
+				var context = JSON.parse(window.name)
+				context.viewMode = said.immersiveModeEvent.immersiveMode
+				window.name = JSON.stringify(context)
+			} catch (e) {}
+		})
 	// Whether a field that's typed into has focus, and where it is, for the shell to bring a phone's keyboard up over
 	// the page and keep the field in sight above it, where it's asked to.
 	if (window.parent !== window)
