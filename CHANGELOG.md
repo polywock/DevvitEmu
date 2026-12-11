@@ -13,6 +13,12 @@ additions, a minor for anything a project has to change for.
   says Phone then, with nothing to choose, and is what it was again when the window's widened. In the device toolbar
   an app's page gets touch, a coarse pointer and a phone's user agent, which the shell's own phone can't give it.
 
+### Fixed
+
+- **A page kept in the expanded view stays expanded when it's loaded again**, as the dev server does after a change
+  to something it can't swap in place, a JSON file say. It was loaded as the post's inline page, so
+  `getWebViewMode()` said `inline` in the expanded view.
+
 ## 0.3.6
 
 ### Fixed

@@ -215,6 +215,21 @@ test("expanded mode opens at Reddit's size, and closes from either side", { skip
 	await page.waitForTimeout(500)
 	assert.equal(await showing!.evaluate((frame) => frame.isConnected), true, "the page that was showing was loaded again")
 	assert.equal(await inline().locator("#now").innerText(), now)
+
+	// A kept page that loads again where it is, as a dev server has it do after a change, starts in the view it's
+	// in, and the next one it's moved to is the one it loads in after that.
+	await inline().locator("#expand-plain").click()
+	await sees(expanded().locator("#mode"), "expanded")
+	await expanded().locator("body").evaluate((body) => body.ownerDocument.defaultView!.location.reload())
+	await empty(expanded().locator("#now"))
+	await page.waitForTimeout(2000)
+	await sees(expanded().locator("#mode"), "expanded")
+	await expanded().locator("#collapse").click()
+	await gone(page.locator(".expanded"))
+	await sees(inline().locator("#mode"), "inline")
+	await inline().locator("body").evaluate((body) => body.ownerDocument.defaultView!.location.reload())
+	await empty(inline().locator("#now"))
+	await sees(inline().locator("#mode"), "inline")
 })
 
 test("with pages fresh, as on Android, every move loads the page again, with an empty sessionStorage", { skip }, async () => {
