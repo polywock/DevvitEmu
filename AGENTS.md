@@ -192,6 +192,8 @@ The tests run small apps in [test/fixtures](test/fixtures) on the real `@devvit/
 - `probe-setup.test.ts` runs it on a subreddit it may change, for the suites about settings, widgets and modmail.
 - `shell.test.ts` holds `shell/` to what `ui/` builds to.
 - `playground.test.ts` starts the playground, and holds it to seeding cleanly and filling every panel.
+- `side-by-side.test.ts` starts three emulators at the same moment on the first fixture, a process each, as a
+  project's test files start theirs, and holds each to ports and a Vite cache of its own.
 - `snapshot.test.ts` saves a snapshot from an emulator, takes it up with `--from` and from a test platform, and takes
   up every format's file in `test/fixtures/snapshots`.
 

@@ -12,6 +12,15 @@ additions, a minor for anything a project has to change for.
   `OPENAI_API_KEY` and the like says `env: true` to read them as before, or gives the value in `settings`. The
   emulator still reads them.
 
+### Fixed
+
+- **Emulators started at the same moment on one project each start**, as a project's flows files start theirs, a
+  process each. Two that found the same ports free could both take them, and one stopped with `EADDRINUSE`: now it
+  takes the next free pair. And two started without a port shared one Vite cache, so each made the other's prepared
+  dependencies out of date and its page answered 504. Each running emulator now holds a cache of its own in
+  `node_modules/.vite`, `devvit-emu`, `devvit-emu-2` and on, and the next to run takes it up again. The caches named
+  after a port, `devvit-emu-5300` and the like, are no longer used and can be deleted.
+
 ### Added
 
 - **The test platform says when the project's Devvit isn't one devvit-emu is tested with**, as the emulator does when

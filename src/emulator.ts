@@ -126,6 +126,78 @@ async function freePortPair(wanted: number): Promise<number> {
 	throw new Error(`No free pair of ports from ${wanted}`)
 }
 
+/** Whether a process is running, which a process can ask of any other. */
+function running(pid: number): boolean {
+	try {
+		process.kill(pid, 0)
+		return true
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code === "EPERM"
+	}
+}
+
+/**
+ * Where Vite keeps what it prepares of the project's dependencies, for this emulator alone while it runs. Two at once
+ * on one project, as a project's tests start them, would each make the other's prepared dependencies out of date, and
+ * its page answer 504. So each running emulator holds one with a lock file naming its process, the first that's free,
+ * and the next to run takes it up again, prepared. A lock whose process has gone was left by one that was killed.
+ */
+export function ownViteCache(root: string): { dir: string; release: () => void } {
+	const kept = path.join(root, "node_modules", ".vite")
+	fs.mkdirSync(kept, { recursive: true })
+	const mine = String(process.pid)
+	for (let n = 1; n <= 100; n++) {
+		const dir = path.join(kept, n === 1 ? "devvit-emu" : `devvit-emu-${n}`)
+		const lock = `${dir}.lock`
+		try {
+			fs.writeFileSync(lock, mine, { flag: "wx" })
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error
+			let holder: string
+			try {
+				holder = fs.readFileSync(lock, "utf8")
+			} catch {
+				// Let go of in the moment since.
+				n--
+				continue
+			}
+			// Empty in the moment between its holder making it and writing in it.
+			if (!holder || running(Number(holder))) continue
+			// Left by an emulator that's gone. Two finding it at once each move it aside to look at it, and only one
+			// can, and what it moved is put back if it wasn't what was gone after all.
+			const aside = `${lock}.${mine}`
+			try {
+				fs.renameSync(lock, aside)
+			} catch {
+				n--
+				continue
+			}
+			const moved = fs.readFileSync(aside, "utf8")
+			if (moved !== holder) {
+				try {
+					fs.linkSync(aside, lock)
+				} catch {
+					// Taken in the moment since, so it's held.
+				}
+			}
+			fs.rmSync(aside, { force: true })
+			n--
+			continue
+		}
+		const release = () => {
+			try {
+				if (fs.readFileSync(lock, "utf8") === mine) fs.rmSync(lock)
+			} catch {
+				// Already gone.
+			}
+			process.off("exit", release)
+		}
+		process.once("exit", release)
+		return { dir, release }
+	}
+	throw new Error(`Every Vite cache from 1 to 100 in ${kept} is held by an emulator that's running.`)
+}
+
 export async function startEmulator(options: StartOptions = {}) {
 	const root = path.resolve(options.root ?? process.cwd())
 	const devvitJsonPath = options.devvitJson ? path.resolve(options.devvitJson) : path.join(root, "devvit.json")
@@ -1258,16 +1330,15 @@ export async function startEmulator(options: StartOptions = {}) {
 		},
 	}
 
+	// Vite's cache, unless the project's Vite config names one.
+	const cache = userConfig.cacheDir ? undefined : ownViteCache(root)
 	const viteServer = await vite.createServer({
 		...userConfig,
 		configFile: false,
 		root: clientRoot,
 		publicDir: userConfig.publicDir ?? publicDir ?? false,
 		envDir: userConfig.envDir ?? root,
-		// Each emulator's own, by the port it was asked for, where Vite keeps it: two at once on one project, as
-		// tests run them, would otherwise each make the other's prepared dependencies out of date, and its page answer
-		// 504. The port it's given is only known once Vite is running.
-		cacheDir: userConfig.cacheDir ?? path.join(root, "node_modules", ".vite", `devvit-emu-${options.port ?? "default"}`),
+		cacheDir: userConfig.cacheDir ?? cache!.dir,
 		mode: "development",
 		appType: "mpa",
 		// Vite marks what it and its plugins write into a page with this, so the page's policy lets those through.
@@ -1288,6 +1359,9 @@ export async function startEmulator(options: StartOptions = {}) {
 			// Only the emulator's own pages may read what this server answers.
 			cors: { origin: (origin: string | undefined, allow: (error: Error | null, allowed: boolean) => void) => allow(null, ownOrigin(origin, [shellPort, webviewPort])) },
 		},
+	}).catch((error: unknown) => {
+		cache?.release()
+		throw error
 	})
 	const ssr = viteServer.environments?.ssr
 	const runner = vite.createServerModuleRunner && ssr ? vite.createServerModuleRunner(ssr, { hmr: false }) : undefined
@@ -1693,6 +1767,7 @@ export async function startEmulator(options: StartOptions = {}) {
 		await loadConfig()
 	} catch (error) {
 		await viteServer.close()
+		cache?.release()
 		throw new Error(`Couldn't load ${path.relative(root, configFile ?? "")}:\n${describe(error)}`)
 	}
 	reddit.runs.quiet = options.quiet ?? config.quiet ?? false
@@ -1704,19 +1779,32 @@ export async function startEmulator(options: StartOptions = {}) {
 		for (const one of named) install(one)
 		for (const [name, one] of worldsElsewhere(config.elsewhere, (name) => installations.has(name.toLowerCase()), appName, reddit)) elsewhere.set(name, { world: one } as Installation)
 
-		shellPort = await freePortPair(options.port ?? config.port ?? 5300)
-		webviewPort = shellPort + 1
-		// A port taken in the moment since it was found free is a start that failed, and not an error nobody hears of.
 		const listening = (server: http.Server, port: number) => new Promise<void>((resolve, reject) => server.once("error", reject).listen(port, "127.0.0.1", resolve))
 		await listening(internalServer, 0)
 		internalPort = (internalServer.address() as net.AddressInfo).port
-		await listening(shell.server, shellPort)
-		await viteServer.listen(webviewPort)
+		// A pair found free can be taken in the moment before it's listened on, by another emulator starting beside
+		// this one, as a project's test files start theirs. Then it's the next free pair, as it would have been.
+		let from = options.port ?? config.port ?? 5300
+		for (let tries = 1; ; tries++) {
+			shellPort = await freePortPair(from)
+			webviewPort = shellPort + 1
+			try {
+				await listening(shell.server, shellPort)
+				await viteServer.listen(webviewPort)
+				break
+			} catch (error) {
+				if (shell.server.listening) await new Promise((resolve) => shell.server.close(resolve))
+				const taken = (error as NodeJS.ErrnoException).code === "EADDRINUSE" || !(await portIsFree(webviewPort))
+				if (!taken || tries === 20) throw error
+				from = shellPort + 2
+			}
+		}
 	} catch (error) {
 		// What was opened on the way is closed, so whoever started it is told and isn't left waiting on a watcher.
 		shell.close()
 		internalServer.close()
 		await viteServer.close()
+		cache?.release()
 		throw error
 	}
 
@@ -1808,6 +1896,7 @@ export async function startEmulator(options: StartOptions = {}) {
 			shell.close()
 			internalServer.close()
 			await viteServer.close()
+			cache?.release()
 		},
 	}
 }

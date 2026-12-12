@@ -130,9 +130,9 @@ export default defineConfig({
 
 One config, so the project's `npm test` (`vitest run`) runs both, and `vitest run --project unit` or
 `--project flows` one. In a flows file, start the emulator at the top with
-`await startEmulator({ open: false, quiet: true, port: 5410 })`, close it in `afterAll`, and let the tests run in
-order, each from where the last left Reddit. Flows files run side by side, a process each, so give each a port of its
-own, ten apart: two left to find a free pair at the same moment can both take the same one.
+`await startEmulator({ open: false, quiet: true })`, close it in `afterAll`, and let the tests run in order, each
+from where the last left Reddit. Flows files run side by side, a process each, and each emulator finds ports of its
+own, and a Vite cache of its own in `node_modules/.vite`, so none needs a port given.
 
 Type-check what's written for the emulator as the app's code is: put `devvit-emu.config.ts`, `devvit-emu.base.ts`,
 the seed's files and the test folders (`emu/`, `tests/`) in a tsconfig the project's check reads. Left out, a seed
