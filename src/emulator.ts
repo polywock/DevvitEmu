@@ -45,6 +45,9 @@ import { createShell, type Phase } from "./shell.ts"
 import { readSnapshot, takeUp, withoutSecrets, writeSnapshot } from "./snapshot.ts"
 import { newReddit, redditState, resetReddit, STYLES_HOST, World, type Comment, type Post, type Product, type SubredditType, type User } from "./world.ts"
 import { REDDIT_LATENCY, serviceLatency, waitFor, type Latency } from "./latency.ts"
+import { warnIfUntested } from "./tested.ts"
+
+export { devvitTested, TESTED_DEVVIT } from "./tested.ts"
 
 export type StartOptions = {
 	/** The Devvit project. Defaults to the current directory. */
@@ -102,21 +105,6 @@ const pagePolicy = (nonce: string): string =>
 	].join("; ")
 /** What each part of that policy is about, for saying what a page asked for. */
 const PAGE_KINDS: Record<string, string> = { connect: "data (fetch, XHR or a socket)", img: "an image", media: "audio or video", font: "a font", style: "a stylesheet", script: "a script", frame: "a frame", worker: "a worker", object: "a plug-in", form: "somewhere to send a form" }
-/**
- * The Devvit releases the emulator's own tests pass on: from the first, through every release of the last minor.
- * The emulator stands in for parts of Devvit that aren't public and change between releases, so outside this range
- * it may work or may not, and says so when it starts. `from` is also the floor of the `@devvit/web` peer dependency
- * in package.json, which is what stops an install on anything older. Raise the two together.
- */
-export const TESTED_DEVVIT = { from: "0.14.0", through: "0.15" }
-
-/** Whether a Devvit version is one the emulator is tested with. Pre-releases count as the release they lead to. */
-export function devvitTested(version: string): boolean {
-	const parts = (text: string) => text.split("-")[0]!.split(".").map(Number)
-	const compare = (a: number[], b: number[]) => a.map((part, index) => part - (b[index] ?? 0)).find((difference) => difference !== 0) ?? 0
-	const through = parts(TESTED_DEVVIT.through)
-	return compare(parts(version), parts(TESTED_DEVVIT.from)) >= 0 && compare(parts(version).slice(0, through.length), through) <= 0
-}
 async function portIsFree(port: number): Promise<boolean> {
 	for (const host of ["127.0.0.1", "::1"]) {
 		const free = await new Promise<boolean>((resolve) => {
@@ -167,11 +155,7 @@ export async function startEmulator(options: StartOptions = {}) {
 	} catch {
 		throw new Error(`Couldn't find @devvit/web in ${root}. Install the project's dependencies first (npm install).`)
 	}
-	if (!devvitTested(devvitVersion)) {
-		complain(
-			`This project has Devvit ${devvitVersion}. devvit-emu is tested with ${TESTED_DEVVIT.from} through ${TESTED_DEVVIT.through}.x, so some of it may not work here. If something doesn't, check for a newer devvit-emu.`,
-		)
-	}
+	warnIfUntested(devvitVersion)
 	// A project that builds with something else has no Vite of its own, and gets the emulator's.
 	const vite = await importFromProject("vite").catch(() => import("vite"))
 
@@ -828,6 +812,7 @@ export async function startEmulator(options: StartOptions = {}) {
 					subreddit: [...subredditSettings],
 					// The emulator config's, then this subreddit's own there, then what's been saved from the shell's form.
 					configured: () => ({ ...config.settings, ...installation.settings, ...Object.fromEntries(savedForTheApp), ...Object.fromEntries(installation.saved) }),
+					env: true,
 				},
 				runTask: (name, data, job) => here.run(installation, () => runTask(name, data, job)),
 				experiments: experimentsNow,

@@ -3,6 +3,27 @@
 What changed in each release, newest first. Versions before 1.0 follow the README's rule: a patch for fixes and
 additions, a minor for anything a project has to change for.
 
+## Unreleased
+
+### Changed
+
+- **The test platform no longer reads settings from the environment.** A setting a test doesn't give is unset, and
+  the SDK gives its default, so what a test finds doesn't hang on the shell it's run from. A test that leaned on
+  `OPENAI_API_KEY` and the like says `env: true` to read them as before, or gives the value in `settings`. The
+  emulator still reads them.
+
+### Added
+
+- **The test platform says when the project's Devvit isn't one devvit-emu is tested with**, as the emulator does when
+  it starts: once a process, however many platforms start on it.
+- **`advance` says why it can't move the clock under Vitest's fake timers**, which put a `Date` of their own in
+  place of the emulator's. It stepped a clock that didn't move a hundred thousand times, and then said something
+  might be scheduling itself.
+- **The test platform's guide says how to go on from a post the code under test made** (`platform.posts()`, then
+  `as(user, post)`), how `sites` answers a site in tests, how to move the clock, when the SDK needs importing late,
+  and what the app's own account is called. The skill's guide has the short of it, and says to run the flows with
+  `npm test` and to type-check the emulator's files.
+
 ## 0.3.7
 
 ### Added

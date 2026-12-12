@@ -112,7 +112,8 @@ test.concurrent("two", () => base.clone().run(async () => { ... }))
 | `appUserId` | The `t2_…` id of the app's own account, for code that checks it's running as itself. |
 | `server` | The app's server, which triggers, tasks and orders are sent to at `devvit.json`'s endpoints: a Hono app, or anything with `fetch`, or a Node request listener, such as an Express app. See "Triggers and tasks" below. |
 | `devvitJson` | `devvit.json`, for its entrypoints, settings, products or permissions. `setupTestPlatform` reads the project's own as Devvit does. Handed over as written, whatever it doesn't say is allowed. |
-| `settings` | App settings, by name. One left out is read from the environment under its name in capitals. |
+| `settings` | App settings, by name. One left out is unset, and the SDK gives its default. |
+| `env` | `true` reads a setting that isn't given from the environment, under its name in capitals (`openaiApiKey` is `OPENAI_API_KEY`), as the emulator does. Off unless asked, so a test finds the same whatever shell it's run from. |
 | `experiments` | Which variant of each experiment the server's `experiments.experimentVariant` answers: `{ new_onboarding: "enabled" }`. Only for those `devvit.json` names under `featureConfig.experiments`, and only to somebody signed in. |
 | `limits` | As in the emulator's config: the ones to change, or `false` for none. |
 | `approved` | `true` once Reddit has approved this version of the app. Until then its notifications reach only its owner, the first user unless another says `owner: true`, and it can't badge a post in the games drawer. |
@@ -154,7 +155,7 @@ sends nothing. Beside that it has what a test needs:
 | `settled()` | Waits for the triggers what the code under test did has sent, and those they set off in turn, and the jobs that came due. Throws if the app didn't take one, or kept setting one off by answering it: the tenth time in a row isn't sent. |
 | `runs(filter?)`, `why(of)` | The triggers and tasks the `server` was sent, each with what set it off, what the app said in it and the Redis keys it read and wrote, and why something is as it is, as text to print when a test fails: `platform.why(post.id)`. See [runs.md](runs.md). |
 | `mute(user, note?)`, `unmute(user)`, `ban(user, reason?)`, `unban(user)` | Puts someone on the muted or banned list as the app's own account, for code that reads it. A moderator doing it, which sends `onModAction`, is `platform.as("mod").ban(user)`. |
-| `settings` | App settings, by name. Change, add or delete one at any point, and the next `settings.get` reads it. One deleted is read from the environment again. |
+| `settings` | App settings, by name. Change, add or delete one at any point, and the next `settings.get` reads it. One deleted is unset again, or read from the environment with `env`. |
 | `experiments` | The variant of each experiment, by name. Change it at any point to put somebody on the other side. |
 | `world` | Reddit's state, to check or change: `platform.world.post(id).archived = true`. With several subreddits, the first one's. |
 | `subreddits`, `in(name)` | The subreddits the app is installed on, `{ id, name }` each, and another of them: `platform.in("other")` is everything the platform has, done there, with its `world` and its own `settings`, which win over `platform.settings` there. |
@@ -183,6 +184,58 @@ wiki, the sidebar's `widgets`, the `modmail`, the `orders` and the subreddit's `
 `@devvit/blob` works in tests as it does in the emulator.
 
 What the code under test does with `banUser` or `muteUser` is read with `platform.world.standing("muted", user)`.
+
+## Going on from what the code made
+
+`platform.posts()` is every post there is, newest first, so the one the code under test has just made is the first.
+`platform.post(ref)` finds one by id, URL or permalink, and `platform.comments(on?)` lists the comments. To go on as
+somebody else looking at the new post, hand it to `as`: there's no need to catch it from `submitCustomPost` or set
+`context` by hand.
+
+```ts
+it("lets another player answer", async () => {
+	await publishQuiz({ title: "A quiz" }) // as the first user, whom every test starts as
+	const [quiz] = platform.posts()
+
+	await platform.as("bob", quiz).run(() => answerQuiz(2))
+	expect(await platform.as("alice", quiz).run(() => results())).toEqual({ answered: 1 })
+})
+```
+
+`as(...).run(fn)` runs one block as them looking at the post, its `postData` as it is now included, whatever
+`platform.context` says. With the app's `server` handed over, `platform.as("bob", quiz).post("/api/answer", body)`
+calls it as bob's page would.
+
+## Sites it fetches from
+
+`fetch` goes to the network, unless `sites` answers for the site. Give the answers in the base, or in a test's own
+platform, and there's no `fetch` to stub by hand and nothing sent to the real API. Each is handed the request, so a
+test can keep what was asked:
+
+```ts
+const asked: Request[] = []
+
+await setupTestPlatform(vitest, {
+	...base,
+	sites: {
+		"api.openai.com": (request) => {
+			asked.push(request)
+			return Response.json({ output: [{ content: [{ type: "output_text", text: "A cat in a hat" }] }] })
+		},
+		// Answers in turn, for a site asked more than once.
+		"discord.com": ((answers) => () => answers.shift() ?? new Response(null, { status: 204 }))([new Response(null, { status: 429 })]),
+	},
+})
+
+it("asks for a caption", async () => {
+	await captionPicture(picture)
+	expect(await asked.at(-1)!.json()).toMatchObject({ model: "gpt-5" })
+})
+```
+
+A name answers the names under it too: `"openai.com"` answers `api.openai.com`. What the app's server sent while it
+was handling a trigger, a task or a page's request is also in `platform.fetched(site)`, with the run it was sent in.
+Unlike the emulator, the platform doesn't hold `fetch` to Reddit's rules on which sites an app may reach.
 
 ## Triggers and tasks
 
@@ -223,12 +276,22 @@ await setupTestPlatform(vitest, { ...base, entry: () => import("../src/server/in
   that runs in no request at all, such as at a module's top level, reaches the platform made last.
 - **The app's own memory is shared** by every platform in the process. Tests running side by side that lean on a
   module-level variable will see each other's.
-- **So is the clock.** `Date` is the process's, and `advance` moves it for every platform. A test's copy starts at
-  the time the seed left, so a test that moves the clock shouldn't run beside others with `test.concurrent`.
+- **So is the clock.** `Date` is the process's, and `advance` moves it for every platform. Each test's copy starts at
+  the time the seed left, whatever the test before moved it to, so a test that moves the clock shouldn't run beside
+  others with `test.concurrent`.
+- **Move the clock with `advance`, not Vitest's fake timers.** `advance` moves `Date` for the app and the platform
+  alike, Redis's expiries included, and runs each job that comes due on the way. Under `vi.useFakeTimers()`, `Date`
+  is Vitest's: `vi.setSystemTime` moves it with nothing coming due, and `advance` refuses, saying so.
+- **The SDK is imported as the app imports it.** `import { redis, reddit } from "@devvit/web/server"` at the top of a
+  test, a seed or a helper works, since the SDK reads nothing until it's called. `await import(...)` is needed only for
+  code that reads Devvit's config as it loads, in a file that makes the platform itself (above). A test already runs
+  inside a request, so `platform.run` isn't needed in one: `platform.as(user, post).run(fn)` is for a block as
+  somebody else.
+- **The app's own account** is named as the app is, its `name` in devvit.json (or `appName`), which is what
+  `context.appSlug` and `(await reddit.getAppUser()).username` say. It moderates every subreddit the app is on. Its id
+  is made from the name, or is `appUserId`.
 - **Limits and permissions are enforced**, as in the emulator, from `devvit.json` as Devvit reads it, `asUser`
-  scopes and `hideUserFromContext` included. `fetch` isn't checked: it goes to the network unless the test stubs it,
-  or the base's `sites` answers for the site. What the app's server sends while it's handling a trigger, a task or a
-  page's request is in `platform.fetched()`.
+  scopes and `hideUserFromContext` included. `fetch` isn't checked: see "Sites it fetches from" above.
 - **Redis answers as Reddit's does** ([redis.md](redis.md)): a missing key is `undefined`, and a lost transaction
   throws. SDK methods need their `this` (don't pull `redis.get` off into a variable), and a call about a post or
   comment needs one that exists.

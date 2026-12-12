@@ -19,6 +19,7 @@ import { captureAppServer, contextHeaders, headersFor, installPlatform, nativeFe
 import { beginRun, during, endRun, explain, hearConsole, keysUsed, looping, outside, runNow, type Run, type RunKind, type Runs } from "./runs.ts"
 import { defaultUserIn, seedApi, userIn } from "./seed.ts"
 import { readSnapshot, takeUp, withoutSecrets, writeSnapshot } from "./snapshot.ts"
+import { warnIfUntested } from "./tested.ts"
 import { takeAnswer, triggerBody, triggersOf, type Answer } from "./triggers.ts"
 import { fillInto, loadReddit, newReddit, redditState, resetReddit, subredditIdFor, World, type JsonObject, type Post, type Product, type SubredditType, type User } from "./world.ts"
 
@@ -86,10 +87,16 @@ export type TestPlatformOptions = {
 	/** The `t2_…` id of the app's own account, for code that checks it's running as itself. Made from the app's name unless given. */
 	appUserId?: string
 	/**
-	 * App settings, by name. One left out is read from the environment under its name in capitals. A test changes
-	 * them for itself with `platform.settings`, and `reset()` puts them back.
+	 * App settings, by name. One left out is unset, and the SDK gives its default. A test changes them for itself
+	 * with `platform.settings`, and `reset()` puts them back.
 	 */
 	settings?: Record<string, unknown>
+	/**
+	 * `true` reads a setting that isn't given from the environment, under its name in capitals (`openaiApiKey` is
+	 * `OPENAI_API_KEY`), as the emulator does. Off unless asked, so that what a test finds doesn't hang on the shell
+	 * it's run from.
+	 */
+	env?: boolean
 	/**
 	 * Which variant of each experiment the server's `experiments.experimentVariant` answers, by name:
 	 * `{ new_onboarding: "enabled" }`. Only for the experiments `devvit.json` names under `featureConfig.experiments`,
@@ -296,10 +303,11 @@ const servedOn = (): Promise<number> =>
 	}))
 
 /** What `createTestPlatform` takes, for refusing what it doesn't. */
-const TEST_KEYS = everyKey<TestPlatformOptions>()(["appName", "subreddit", "subreddits", "subredditType", "elsewhere", "users", "appUserId", "settings", "experiments", "limits", "approved", "granted", "sites", "quiet", "from", "devvitJson", "server"])
+const TEST_KEYS = everyKey<TestPlatformOptions>()(["appName", "subreddit", "subreddits", "subredditType", "elsewhere", "users", "appUserId", "settings", "env", "experiments", "limits", "approved", "granted", "sites", "quiet", "from", "devvitJson", "server"])
 
 export function createTestPlatform(devvit: DevvitServer, options: TestPlatformOptions = {}) {
 	refuseUnknownKeys(options, TEST_KEYS, "The test platform's options")
+	warnIfUntested(devvitVersionHere())
 	const json = options.devvitJson
 	// Reddit wouldn't install it, so there's nothing to test it on.
 	const refused = refusedInstall(json, options.granted ?? {})
@@ -338,6 +346,7 @@ export function createTestPlatform(devvit: DevvitServer, options: TestPlatformOp
 				subreddit: [...new Set([...settingNames(json, "subreddit"), ...Object.keys(subreddit.settings ?? {})])],
 				// Read afresh on every call, as the SDK reads them on every `settings.get`, so a change in a test shows at once.
 				configured: () => ({ ...settings, ...own }),
+				env: options.env === true,
 			},
 			// Nothing comes due by itself in a test, however long it takes: only when it moves the clock, with
 			// `advance`, does a job come due, and its task is sent to the app's server then.
@@ -843,7 +852,7 @@ export function createTestPlatform(devvit: DevvitServer, options: TestPlatformOp
 		run: <T>(fn: () => T | Promise<T>): Promise<T> => devvit.runWithContext(liveStore, fn),
 		/**
 		 * App settings, by name, as `settings.get` reads them: change, add or delete one at any point in a test, and the
-		 * code under test reads the new value on its next call. One deleted is read from the environment again. A
+		 * code under test reads the new value on its next call. One deleted is unset again, or read from the environment with `env`. A
 		 * subreddit's own settings, which win over these, are `platform.in(name).settings`.
 		 */
 		settings,

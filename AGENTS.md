@@ -131,7 +131,7 @@ any devvit-emu has to be read by every later one:
 | `src/installation.ts` | What the app is on a subreddit, which both of those make: how devvit.json is read, the plugins and what it asks for of them, its settings, and selling something. Change it here and both answer alike. |
 | `src/triggers.ts` | What each trigger carries and what sets it off, and the rules Reddit's bridge takes an answer by. Both of those send triggers with it. |
 | `src/testing.ts` | `devvit-emu/testing`: the same platform with no shell or HTTP. |
-| `src/config.ts`, `limits.ts`, `latency.ts`, `guard.ts`, `clock.ts` | The config's types, Reddit's limits, how long Reddit takes to answer, who gets answered, the movable clock. |
+| `src/config.ts`, `limits.ts`, `latency.ts`, `guard.ts`, `clock.ts`, `tested.ts` | The config's types, Reddit's limits, how long Reddit takes to answer, who gets answered, the movable clock, and the Devvit releases the emulator is tested with, which it and the test platform warn outside of. |
 | `ui/` | The shell's source: the page in the browser, in React, TypeScript, Tailwind and shadcn's components. An npm workspace with its own `package.json`, never published. See "The shell" below. |
 | `shell/` | What `ui/` builds to, which is what the emulator serves and the package ships. Committed. Don't edit it. |
 | `skills/devvit-emu/` | The documentation, as an agent skill. Shipped in the package. |
@@ -231,7 +231,7 @@ errors included:
 | `ticking`, `ticked` | How often a recurring job runs, by a cron line with seconds and by one without: started in one suite and asked after in the next, two and a half minutes on, with when in its minute each ran | The same |
 | `upgrading`, `upgraded` | What an app's new version finds of what the old one left, and what `onAppUpgrade` carries: one version leaves three jobs, and the next, uploaded by the next recording, says what became of them as it arrives. So it takes two recordings, and the first ever says it had nothing to look at. | The probe in the emulator, saved and taken up with `--from` as the next version, in `probe.test.ts` |
 | `rate` | Jobs started in a minute | The same |
-| `commenting` | How many comments an app may make in a row, what Reddit says then, and whether waiting what it says is enough. Not recorded yet: until it is, the emulator holds an app to no limit on commenting | The same, once recorded |
+| `commenting` | How many comments an app may make in a row on one post or comment, what Reddit says then, and whether waiting what it says is enough. The emulator holds an app to it as `commentSeconds` | The same |
 | `settings`, `settings-two` to `-four`, `settings-later`, `settings-back`, `widgets`, `modmail` | What changes how a subreddit is set up: its settings, the widgets in its sidebar, and its modmail. Run only when asked for, on a subreddit given to be changed. | The probe in the emulator, each suite run by hand, in `probe-setup.test.ts` |
 | `across` | What crosses from one subreddit to another: the wiki, posts and comments, and what's said of a subreddit that isn't the request's. Run only when asked for. | The probe on two subreddits in the emulator, in `probe-across.test.ts` |
 | `blob` | What an app that asks for blob storage is answered, which Reddit has to let it have: the probe, which hasn't been let, is refused at upload, and that refusal is the record. Run only when asked for. | The probe in the emulator, asking for it, in `probe-blob.test.ts` |
@@ -305,7 +305,7 @@ is done, and what was learned doing it, is in the `devvit-emu-dev` skill,
 
 ## Devvit versions
 
-`TESTED_DEVVIT` in [src/emulator.ts](src/emulator.ts) is the range the emulator claims, its floor is the
+`TESTED_DEVVIT` in [src/tested.ts](src/tested.ts) is the range the emulator claims, its floor is the
 `@devvit/web` peer dependency in `package.json`, and [.github/workflows/test.yml](.github/workflows/test.yml) is
 where it's all checked. They move together. The peer range has no ceiling on purpose: a new Devvit shouldn't stop
 anyone installing, only earn the startup warning until it's been tested.

@@ -105,8 +105,8 @@ sites: { "discord.com": () => new Response(null, { status: 204 }) },
 expect(JSON.parse(emu.fetched("discord.com")[0]!.body!).content).toContain("u/regular")
 ```
 
-**Reading what the app did.** In a flow, `emulator.emu` has it: `post(id)`, with `removed`, `locked`, `flair` and
-`modReports`, `comments(on?)`, `banned()`, `modmail()` and `fetched()`. On the test platform, `platform.world` has
+**Reading what the app did.** In a flow, `emulator.emu` has it: `posts()`, every post newest first, to find one by
+its title, `post(id)`, with `removed`, `locked`, `flair` and `modReports`, `comments(on?)`, `runs({ failed: true })`, `banned()`, `modmail()` and `fetched()`. On the test platform, `platform.world` has
 the rest, mod notes and the moderation log among it. `/__emu/state` is the shell's, and not to build tests on.
 
 **When nothing happened and nothing failed.** A mod tool catches each action's error and logs it, so that one
@@ -123,8 +123,8 @@ u/AutoModerator is there, as on Reddit, for an app that names it: as who a task 
 an author to pass over.
 
 **Flows and unit tests apart.** Tests that start the emulator and tests on the test platform each need a process of
-their own, so they go in separate Vitest projects, or separate configs: `emu/**/*.test.ts` for the flows, and
-`*.platform.test.ts` excluded from them, say. A flows file starts the emulator in `beforeAll`, closes it in
+their own, so they go in separate projects of the one Vitest config, which `npm test` runs together: `emu/**/*.test.ts`
+for the flows, and `*.platform.test.ts` excluded from them, say. The config is in "Check on it without looking" in the skill's guide, beside `startEmulator`. A flows file starts the emulator in `beforeAll`, closes it in
 `afterAll`, and its tests run in order, each from where the last left Reddit. Each test on the test platform starts
 from the seed. See "Unit tests" in the skill's guide, and [testing.md](testing.md).
 

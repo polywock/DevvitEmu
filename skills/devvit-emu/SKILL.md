@@ -128,9 +128,15 @@ export default defineConfig({
 })
 ```
 
-`vitest run --project unit` and `vitest run --project flows` run each. In a flows file, start the emulator at the
-top with `await startEmulator({ open: false, quiet: true })`, close it in `afterAll`, and let the tests run in
-order, each from where the last left Reddit.
+One config, so the project's `npm test` (`vitest run`) runs both, and `vitest run --project unit` or
+`--project flows` one. In a flows file, start the emulator at the top with
+`await startEmulator({ open: false, quiet: true, port: 5410 })`, close it in `afterAll`, and let the tests run in
+order, each from where the last left Reddit. Flows files run side by side, a process each, so give each a port of its
+own, ten apart: two left to find a free pair at the same moment can both take the same one.
+
+Type-check what's written for the emulator as the app's code is: put `devvit-emu.config.ts`, `devvit-emu.base.ts`,
+the seed's files and the test folders (`emu/`, `tests/`) in a tsconfig the project's check reads. Left out, a seed
+that no longer fits the app only fails when it runs.
 
 ## Seed it
 
@@ -266,7 +272,18 @@ the app is the same as in the shell: write it once in a base (`defineBase`, in `
 into both the config and `setupTestPlatform`. `platform` is the seed's own `emu`, so the emulator's `seed` can be
 handed to the tests too. A helper file that sets
 who a test is imports `context` from `devvit-emu/testing`, which is always the running test's, and doesn't keep
-`platform.context` as it loads, which is no test's. See [references/testing.md](references/testing.md).
+`platform.context` as it loads, which is no test's.
+
+What a project's mock did by hand, the platform has:
+
+- **A site the app fetches from** is answered by `sites` in the base, by its name: `sites: { "api.openai.com":
+  (request) => Response.json({ … }) }`. Don't stub `fetch`.
+- **The post the app has just made** is `platform.posts()[0]`, newest first. `platform.as("bob", post).run(fn)` goes
+  on as bob looking at it. Don't spy on `submitCustomPost` or set `context` by hand.
+- **Time** is moved with `platform.advance(ms)`, which runs what comes due on the way. Not Vitest's fake timers.
+- **Settings** are what the test gives, and not read from the environment unless it says `env: true`.
+
+See [references/testing.md](references/testing.md).
 
 ## Beside `@devvit/test`
 

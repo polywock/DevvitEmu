@@ -8,6 +8,7 @@ import path from "node:path"
 import { beforeEach, test } from "node:test"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { clock } from "../src/clock.ts"
+import { warnIfUntested } from "../src/tested.ts"
 import { defineBase } from "../src/config.ts"
 import { createTestPlatform } from "../src/testing.ts"
 import { triggersOf } from "../src/triggers.ts"
@@ -179,11 +180,18 @@ test("a test changes settings as it goes, and reset puts them back", { skip }, a
 	assert.deepEqual(p.settings, {})
 })
 
-test("settings declared in devvit.json come from the environment", { skip }, async () => {
-	const declared = createTestPlatform(devvit, { devvitJson: { name: "demo", settings: { global: { openaiApiKey: { type: "string" }, retries: { type: "number", defaultValue: 3 }, action: { type: "select", options: [{ label: "Ban", value: "ban" }], defaultValue: "ban" }, tone: { type: "select", options: [{ label: "Dry", value: "dry" }] } } } } })
+test("settings declared in devvit.json come from the environment only when asked", { skip }, async () => {
+	const devvitJson = { name: "demo", settings: { global: { openaiApiKey: { type: "string" }, retries: { type: "number", defaultValue: 3 }, action: { type: "select", options: [{ label: "Ban", value: "ban" }], defaultValue: "ban" }, tone: { type: "select", options: [{ label: "Dry", value: "dry" }] } } } }
 	process.env.OPENAI_API_KEY = "sk-env"
 	process.env.TONE = "dry"
 	try {
+		// Not asked: what a test finds doesn't hang on the shell it's run from.
+		await createTestPlatform(devvit, { devvitJson }).run(async () => {
+			assert.equal(await devvit.settings.get("openaiApiKey"), undefined)
+			assert.equal(await devvit.settings.get("tone"), undefined)
+			assert.equal(await devvit.settings.get("retries"), 3)
+		})
+		const declared = createTestPlatform(devvit, { devvitJson, env: true })
 		await declared.run(async () => {
 			assert.equal(await devvit.settings.get("openaiApiKey"), "sk-env")
 			assert.equal(await devvit.settings.get("retries"), 3)
@@ -547,6 +555,23 @@ test("the app comments on one thing once every five seconds, on the emulator's c
 	} finally {
 		clock.reset()
 	}
+})
+
+test("the clock isn't moved under a Date that something else has put in place, as Vitest's fake timers do", { skip }, async () => {
+	const p = createTestPlatform(devvit, { appName: "demo" })
+	const ours = globalThis.Date
+	globalThis.Date = class extends ours {} as DateConstructor
+	try {
+		await assert.rejects(() => p.advance(1_000), /^Error: Date has been replaced by something else here, as Vitest's fake timers replace it \(vi\.useFakeTimers\)/)
+	} finally {
+		globalThis.Date = ours
+		clock.reset()
+	}
+	// Given back, it moves.
+	const before = Date.now()
+	await p.advance(60_000)
+	assert.ok(Date.now() - before >= 60_000)
+	clock.reset()
 })
 
 test("a key nothing reads is refused, saying where it went if it moved", { skip }, async () => {
@@ -1331,4 +1356,21 @@ test("setupTestPlatform starts as the emulator does, from a base: beforeInstall,
 		assert.equal(await client.as("alice").run(() => devvit.redis.get("seeded")), client.posts()[0]!.id)
 		assert.deepEqual([...platform.in("control").world.flairTemplates.values()].map((one) => one.text), ["banned"])
 	})
+})
+
+test("a Devvit the emulator isn't tested with is said, once however many platforms start on it", () => {
+	const said: string[] = []
+	const real = console.error
+	console.error = (text: string) => void said.push(text)
+	try {
+		warnIfUntested("0.15.6")
+		warnIfUntested(undefined)
+		assert.deepEqual(said, [])
+		warnIfUntested("0.13.4")
+		warnIfUntested("0.13.4")
+		assert.equal(said.length, 1)
+		assert.match(said[0]!, /This project has Devvit 0\.13\.4\. devvit-emu is tested with 0\.14\.0 through 0\.15\.x/)
+	} finally {
+		console.error = real
+	}
 })

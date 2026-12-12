@@ -226,7 +226,7 @@ matrix holds the newest release of each minor: move it to this one.
 
 When `latest` moves to a new minor and the tests pass on it:
 
-- Raise `through` in `TESTED_DEVVIT` (`src/emulator.ts`). Projects on the new minor stop getting the startup warning.
+- Raise `through` in `TESTED_DEVVIT` (`src/tested.ts`). Projects on the new minor stop getting the warning, from the emulator and the test platform.
 - Add the minor's first release to the `devvit` matrix in `.github/workflows/test.yml`, and keep its newest there as
   releases come.
 - Say so in `CHANGELOG.md`.
