@@ -26,11 +26,12 @@ There's more, with the error each one throws, in [redis.md](redis.md).
   `keepServerMemory: true` turns this off, and hides the bug.
 - **Reddit runs the bundle, and the emulator runs the source.** The build makes one file of the server and
   everything it imports, and that's what's uploaded. Modules that import each other in a circle, through an
-  `index.ts` that exports everything say, are evaluated in another order once they're bundled, so a constant read
-  as a module loads can be there on Reddit and `undefined` here. Where a string comes out
-  with `undefined` in it, run the bundle: `built: true` in the emulator config, which runs the file devvit.json
-  says the build makes and keeps it built with devvit.json's `dev` script. The emulator loads it again whenever
-  it's rebuilt.
+  `index.ts` that re-exports everything say, read what the index re-exports as Node and the bundle do: all of it,
+  from the start, wherever the index has got to. What the circle reaches before the module it's in has run at all
+  is `undefined` here, an error in Node, and up to the build in a bundle. Where a string comes out with `undefined`
+  in it all the same, run the bundle: `built: true` in the emulator config, which runs the file devvit.json says
+  the build makes and keeps it built with devvit.json's `dev` script. The emulator loads it again whenever it's
+  rebuilt.
 - **A cron line can say which seconds.** Six fields, the first being seconds: `*/10 * * * * *` was run about every
   ten seconds, and `* * * * *` every minute.
 - **It runs on Node 24**, on Linux, x64.

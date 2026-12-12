@@ -394,6 +394,83 @@ export function importCommonJsAsBundled(runner: { processImport?: (exports: any,
 	}
 }
 
+/**
+ * Has `export * from` in the app's source give every name it re-exports from the start, as Node's own modules do,
+ * and so the bundle Reddit runs. Vite's runner copies the names in only when the module's body reaches that line. So
+ * where modules import each other in a circle through an index that re-exports them all, one that reads a name from
+ * the index as it loads, before the index has got to it, reads `undefined` here and the value on Reddit. While a module
+ * with `export *` runs, a name it hasn't copied in yet is looked for where it comes from, which is what Node would
+ * find. One that's still nowhere stays `undefined`, where Node would throw.
+ */
+type RunnerModule = { exports?: any; meta?: { code?: string; file?: string | null; id?: string } }
+export function starExportsFromTheStart(runner: {
+	evaluator?: { runInlinedModule?: (context: any, code: string, module: any) => Promise<any> }
+	evaluatedModules?: { getModuleByUrl?: (url: string) => RunnerModule | undefined }
+	cachedModule?: (url: string, importer?: string) => Promise<RunnerModule>
+}): void {
+	const evaluator = runner.evaluator
+	const run = evaluator?.runInlinedModule?.bind(evaluator)
+	const modules = runner.evaluatedModules
+	if (!evaluator || !run || !modules?.getModuleByUrl) return
+	const moduleAt = (url: string) => modules.getModuleByUrl!(url)
+	/** What a module re-exports everything of, by the address it imports each from, in its order, from its code as Vite has it. */
+	const starsOf = (code: string): string[] => {
+		const imported = new Map([...code.matchAll(/const (__vite_ssr_import_\d+__) = await __vite_ssr_import__\(("(?:[^"\\]|\\.)*")/g)].map(([, name, url]) => [name!, JSON.parse(url!) as string]))
+		return [...code.matchAll(/__vite_ssr_exportAll__\((__vite_ssr_import_\d+__)\)/g)].map(([, name]) => imported.get(name!)).filter((url) => url !== undefined)
+	}
+	/**
+	 * The code of each module re-exported, and of those it re-exports, fetched before a module runs: fetching runs
+	 * nothing, and Vite would fetch each when it came to it. Then a name can be followed through one that hasn't run.
+	 */
+	const fetchStars = async (urls: string[], importer: string | undefined, seen = new Set<string>()): Promise<void> => {
+		if (!runner.cachedModule) return
+		for (const url of urls) {
+			if (seen.has(url)) continue
+			seen.add(url)
+			const one = await runner.cachedModule.call(runner, url, importer).catch(() => undefined)
+			if (one?.meta?.code) await fetchStars(starsOf(one.meta.code), one.meta.file ?? one.meta.id, seen)
+		}
+	}
+	// The modules being looked in, so that two that re-export each other don't look in each other for ever.
+	const looking = new Set<string>()
+	const find = (sources: string[], key: string | symbol): { value: unknown } | undefined => {
+		if (typeof key === "symbol" || key === "default" || key === "__esModule") return
+		for (const url of sources) {
+			const one = moduleAt(url)
+			if (!one || looking.has(url)) continue
+			looking.add(url)
+			try {
+				if (one.exports) {
+					// Read, and not asked with `in`, so that one still running is looked in where its names come from too.
+					const value = one.exports[key]
+					if (value !== undefined || key in one.exports) return { value }
+				} else if (one.meta?.code) {
+					// Not run yet: its own names aren't there, but what it re-exports is, from where it comes.
+					const found = find(starsOf(one.meta.code), key)
+					if (found) return found
+				}
+			} finally {
+				looking.delete(url)
+			}
+		}
+	}
+	evaluator.runInlinedModule = async (context, code, module) => {
+		const exports = context?.__vite_ssr_exports__
+		const sources = starsOf(code)
+		if (!exports || !sources.length) return run(context, code, module)
+		await fetchStars(sources, module?.meta?.file ?? module?.id)
+		// Only what's read. Nothing is listed, and `in` doesn't find it, since that's how Vite asks whether a name is
+		// still to be copied in.
+		Object.setPrototypeOf(exports, new Proxy(Object.create(null), { get: (_, key) => find(sources, key)?.value }))
+		try {
+			// Every name is its own by the module's end, which is put back as it was there: Vite seals it after.
+			return await run(context, `${code}\n;Object.setPrototypeOf(__vite_ssr_exports__, null)`, module)
+		} finally {
+			if (Object.isExtensible(exports)) Object.setPrototypeOf(exports, null)
+		}
+	}
+}
+
 /** The real `fetch`, for the emulator's own requests. */
 export const nativeFetch = globalThis.fetch
 /**

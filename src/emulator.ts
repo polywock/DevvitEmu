@@ -28,6 +28,7 @@ import {
 	captureAppServer,
 	contextHeaders,
 	importCommonJsAsBundled,
+	starExportsFromTheStart,
 	installPlatform,
 	requestMetadataOf,
 	appWork,
@@ -1365,7 +1366,10 @@ export async function startEmulator(options: StartOptions = {}) {
 	})
 	const ssr = viteServer.environments?.ssr
 	const runner = vite.createServerModuleRunner && ssr ? vite.createServerModuleRunner(ssr, { hmr: false }) : undefined
-	if (runner) importCommonJsAsBundled(runner as any)
+	if (runner) {
+		importCommonJsAsBundled(runner as any)
+		starExportsFromTheStart(runner as any)
+	}
 	const importModule = (file: string): Promise<Json> => (runner ? runner.import(file) : viteServer.ssrLoadModule(file))
 
 	const configFile = options.configFile ? path.resolve(root, options.configFile) : CONFIG_NAMES.map((name) => path.join(root, name)).find((file) => fs.existsSync(file))

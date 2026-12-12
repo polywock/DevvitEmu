@@ -14,6 +14,11 @@ additions, a minor for anything a project has to change for.
 
 ### Fixed
 
+- **What an index re-exports is there from the start, from the source**, as in Node and in the bundle Reddit runs.
+  Where modules import each other in a circle through an `index.ts` that re-exports them all, one that read a name
+  from the index as it loaded, before the index had got to the module the name is in, read `undefined`: Vite's
+  runner copies `export *` in only when it comes to it. Bot Bouncer's default appeal reply said `/r/undefined` from
+  its source, and needed `built: true`. Now it says `/r/BotBouncer` from either.
 - **Emulators started at the same moment on one project each start**, as a project's flows files start theirs, a
   process each. Two that found the same ports free could both take them, and one stopped with `EADDRINUSE`: now it
   takes the next free pair. And two started without a port shared one Vite cache, so each made the other's prepared

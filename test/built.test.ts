@@ -11,8 +11,7 @@ import { ask } from "./support.ts"
 /**
  * The bundle a project's build makes of its server, which is what Reddit runs: one CommonJS file, with the SDK and
  * everything else the server imports inside it. The emulator runs a project's source unless it's told to run that,
- * and the two can differ: modules that import each other in a circle are evaluated in another order once they're
- * bundled, so a constant that's there on Reddit can be `undefined` in the source. This bundles the first fixture's
+ * and the two can differ, as a bundle's build has its own ways with what it bundles. This bundles the first fixture's
  * server as Devvit's build does, and runs the emulator on the bundle: `built` in the config, which takes the bundle
  * to be where devvit.json says the build puts it. It's run quietly too, as a test would run it.
  */
@@ -61,6 +60,8 @@ test("a built bundle is run as it is, with a copy of the SDK of its own", async 
 	// A request is somebody's, in a subreddit, read from the bundle's own `context`.
 	const who = await emulator.emu.as("player_two").get<{ username: string; subredditName: string }>("/api/whoami")
 	assert.deepEqual([who.username, who.subredditName], ["player_two", "emu_test"])
+	// A constant read through modules that import each other in a circle, as the source has it too (http.test.ts).
+	assert.deepEqual(await emulator.emu.as("mod_one").get("/api/greeting"), { greeting: "Welcome to r/HomeSub" })
 
 	// What it does through the SDK reaches the platform: a post made from a menu item, and a trigger sent for it.
 	const made = (await ask(shell, "/__emu/act", { body: { type: "menu", index: 0, location: "subreddit", targetId: emulator.emu.subreddit.id, userId: "t2_mod_one" } })).body

@@ -476,8 +476,8 @@ export type EmuConfig = {
 	/**
 	 * Runs the bundle the project's build makes of its server, in place of its source: the file devvit.json's
 	 * `server` names, `dist/server/index.cjs` unless it says otherwise, kept built by devvit.json's `dev` script,
-	 * which runs beside the emulator. It's what's uploaded to Reddit, and it isn't quite the source: modules that
-	 * import each other in a circle load in another order once they're bundled. The source is quicker to change.
+	 * which runs beside the emulator. It's what's uploaded to Reddit, and it isn't quite the source: a build has its
+	 * own ways with modules that import each other in a circle. The source is quicker to change.
 	 */
 	built?: boolean
 	/**

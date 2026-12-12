@@ -26,6 +26,12 @@ before(async () => {
 })
 after(() => emulator?.close())
 
+test("a name an index re-exports is there from the start, through modules that import each other in a circle", async () => {
+	// As in Node and in the bundle Reddit runs (built.test.ts), where Vite's own runner would read `undefined`: the
+	// index gets to the module the name is in after the one that reads it as it loads.
+	assert.deepEqual(await emulator.emu.as("mod_one").get("/api/greeting"), { greeting: "Welcome to r/HomeSub" })
+})
+
 test("a page's request reaches the app as its viewer, looking at its post", async () => {
 	const post = emulator.emu.createPost({ title: "A counter", postData: { kind: "counter" } })
 	// Without a token it's the default viewer, looking at nothing.

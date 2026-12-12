@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { context, createServer, getServerPort, realtime, reddit, redis, scheduler, settings } from "@devvit/web/server"
+import { greeting } from "./cycle/index.ts"
 
 /**
  * The smallest Devvit Web app worth emulating, for devvit-emu's own tests: a counter per post, a menu item that
@@ -33,6 +34,8 @@ const routes: Record<string, (req: IncomingMessage) => Promise<unknown>> = {
 		postData: context.postData ?? null,
 		subredditName: context.subredditName,
 	}),
+	// A constant read through modules that import each other in a circle.
+	"GET /api/greeting": async () => ({ greeting }),
 	"GET /api/count": async () => ({ count: Number((await redis.get(counterKey())) ?? 0) }),
 	"POST /api/count": async (req) => ({ count: await redis.incrBy(counterKey(), Number((await body(req)).by ?? 1)) }),
 	// For the emulator's limits: an answer as big as asked for, and one that takes as long as asked.
