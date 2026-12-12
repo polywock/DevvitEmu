@@ -24,6 +24,7 @@ import { captureAppServer, contextHeaders, headersFor, installPlatform, nativeFe
 import { beginRun, during, endRun, explain, hearConsole, keysUsed, looping, outside, runNow } from "./runs.js";
 import { defaultUserIn, seedApi, userIn } from "./seed.js";
 import { readSnapshot, takeUp, withoutSecrets, writeSnapshot } from "./snapshot.js";
+import { warnIfUntested } from "./tested.js";
 import { takeAnswer, triggerBody, triggersOf } from "./triggers.js";
 import { fillInto, loadReddit, newReddit, redditState, resetReddit, subredditIdFor, World } from "./world.js";
 const SCOPES = { SUBMIT_POST: 1, SUBMIT_COMMENT: 2, SUBSCRIBE_TO_SUBREDDIT: 3 };
@@ -123,9 +124,10 @@ const servedOn = () => (loopback ??= new Promise((resolve, reject) => {
     made.unref();
 }));
 /** What `createTestPlatform` takes, for refusing what it doesn't. */
-const TEST_KEYS = everyKey()(["appName", "subreddit", "subreddits", "subredditType", "elsewhere", "users", "appUserId", "settings", "experiments", "limits", "approved", "granted", "sites", "quiet", "from", "devvitJson", "server"]);
+const TEST_KEYS = everyKey()(["appName", "subreddit", "subreddits", "subredditType", "elsewhere", "users", "appUserId", "settings", "env", "experiments", "limits", "approved", "granted", "sites", "quiet", "from", "devvitJson", "server"]);
 export function createTestPlatform(devvit, options = {}) {
     refuseUnknownKeys(options, TEST_KEYS, "The test platform's options");
+    warnIfUntested(devvitVersionHere());
     const json = options.devvitJson;
     // Reddit wouldn't install it, so there's nothing to test it on.
     const refused = refusedInstall(json, options.granted ?? {});
@@ -162,6 +164,7 @@ export function createTestPlatform(devvit, options = {}) {
                 subreddit: [...new Set([...settingNames(json, "subreddit"), ...Object.keys(subreddit.settings ?? {})])],
                 // Read afresh on every call, as the SDK reads them on every `settings.get`, so a change in a test shows at once.
                 configured: () => ({ ...settings, ...own }),
+                env: options.env === true,
             },
             // Nothing comes due by itself in a test, however long it takes: only when it moves the clock, with
             // `advance`, does a job come due, and its task is sent to the app's server then.
@@ -693,7 +696,7 @@ export function createTestPlatform(devvit, options = {}) {
         run: (fn) => devvit.runWithContext(liveStore, fn),
         /**
          * App settings, by name, as `settings.get` reads them: change, add or delete one at any point in a test, and the
-         * code under test reads the new value on its next call. One deleted is read from the environment again. A
+         * code under test reads the new value on its next call. One deleted is unset again, or read from the environment with `env`. A
          * subreddit's own settings, which win over these, are `platform.in(name).settings`.
          */
         settings,

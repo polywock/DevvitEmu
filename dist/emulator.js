@@ -29,12 +29,14 @@ import { takeAnswer, triggerBody, triggersOf } from "./triggers.js";
 import { productIcon } from "./plugins/payments.js";
 import { createRedis } from "./plugins/redis.js";
 import { beginRun, during, endRun, explain, hearConsole, keysUsed, looping, outside, runNow } from "./runs.js";
-import { applyContext, bridgeContext, captureAppServer, contextHeaders, importCommonJsAsBundled, installPlatform, requestMetadataOf, appWork, nativeFetch, parseViewerClaims, subredditOfToken, viewerClaims, viewerFromToken, watchServerFetch, } from "./runtime.js";
+import { applyContext, bridgeContext, captureAppServer, contextHeaders, importCommonJsAsBundled, starExportsFromTheStart, installPlatform, requestMetadataOf, appWork, nativeFetch, parseViewerClaims, subredditOfToken, viewerClaims, viewerFromToken, watchServerFetch, } from "./runtime.js";
 import { seedApi } from "./seed.js";
 import { createShell } from "./shell.js";
 import { readSnapshot, takeUp, withoutSecrets, writeSnapshot } from "./snapshot.js";
 import { newReddit, redditState, resetReddit, STYLES_HOST, World } from "./world.js";
 import { REDDIT_LATENCY, serviceLatency, waitFor } from "./latency.js";
+import { warnIfUntested } from "./tested.js";
+export { devvitTested, TESTED_DEVVIT } from "./tested.js";
 const CONFIG_NAMES = ["devvit-emu.config.ts", "devvit-emu.config.mts", "devvit-emu.config.js", "devvit-emu.config.mjs"];
 /**
  * Where the app's server starts. The TypeScript three are the only ones Devvit's own build accepts, in its order. The
@@ -67,20 +69,6 @@ const pagePolicy = (nonce) => [
 ].join("; ");
 /** What each part of that policy is about, for saying what a page asked for. */
 const PAGE_KINDS = { connect: "data (fetch, XHR or a socket)", img: "an image", media: "audio or video", font: "a font", style: "a stylesheet", script: "a script", frame: "a frame", worker: "a worker", object: "a plug-in", form: "somewhere to send a form" };
-/**
- * The Devvit releases the emulator's own tests pass on: from the first, through every release of the last minor.
- * The emulator stands in for parts of Devvit that aren't public and change between releases, so outside this range
- * it may work or may not, and says so when it starts. `from` is also the floor of the `@devvit/web` peer dependency
- * in package.json, which is what stops an install on anything older. Raise the two together.
- */
-export const TESTED_DEVVIT = { from: "0.14.0", through: "0.15" };
-/** Whether a Devvit version is one the emulator is tested with. Pre-releases count as the release they lead to. */
-export function devvitTested(version) {
-    const parts = (text) => text.split("-")[0].split(".").map(Number);
-    const compare = (a, b) => a.map((part, index) => part - (b[index] ?? 0)).find((difference) => difference !== 0) ?? 0;
-    const through = parts(TESTED_DEVVIT.through);
-    return compare(parts(version), parts(TESTED_DEVVIT.from)) >= 0 && compare(parts(version).slice(0, through.length), through) <= 0;
-}
 async function portIsFree(port) {
     for (const host of ["127.0.0.1", "::1"]) {
         const free = await new Promise((resolve) => {
@@ -101,6 +89,85 @@ async function freePortPair(wanted) {
             return port;
     }
     throw new Error(`No free pair of ports from ${wanted}`);
+}
+/** Whether a process is running, which a process can ask of any other. */
+function running(pid) {
+    try {
+        process.kill(pid, 0);
+        return true;
+    }
+    catch (error) {
+        return error.code === "EPERM";
+    }
+}
+/**
+ * Where Vite keeps what it prepares of the project's dependencies, for this emulator alone while it runs. Two at once
+ * on one project, as a project's tests start them, would each make the other's prepared dependencies out of date, and
+ * its page answer 504. So each running emulator holds one with a lock file naming its process, the first that's free,
+ * and the next to run takes it up again, prepared. A lock whose process has gone was left by one that was killed.
+ */
+export function ownViteCache(root) {
+    const kept = path.join(root, "node_modules", ".vite");
+    fs.mkdirSync(kept, { recursive: true });
+    const mine = String(process.pid);
+    for (let n = 1; n <= 100; n++) {
+        const dir = path.join(kept, n === 1 ? "devvit-emu" : `devvit-emu-${n}`);
+        const lock = `${dir}.lock`;
+        try {
+            fs.writeFileSync(lock, mine, { flag: "wx" });
+        }
+        catch (error) {
+            if (error.code !== "EEXIST")
+                throw error;
+            let holder;
+            try {
+                holder = fs.readFileSync(lock, "utf8");
+            }
+            catch {
+                // Let go of in the moment since.
+                n--;
+                continue;
+            }
+            // Empty in the moment between its holder making it and writing in it.
+            if (!holder || running(Number(holder)))
+                continue;
+            // Left by an emulator that's gone. Two finding it at once each move it aside to look at it, and only one
+            // can, and what it moved is put back if it wasn't what was gone after all.
+            const aside = `${lock}.${mine}`;
+            try {
+                fs.renameSync(lock, aside);
+            }
+            catch {
+                n--;
+                continue;
+            }
+            const moved = fs.readFileSync(aside, "utf8");
+            if (moved !== holder) {
+                try {
+                    fs.linkSync(aside, lock);
+                }
+                catch {
+                    // Taken in the moment since, so it's held.
+                }
+            }
+            fs.rmSync(aside, { force: true });
+            n--;
+            continue;
+        }
+        const release = () => {
+            try {
+                if (fs.readFileSync(lock, "utf8") === mine)
+                    fs.rmSync(lock);
+            }
+            catch {
+                // Already gone.
+            }
+            process.off("exit", release);
+        };
+        process.once("exit", release);
+        return { dir, release };
+    }
+    throw new Error(`Every Vite cache from 1 to 100 in ${kept} is held by an emulator that's running.`);
 }
 export async function startEmulator(options = {}) {
     const root = path.resolve(options.root ?? process.cwd());
@@ -135,9 +202,7 @@ export async function startEmulator(options = {}) {
     catch {
         throw new Error(`Couldn't find @devvit/web in ${root}. Install the project's dependencies first (npm install).`);
     }
-    if (!devvitTested(devvitVersion)) {
-        complain(`This project has Devvit ${devvitVersion}. devvit-emu is tested with ${TESTED_DEVVIT.from} through ${TESTED_DEVVIT.through}.x, so some of it may not work here. If something doesn't, check for a newer devvit-emu.`);
-    }
+    warnIfUntested(devvitVersion);
     // A project that builds with something else has no Vite of its own, and gets the emulator's.
     const vite = await importFromProject("vite").catch(() => import("vite"));
     // devvit.json, as Devvit reads it: defaults filled in, permissions worked out.
@@ -789,6 +854,7 @@ export async function startEmulator(options = {}) {
                 subreddit: [...subredditSettings],
                 // The emulator config's, then this subreddit's own there, then what's been saved from the shell's form.
                 configured: () => ({ ...config.settings, ...installation.settings, ...Object.fromEntries(savedForTheApp), ...Object.fromEntries(installation.saved) }),
+                env: true,
             },
             runTask: (name, data, job) => here.run(installation, () => runTask(name, data, job)),
             experiments: experimentsNow,
@@ -1234,16 +1300,15 @@ export async function startEmulator(options = {}) {
             }),
         },
     };
+    // Vite's cache, unless the project's Vite config names one.
+    const cache = userConfig.cacheDir ? undefined : ownViteCache(root);
     const viteServer = await vite.createServer({
         ...userConfig,
         configFile: false,
         root: clientRoot,
         publicDir: userConfig.publicDir ?? publicDir ?? false,
         envDir: userConfig.envDir ?? root,
-        // Each emulator's own, by the port it was asked for, where Vite keeps it: two at once on one project, as
-        // tests run them, would otherwise each make the other's prepared dependencies out of date, and its page answer
-        // 504. The port it's given is only known once Vite is running.
-        cacheDir: userConfig.cacheDir ?? path.join(root, "node_modules", ".vite", `devvit-emu-${options.port ?? "default"}`),
+        cacheDir: userConfig.cacheDir ?? cache.dir,
         mode: "development",
         appType: "mpa",
         // Vite marks what it and its plugins write into a page with this, so the page's policy lets those through.
@@ -1264,11 +1329,16 @@ export async function startEmulator(options = {}) {
             // Only the emulator's own pages may read what this server answers.
             cors: { origin: (origin, allow) => allow(null, ownOrigin(origin, [shellPort, webviewPort])) },
         },
+    }).catch((error) => {
+        cache?.release();
+        throw error;
     });
     const ssr = viteServer.environments?.ssr;
     const runner = vite.createServerModuleRunner && ssr ? vite.createServerModuleRunner(ssr, { hmr: false }) : undefined;
-    if (runner)
+    if (runner) {
         importCommonJsAsBundled(runner);
+        starExportsFromTheStart(runner);
+    }
     const importModule = (file) => (runner ? runner.import(file) : viteServer.ssrLoadModule(file));
     const configFile = options.configFile ? path.resolve(root, options.configFile) : CONFIG_NAMES.map((name) => path.join(root, name)).find((file) => fs.existsSync(file));
     const loadConfig = async () => {
@@ -1687,6 +1757,7 @@ export async function startEmulator(options = {}) {
     }
     catch (error) {
         await viteServer.close();
+        cache?.release();
         throw new Error(`Couldn't load ${path.relative(root, configFile ?? "")}:\n${describe(error)}`);
     }
     reddit.runs.quiet = options.quiet ?? config.quiet ?? false;
@@ -1699,20 +1770,36 @@ export async function startEmulator(options = {}) {
             install(one);
         for (const [name, one] of worldsElsewhere(config.elsewhere, (name) => installations.has(name.toLowerCase()), appName, reddit))
             elsewhere.set(name, { world: one });
-        shellPort = await freePortPair(options.port ?? config.port ?? 5300);
-        webviewPort = shellPort + 1;
-        // A port taken in the moment since it was found free is a start that failed, and not an error nobody hears of.
         const listening = (server, port) => new Promise((resolve, reject) => server.once("error", reject).listen(port, "127.0.0.1", resolve));
         await listening(internalServer, 0);
         internalPort = internalServer.address().port;
-        await listening(shell.server, shellPort);
-        await viteServer.listen(webviewPort);
+        // A pair found free can be taken in the moment before it's listened on, by another emulator starting beside
+        // this one, as a project's test files start theirs. Then it's the next free pair, as it would have been.
+        let from = options.port ?? config.port ?? 5300;
+        for (let tries = 1;; tries++) {
+            shellPort = await freePortPair(from);
+            webviewPort = shellPort + 1;
+            try {
+                await listening(shell.server, shellPort);
+                await viteServer.listen(webviewPort);
+                break;
+            }
+            catch (error) {
+                if (shell.server.listening)
+                    await new Promise((resolve) => shell.server.close(resolve));
+                const taken = error.code === "EADDRINUSE" || !(await portIsFree(webviewPort));
+                if (!taken || tries === 20)
+                    throw error;
+                from = shellPort + 2;
+            }
+        }
     }
     catch (error) {
         // What was opened on the way is closed, so whoever started it is told and isn't left waiting on a watcher.
         shell.close();
         internalServer.close();
         await viteServer.close();
+        cache?.release();
         throw error;
     }
     void loadServer();
@@ -1814,6 +1901,7 @@ export async function startEmulator(options = {}) {
             shell.close();
             internalServer.close();
             await viteServer.close();
+            cache?.release();
         },
     };
 }

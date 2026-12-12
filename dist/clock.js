@@ -7,14 +7,18 @@
  */
 const RealDate = Date;
 let offset = 0;
-let installed = false;
+let installed;
+/**
+ * Whether something else's `Date` is in place of the real one, or of this one: Vitest's fake timers, or the like.
+ * Moving this clock wouldn't move it, and putting this one over it would take it from whatever put it there.
+ */
+const replaced = () => globalThis.Date !== (installed ?? RealDate);
 function install() {
-    if (installed)
+    if (installed || replaced())
         return;
-    installed = true;
     // One function, so that `Date.now` is the same thing each time it's asked for.
     const now = () => RealDate.now() + offset;
-    globalThis.Date = new Proxy(RealDate, {
+    installed = globalThis.Date = new Proxy(RealDate, {
         // `new Date()` is now. With anything given, it's the date that was asked for. Either way it's made as
         // whatever was asked to be made, which is a class of the app's own where it has one that extends `Date`.
         construct: (target, args, made) => Reflect.construct(target, args.length ? args : [now()], made),
@@ -31,6 +35,8 @@ export const clock = {
     advance(ms) {
         if (!(ms > 0))
             throw new Error("The clock only moves forward");
+        if (replaced())
+            throw new Error("Date has been replaced by something else here, as Vitest's fake timers replace it (vi.useFakeTimers), so the emulator's clock can't move it, and nothing would come due. Move the clock with the platform's advance alone, and leave Date out of the fake timers: vi.useFakeTimers({ toFake: [...] }) without \"Date\", or vi.useRealTimers() first.");
         install();
         offset += ms;
     },

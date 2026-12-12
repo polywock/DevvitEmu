@@ -15,14 +15,15 @@ export declare function createMedia(world: World, limits?: Limits): Service;
 /** A setting's name as an environment variable: `openaiApiKey` is `OPENAI_API_KEY`. */
 export declare const settingEnvName: (name: string) => string;
 /**
- * `settings.get`. A value comes from the emulator config's `settings`, else from the environment under the setting's
- * name in capitals (`.env.local` and `.env` are loaded), else it's unset and the SDK applies the declared default.
+ * `settings.get`. A value comes from the emulator config's `settings`, else, where `env` says, from the environment
+ * under the setting's name in capitals (`.env.local` and `.env` are loaded), else it's unset and the SDK applies the
+ * declared default.
  */
 export declare function createSettings(declared: {
     global: string[];
     subreddit: string[];
     selects?: string[];
-}, configured: () => Record<string, unknown>): Service;
+}, configured: () => Record<string, unknown>, env: boolean): Service;
 /** `by` is the run of the app's server that queued it, where one did: it's what the job's own run came of. */
 export type Job = {
     id: string;

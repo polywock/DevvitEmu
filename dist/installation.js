@@ -168,7 +168,7 @@ export function installApp(world, app) {
             selects: settingValuesIn([...settingFields(app.appConfig, "global"), ...settingFields(app.appConfig, "subreddit")])
                 .filter((field) => field.type === "select" || field.type === "multiSelect")
                 .map((field) => String(field.name)),
-        }, app.settings.configured),
+        }, app.settings.configured, app.settings.env),
         Scheduler: scheduler.plugin,
         Notifications: createNotifications(world, { approved: app.approved, granted: () => app.granted().notifications === true, owner: app.owner }),
         Realtime: permitted(world, createRealtime(world), asked.realtime, "realtime", "realtime"),

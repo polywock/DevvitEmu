@@ -74,17 +74,18 @@ function fieldValue(value) {
 /** A setting's name as an environment variable: `openaiApiKey` is `OPENAI_API_KEY`. */
 export const settingEnvName = (name) => name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toUpperCase();
 /**
- * `settings.get`. A value comes from the emulator config's `settings`, else from the environment under the setting's
- * name in capitals (`.env.local` and `.env` are loaded), else it's unset and the SDK applies the declared default.
+ * `settings.get`. A value comes from the emulator config's `settings`, else, where `env` says, from the environment
+ * under the setting's name in capitals (`.env.local` and `.env` are loaded), else it's unset and the SDK applies the
+ * declared default.
  */
-export function createSettings(declared, configured) {
+export function createSettings(declared, configured, env) {
     // Reddit keeps what's chosen in a select as a list, of one where only one can be chosen, however it's given here.
     const selects = new Set(declared.selects);
     const read = (names) => {
         const settings = {};
         const values = configured();
         for (const name of names) {
-            const given = name in values ? values[name] : process.env[settingEnvName(name)] || undefined;
+            const given = name in values ? values[name] : env ? process.env[settingEnvName(name)] || undefined : undefined;
             const value = fieldValue(selects.has(name) && typeof given === "string" ? [given] : given);
             if (value)
                 settings[name] = value;

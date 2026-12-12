@@ -328,6 +328,82 @@ export function importCommonJsAsBundled(runner) {
         return processImport({ ...Object.fromEntries(missing.map((name) => [name, whole[name]])), ...exports }, fetched, metadata);
     };
 }
+export function starExportsFromTheStart(runner) {
+    const evaluator = runner.evaluator;
+    const run = evaluator?.runInlinedModule?.bind(evaluator);
+    const modules = runner.evaluatedModules;
+    if (!evaluator || !run || !modules?.getModuleByUrl)
+        return;
+    const moduleAt = (url) => modules.getModuleByUrl(url);
+    /** What a module re-exports everything of, by the address it imports each from, in its order, from its code as Vite has it. */
+    const starsOf = (code) => {
+        const imported = new Map([...code.matchAll(/const (__vite_ssr_import_\d+__) = await __vite_ssr_import__\(("(?:[^"\\]|\\.)*")/g)].map(([, name, url]) => [name, JSON.parse(url)]));
+        return [...code.matchAll(/__vite_ssr_exportAll__\((__vite_ssr_import_\d+__)\)/g)].map(([, name]) => imported.get(name)).filter((url) => url !== undefined);
+    };
+    /**
+     * The code of each module re-exported, and of those it re-exports, fetched before a module runs: fetching runs
+     * nothing, and Vite would fetch each when it came to it. Then a name can be followed through one that hasn't run.
+     */
+    const fetchStars = async (urls, importer, seen = new Set()) => {
+        if (!runner.cachedModule)
+            return;
+        for (const url of urls) {
+            if (seen.has(url))
+                continue;
+            seen.add(url);
+            const one = await runner.cachedModule.call(runner, url, importer).catch(() => undefined);
+            if (one?.meta?.code)
+                await fetchStars(starsOf(one.meta.code), one.meta.file ?? one.meta.id, seen);
+        }
+    };
+    // The modules being looked in, so that two that re-export each other don't look in each other for ever.
+    const looking = new Set();
+    const find = (sources, key) => {
+        if (typeof key === "symbol" || key === "default" || key === "__esModule")
+            return;
+        for (const url of sources) {
+            const one = moduleAt(url);
+            if (!one || looking.has(url))
+                continue;
+            looking.add(url);
+            try {
+                if (one.exports) {
+                    // Read, and not asked with `in`, so that one still running is looked in where its names come from too.
+                    const value = one.exports[key];
+                    if (value !== undefined || key in one.exports)
+                        return { value };
+                }
+                else if (one.meta?.code) {
+                    // Not run yet: its own names aren't there, but what it re-exports is, from where it comes.
+                    const found = find(starsOf(one.meta.code), key);
+                    if (found)
+                        return found;
+                }
+            }
+            finally {
+                looking.delete(url);
+            }
+        }
+    };
+    evaluator.runInlinedModule = async (context, code, module) => {
+        const exports = context?.__vite_ssr_exports__;
+        const sources = starsOf(code);
+        if (!exports || !sources.length)
+            return run(context, code, module);
+        await fetchStars(sources, module?.meta?.file ?? module?.id);
+        // Only what's read. Nothing is listed, and `in` doesn't find it, since that's how Vite asks whether a name is
+        // still to be copied in.
+        Object.setPrototypeOf(exports, new Proxy(Object.create(null), { get: (_, key) => find(sources, key)?.value }));
+        try {
+            // Every name is its own by the module's end, which is put back as it was there: Vite seals it after.
+            return await run(context, `${code}\n;Object.setPrototypeOf(__vite_ssr_exports__, null)`, module);
+        }
+        finally {
+            if (Object.isExtensible(exports))
+                Object.setPrototypeOf(exports, null);
+        }
+    };
+}
 /** The real `fetch`, for the emulator's own requests. */
 export const nativeFetch = globalThis.fetch;
 /**

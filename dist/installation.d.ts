@@ -67,10 +67,12 @@ export declare function installApp(world: World, app: {
     limits: Limits;
     redis: Redis;
     products: Product[];
+    /** `env`: a setting that isn't configured is read from the environment. */
     settings: {
         global: string[];
         subreddit: string[];
         configured: () => Record<string, unknown>;
+        env: boolean;
     };
     runTask: (name: string, data: unknown, job: Job) => Promise<unknown>;
     /** Whether a job runs by itself when its time comes. Not in tests, where nothing comes due. */

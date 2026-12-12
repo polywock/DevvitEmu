@@ -1,4 +1,5 @@
 import { type Phase } from "./shell.ts";
+export { devvitTested, TESTED_DEVVIT } from "./tested.ts";
 export type StartOptions = {
     /** The Devvit project. Defaults to the current directory. */
     root?: string;
@@ -21,17 +22,15 @@ export type StartOptions = {
     from?: string;
 };
 /**
- * The Devvit releases the emulator's own tests pass on: from the first, through every release of the last minor.
- * The emulator stands in for parts of Devvit that aren't public and change between releases, so outside this range
- * it may work or may not, and says so when it starts. `from` is also the floor of the `@devvit/web` peer dependency
- * in package.json, which is what stops an install on anything older. Raise the two together.
+ * Where Vite keeps what it prepares of the project's dependencies, for this emulator alone while it runs. Two at once
+ * on one project, as a project's tests start them, would each make the other's prepared dependencies out of date, and
+ * its page answer 504. So each running emulator holds one with a lock file naming its process, the first that's free,
+ * and the next to run takes it up again, prepared. A lock whose process has gone was left by one that was killed.
  */
-export declare const TESTED_DEVVIT: {
-    from: string;
-    through: string;
+export declare function ownViteCache(root: string): {
+    dir: string;
+    release: () => void;
 };
-/** Whether a Devvit version is one the emulator is tested with. Pre-releases count as the release they lead to. */
-export declare function devvitTested(version: string): boolean;
 export declare function startEmulator(options?: StartOptions): Promise<{
     url: string;
     webviewUrl: string;

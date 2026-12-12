@@ -108,6 +108,31 @@ export declare function captureAppServer(onServer: (server: http.Server) => void
 export declare function importCommonJsAsBundled(runner: {
     processImport?: (exports: any, fetched: any, metadata: any) => any;
 }): void;
+/**
+ * Has `export * from` in the app's source give every name it re-exports from the start, as Node's own modules do,
+ * and so the bundle Reddit runs. Vite's runner copies the names in only when the module's body reaches that line. So
+ * where modules import each other in a circle through an index that re-exports them all, one that reads a name from
+ * the index as it loads, before the index has got to it, reads `undefined` here and the value on Reddit. While a module
+ * with `export *` runs, a name it hasn't copied in yet is looked for where it comes from, which is what Node would
+ * find. One that's still nowhere stays `undefined`, where Node would throw.
+ */
+type RunnerModule = {
+    exports?: any;
+    meta?: {
+        code?: string;
+        file?: string | null;
+        id?: string;
+    };
+};
+export declare function starExportsFromTheStart(runner: {
+    evaluator?: {
+        runInlinedModule?: (context: any, code: string, module: any) => Promise<any>;
+    };
+    evaluatedModules?: {
+        getModuleByUrl?: (url: string) => RunnerModule | undefined;
+    };
+    cachedModule?: (url: string, importer?: string) => Promise<RunnerModule>;
+}): void;
 /** The real `fetch`, for the emulator's own requests. */
 export declare const nativeFetch: typeof fetch;
 /**

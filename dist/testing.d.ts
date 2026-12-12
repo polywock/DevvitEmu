@@ -81,10 +81,16 @@ export type TestPlatformOptions = {
     /** The `t2_…` id of the app's own account, for code that checks it's running as itself. Made from the app's name unless given. */
     appUserId?: string;
     /**
-     * App settings, by name. One left out is read from the environment under its name in capitals. A test changes
-     * them for itself with `platform.settings`, and `reset()` puts them back.
+     * App settings, by name. One left out is unset, and the SDK gives its default. A test changes them for itself
+     * with `platform.settings`, and `reset()` puts them back.
      */
     settings?: Record<string, unknown>;
+    /**
+     * `true` reads a setting that isn't given from the environment, under its name in capitals (`openaiApiKey` is
+     * `OPENAI_API_KEY`), as the emulator does. Off unless asked, so that what a test finds doesn't hang on the shell
+     * it's run from.
+     */
+    env?: boolean;
     /**
      * Which variant of each experiment the server's `experiments.experimentVariant` answers, by name:
      * `{ new_onboarding: "enabled" }`. Only for the experiments `devvit.json` names under `featureConfig.experiments`,
@@ -477,7 +483,7 @@ export declare function createTestPlatform(devvit: DevvitServer, options?: TestP
     run: <T>(fn: () => T | Promise<T>) => Promise<T>;
     /**
      * App settings, by name, as `settings.get` reads them: change, add or delete one at any point in a test, and the
-     * code under test reads the new value on its next call. One deleted is read from the environment again. A
+     * code under test reads the new value on its next call. One deleted is unset again, or read from the environment with `env`. A
      * subreddit's own settings, which win over these, are `platform.in(name).settings`.
      */
     settings: Record<string, unknown>;
