@@ -1,6 +1,6 @@
 ---
 name: devvit-emu-new-devvit
-description: For devvit-emu's own maintainers. Use when a new @devvit/web release or next build is out, when the nightly workflow fails on Devvit's latest or next, when a project warns that devvit-emu isn't tested with its Devvit, or before raising TESTED_DEVVIT. Covers testing devvit-emu on it, diffing it against the release before, finding what the emulator leans on that changed, asking Reddit what's unclear, logging what was checked, moving the repository and the probe to it, and claiming the new version.
+description: For devvit-emu's own maintainers. Use when a new @devvit/web release or next build is out, when the nightly workflow fails on Devvit's latest or next, when a project warns that devvit-emu isn't tested with its Devvit, or before raising TESTED_DEVVIT. Covers testing devvit-emu on it, diffing it against the release before, finding what the emulator leans on that changed, asking Reddit what's unclear, logging what was checked, moving the repository and the probe to it, and claiming the new version. Also which Devvits devvit-emu claims and why so few, and what to do where the emulator has to answer two Devvits differently.
 metadata:
   internal: true
 ---
@@ -18,6 +18,9 @@ Devvit's build of what it will release, so a failure there is notice, not yet br
 Passing tests aren't the end of it: they only call what the fixtures call. On the first `next` this was tried on,
 all 580 passed while the SDK had begun calling a service the emulator doesn't answer. Do every step.
 
+Which Devvits devvit-emu claims (two minors), and what's done where two Devvits have to be answered differently, is
+in [references/versions.md](references/versions.md). Read it before step 4 and step 7.
+
 ## 0. Where to start
 
 [references/checked.md](references/checked.md) is every release looked at, newest first, each line of it **done**,
@@ -33,6 +36,20 @@ npm view @devvit/web time --json | node -e 'const t=JSON.parse(require("fs").rea
 
 A version can be skipped (there's no 0.15.5). Check each release after the newest in the log, against the release
 before it, and then `next` against the newest release.
+
+**When it's the nightly that failed**, read what failed before anything else. Which job says which Devvit:
+
+```bash
+gh run list --workflow test.yml --limit 5
+```
+
+```bash
+gh run view <run id> --log-failed | grep -E "✖|isn't emulated yet|Error:" | head -60
+```
+
+"the Reddit call `<Service>.<Method>` isn't emulated yet" names the call the SDK has begun making, and most of the
+failures are usually that one call, seen from every test that reaches it. On 17 December 2026, 23 failures were all
+`Subreddits.UpdateSubredditSettings`. Step 2's diff then says what the SDK sends in it.
 
 **Check a release even when its `next` was checked.** A `next` is a snapshot, and the release cut from it can differ:
 `rpc Decide` was in a `next` after 0.15.6, then not in 0.15.7, then back in the `next` after it.
@@ -69,6 +86,10 @@ Then the suite, which takes some ten minutes. Run it in the background and read 
 ```bash
 npm test
 ```
+
+A fix is held to both Devvits, the swapped one and the lockfile's: run the suite on the swapped one, put the
+lockfile's back (below, "Put it back"), and run it again. While a fix is being worked on, the files that failed are
+enough, `node --test test/<file>.test.ts`; the whole suite is for the end.
 
 A failure in a test held to a record (`probe.test.ts`, `redis.test.ts` and the others in AGENTS.md's table) is
 either the emulator answering a changed SDK wrongly, or the SDK now asking something differently. A failure in
@@ -166,13 +187,13 @@ What isn't nothing:
   worth answering early, since nothing on an older release asks for it.
 - **Something that moved** (a header, a field in the frame's context, a path the emulator loads by name): change the
   emulator to work with every release it claims, the oldest included. The CI matrix runs the first and last of each
-  minor, so both are checked.
+  minor, so both are checked. Tell the two apart by what the SDK sends, never by asking which Devvit is installed.
 - **Answers that changed in a record**: record again on the new release, and make the emulator answer the new way.
   A record only holds the emulator on the Devvit it was made with: an older client missing a command is let off
   (`heldToReddit` in `test/on-reddit.ts`). Where the new client asks Reddit another way, so Reddit answers the old
-  client and the new one differently, keep the old record: copy it from git into
-  `test/fixtures/on-reddit/before-<the new release>/` before recording over it, and the tests hold every older Devvit
-  to it (`recordFor`). `updateSettings` after 0.15.8 is the first, in `before-0.15.9`.
+  client and the new one differently, keep the old record in `test/fixtures/on-reddit/before-<the new release>/`, as
+  [references/versions.md](references/versions.md) says, with the other ways two Devvits come to be answered
+  differently.
 - **Nothing**: often the case for a patch release. Say so in the log, with what was read.
 
 ### Asking Reddit, as it was done
@@ -180,6 +201,19 @@ What isn't nothing:
 - **One suite on its own** is quicker than all of them, a couple of minutes: `node tools/record.ts --only api`. Add
   the case to `test/cases/<suite>.ts` first. A case's answer is text that reads the same every run, so read it back
   through `shown` and name what's made with `called`.
+- **From `next`, before it's released.** The probe takes it as step 1 swaps it in, and the recorder uploads it with
+  `next`'s CLI; Reddit already answers its new calls. What's learned is the pre-release's: see
+  [references/versions.md](references/versions.md), "A pre-release".
+- **One refusal can hide everything.** The first recording of the settings suites from 0.15.9's pre-release had
+  every change refused for the same reason, `allowChatPostCreation`, which the cases sent with everything else, so
+  nothing was learned of what Reddit takes. A case that sends each thing alone ("each setting sent alone, as it
+  already is", in `test/cases/setup.ts`) names every refusal in one recording, and the next recording, without
+  them, answers the question. When a recording comes back all one refusal, ask the pieces alone before anything
+  else.
+- **What Reddit changed on its side shows up too.** A recording for one thing may find answers changed that have
+  nothing to do with the release, as modmail did while the settings were recorded: tell it from the SDK's diff, and
+  it's every Devvit's ([references/versions.md](references/versions.md)). A failure on Reddit's side, a 500, twice in a row is still to be
+  asked again on another day before it's trusted.
 - **An answer that changed for the subreddit's sake, not Reddit's**, isn't kept. Recording `api` once found the
   probe's subreddit had lost its banner and icon, which "the subreddit, as it's dressed" showed. The record is meant
   to show a dressed subreddit, so that one answer was put back from git and the person told. Read every "changed"
@@ -225,6 +259,10 @@ npm install -D @devvit/web@^0.15.7 @devvit/blob@^0.15.7
 Then `npm run check`, since the types change too, and the suite. In `.github/workflows/test.yml`, the `devvit`
 matrix holds the newest release of each minor: move it to this one.
 
+The playground runs on this repository's `node_modules`, so it has what the lockfile has. Something only a newer
+Devvit has shows there once the repository has moved to it, and until then the playground calls it only where it's
+there.
+
 ## 7. Claim it
 
 When `latest` moves to a new minor and the tests pass on it:
@@ -232,11 +270,10 @@ When `latest` moves to a new minor and the tests pass on it:
 - Raise `through` in `TESTED_DEVVIT` (`src/tested.ts`). Projects on the new minor stop getting the warning, from the emulator and the test platform.
 - Add the minor's first release to the `devvit` matrix in `.github/workflows/test.yml`, and keep its newest there as
   releases come.
-- Say so in `CHANGELOG.md`.
-
-Dropping an old minor is the other way round: raise `from` in `TESTED_DEVVIT`, the `@devvit/web` peer range in
-`package.json`, and take it out of the matrix. That's a `minor` release of devvit-emu, since a project has to change
-for it.
+- Drop the oldest minor, so two are claimed: [references/versions.md](references/versions.md), "Claiming a minor,
+  and dropping one", which is more than the range.
+- Say both in `CHANGELOG.md`. It's a `minor` release of devvit-emu, since a project on the dropped minor has to
+  change: pin the devvit-emu before it, or move up.
 
 ## Put it back
 

@@ -310,7 +310,9 @@ is done, and what was learned doing it, is in the `devvit-emu-dev` skill,
 `TESTED_DEVVIT` in [src/tested.ts](src/tested.ts) is the range the emulator claims, its floor is the
 `@devvit/web` peer dependency in `package.json`, and [.github/workflows/test.yml](.github/workflows/test.yml) is
 where it's all checked. They move together. The peer range has no ceiling on purpose: a new Devvit shouldn't stop
-anyone installing, only earn the startup warning until it's been tested.
+anyone installing, only earn the startup warning until it's been tested. Which Devvits that is (two minors, the
+latest and the one before), why so few, and what's done where two Devvits have to be answered differently is
+[.agents/skills/devvit-emu-new-devvit/references/versions.md](.agents/skills/devvit-emu-new-devvit/references/versions.md).
 
 The same workflow runs every night against Devvit's `latest` and `next` builds, and can be run by hand from the
 Actions tab. It publishes nothing. When it fails, a Devvit release has changed something the emulator leans on, and

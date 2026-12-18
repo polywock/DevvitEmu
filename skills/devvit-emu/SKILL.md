@@ -50,8 +50,10 @@ Options: `--port <n>`, `--no-open`, `--env <file>` (after `.env` and `.env.local
 `--root <dir>`, `--from <file>` (start from a snapshot, as an upgrade), `--save <file>` (set up, save a snapshot, and
 stop).
 
-If the install fails on a peer dependency, upgrade Devvit rather than force it. A `-next` pre-release of Devvit is the
-one case for `--legacy-peer-deps`. Node has to be 22 or newer.
+devvit-emu is tested with Devvit's latest minor and the one before it. If the install fails on a peer dependency,
+the project's Devvit is older than that: upgrade Devvit rather than force it, or install the devvit-emu that was
+tested with it, which its changelog says. A `-next` pre-release of Devvit is the one case for `--legacy-peer-deps`.
+Node has to be 22 or newer.
 
 ## Check on it without looking
 
