@@ -8,6 +8,7 @@ import path from "node:path"
 import { beforeEach, test } from "node:test"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { clock } from "../src/clock.ts"
+import { communityStatusOf } from "./support.ts"
 import { warnIfUntested } from "../src/tested.ts"
 import { defineBase } from "../src/config.ts"
 import { createTestPlatform } from "../src/testing.ts"
@@ -952,6 +953,24 @@ test("clones run side by side, each answering its own requests", { skip }, async
 	assert.deepEqual(await Promise.all([count(one, 5), count(two, 3)]), ["5", "3"])
 	assert.deepEqual([one.world.feed()[0]?.title, two.world.feed()[0]?.title, base.world.feed().length], ["Counted 5", "Counted 3", 0])
 	assert.equal(await base.run(() => devvit.redis.get("count")), "0")
+})
+
+test("a community status is the subreddit's, a copy keeps it, it runs out on the emulator's clock, and reset clears it", { skip }, async () => {
+	const p = createTestPlatform(devvit, { appName: "demo" })
+	const status = async () => communityStatusOf(devvit, await devvit.reddit.getCurrentSubreddit())
+	try {
+		await p.run(async () => (await status()).set({ emojiName: "snoo_smile", text: "Open for questions", expiresAt: new Date(Date.now() + 60_000) }))
+		assert.equal(p.world.communityStatus?.emojiName, "snoo_smile")
+		assert.equal((await p.clone().run(async () => (await status()).get()))?.emojiName, "snoo_smile")
+		assert.ok(p.world.log.some((line) => line.text === "The app set r/" + p.world.subreddit.name + "'s community status: Open for questions"))
+		await p.advance(61_000)
+		assert.equal(await p.run(async () => (await status()).get()), undefined)
+		await p.run(async () => (await status()).set({ emojiName: "snoo_hearteyes" }))
+		p.reset()
+		assert.equal(await p.run(async () => (await status()).get()), undefined)
+	} finally {
+		clock.reset()
+	}
 })
 
 /**

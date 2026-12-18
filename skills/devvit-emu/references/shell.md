@@ -12,7 +12,8 @@ the tools for looking into it docked beside.
   removal reason, its suggested comment sort, crowd control, reports ignored or snoozed, the sidebar's widgets,
   flair templates, invites. So the shell is where an app is seen to have done what it did.
 - **The subreddit's page.** Toned by the subreddit's Base, Key and Pinned colours where the config gives them, as
-  Reddit tones it. Its header, with its banner, icon and name, as the config dresses it, and Create Post, Join (or Joined) for
+  Reddit tones it. Its header, with its banner, icon and name, as the config dresses it, the community status the app has set under
+  the name, and Create Post, Join (or Joined) for
   anyone who doesn't moderate, Mod Tools for a moderator, and the `…` menu, which
   holds the app's menu items for the subreddit, as Reddit's does. Beside the feed and a post, where the stage is
   wide enough for both, the sidebar: its title and description, when it was made, who it lets in, how many have

@@ -169,7 +169,10 @@ What isn't nothing:
   minor, so both are checked.
 - **Answers that changed in a record**: record again on the new release, and make the emulator answer the new way.
   A record only holds the emulator on the Devvit it was made with: an older client missing a command is let off
-  (`heldToReddit` in `test/on-reddit.ts`).
+  (`heldToReddit` in `test/on-reddit.ts`). Where the new client asks Reddit another way, so Reddit answers the old
+  client and the new one differently, keep the old record: copy it from git into
+  `test/fixtures/on-reddit/before-<the new release>/` before recording over it, and the tests hold every older Devvit
+  to it (`recordFor`). `updateSettings` after 0.15.8 is the first, in `before-0.15.9`.
 - **Nothing**: often the case for a patch release. Say so in the log, with what was read.
 
 ### Asking Reddit, as it was done

@@ -62,3 +62,25 @@ export const choose = async (page: { click(selector: string): Promise<void> }, m
 	await page.click(menu)
 	await page.click(`[role="menuitemradio"][data-value="${value}"]`)
 }
+
+/**
+ * A subreddit's community status, from @devvit/reddit in the release after 0.15.8. On a Devvit without it, the
+ * platform is asked as that release's `Subreddit.js` asks it, so the emulator's answer is held to the same calls
+ * either way.
+ */
+export const communityStatusOf = (sdk: any, subreddit: any) => {
+	if (typeof subreddit.setCommunityStatus === "function") return { get: () => subreddit.getCommunityStatus(), set: (options: { emojiName: string; text?: string; expiresAt?: Date }) => subreddit.setCommunityStatus(options), clear: () => subreddit.clearCommunityStatus() }
+	const client = () => (globalThis as any).devvit.config.use({ name: "Subreddits" })
+	const subredditId = subreddit.id
+	return {
+		get: async () => {
+			const { status } = await client().GetCommunityStatus({ subredditId }, sdk.context.metadata)
+			return status ? { emojiName: status.emojiName, ...(status.richtextJson == null ? {} : { richtext: status.richtextJson }), ...(status.expiresAt == null ? {} : { expiresAt: new Date(status.expiresAt * 1000) }) } : undefined
+		},
+		set: async (options: { emojiName: string; text?: string; expiresAt?: Date }) => {
+			const richtextJson = options.text == null ? undefined : JSON.stringify({ document: [{ e: "par", c: [{ e: "text", t: options.text }] }] })
+			await client().SetCommunityStatus({ subredditId, emojiName: options.emojiName, richtextJson, expiresAt: options.expiresAt == null ? undefined : Math.floor(options.expiresAt.getTime() / 1000) }, sdk.context.metadata)
+		},
+		clear: async () => void (await client().DeleteCommunityStatus({ subredditId }, sdk.context.metadata)),
+	}
+}

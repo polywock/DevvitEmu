@@ -5,11 +5,19 @@ additions, a minor for anything a project has to change for.
 
 ## Unreleased
 
+### Added
+
+- **A subreddit's community status**, which Devvit's pre-release of 0.15.9 lets an app set:
+  `subreddit.setCommunityStatus`, `getCommunityStatus` and `clearCommunityStatus`. It reads back until it runs out,
+  and the shell shows it under the subreddit's name. It follows the pre-release, and isn't asked of Reddit yet.
+
 ### Fixed
 
 - **`subreddit.updateSettings` works on Devvit's pre-release of 0.15.9**, which changes a subreddit's settings by a
-  new call that sends only what's to change. It threw "isn't emulated yet". What it doesn't send is left as it was,
-  and what it does is taken as Reddit took the same settings from the call before.
+  new call that sends only what's to change. It threw "isn't emulated yet". It's answered as Reddit answered that
+  call from the pre-release in December 2026: it takes the posting and commenting rules as well, refuses a change of
+  type, and refuses `allowChatPostCreation` on a subreddit without chat posts, so passing back everything
+  `subreddit.settings` read is refused. That last looks like something Reddit may change before the release.
 - **Modmail answers as Reddit does now**: `createConversation` to the app itself fails with a 500, and a conversation
   the app writes to the moderators, with nobody else in it, isn't `isRepliable`.
 

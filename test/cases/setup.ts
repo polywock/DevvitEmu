@@ -50,8 +50,19 @@ const kept = async (sdk: any): Promise<Kept | undefined> => {
 	const stored = await sdk.redis.get(FOUND)
 	return stored ? (JSON.parse(stored) as Kept) : undefined
 }
+/**
+ * The settings as they were found, to be sent. The client after 0.15.8 sends only what it's given, and Reddit then
+ * refuses `allowChatPostCreation` on a subreddit without chat posts, even as it already is, and changes nothing. So
+ * it's left out: the client before sends every setting whatever it's given, and the one after has nothing to refuse.
+ */
+const sendable = (found: Kept): Record<string, any> => {
+	const { allowChatPostCreation: _left, ...rest } = found.settings
+	return rest
+}
 /** Everything as it was found, said outright, so nothing rides on what the client last read. */
-const putBack = async (sdk: any, found: Kept): Promise<void> => (await here(sdk)).updateSettings({ ...found.settings, type: found.type, title: found.title, description: found.description })
+const putBack = async (sdk: any, found: Kept): Promise<void> => (await here(sdk)).updateSettings({ ...sendable(found), type: found.type, title: found.title, description: found.description })
+/** What the client after 0.15.8 sends of what `updateSettings` is given, which is all a subreddit's settings it may change. */
+const UPDATABLE = ["acceptFollowers", "allOriginalContent", "allowChatPostCreation", "allowDiscovery", "allowGalleries", "allowImages", "allowPolls", "allowPredictionContributors", "allowPredictions", "allowPredictionsTournament", "allowTalks", "allowVideos", "allowedMediaInComments", "allowedPostType", "crosspostable", "headerTitle", "keyColor", "originalContentTagEnabled", "restrictCommenting", "restrictPosting", "shouldArchivePosts", "spoilersEnabled"]
 
 /**
  * What the cases change, each to something it isn't, in the order they're changed. One more is changed each time,
@@ -75,7 +86,7 @@ const oneMore = (name: string): Case => async (sdk) => {
 	if (!found) return "(not asked: nothing was kept at the start)"
 	if ((await sdk.redis.get(CHANGING)) !== "yes") return "(not asked: the settings have been put back)"
 	const known = await setting(sdk)
-	const changed = await asked(async () => (await here(sdk)).updateSettings({ ...found.settings, type: found.type, title: found.title, description: found.description, ...changes(found, ORDER.indexOf(name) + 1) }), known)
+	const changed = await asked(async () => (await here(sdk)).updateSettings({ ...sendable(found), type: found.type, title: found.title, description: found.description, ...changes(found, ORDER.indexOf(name) + 1) }), known)
 	// Reddit is a few seconds in reading a change back, and not the same few each time, so what took is read later.
 	await wait(4500)
 	return changed
@@ -108,7 +119,7 @@ const settings: Record<string, Case> = {
 	"a kind of subreddit there isn't": async (sdk) => {
 		const found = await kept(sdk)
 		if (!found) return "(not asked: nothing was kept at the start)"
-		const changed = await asked(async () => (await here(sdk)).updateSettings({ ...found.settings, title: found.title, description: found.description, type: "a_kind_there_isnt" }), await setting(sdk))
+		const changed = await asked(async () => (await here(sdk)).updateSettings({ ...sendable(found), title: found.title, description: found.description, type: "a_kind_there_isnt" }), await setting(sdk))
 		await wait(1000)
 		return { changed, "read back, the same as before": (await here(sdk)).type === found.type }
 	},
@@ -119,6 +130,15 @@ const settings: Record<string, Case> = {
 		const changed = await asked(() => putBack(sdk, found), known)
 		await wait(1500)
 		return { changed, "what moved": moved(found, await here(sdk), known) }
+	},
+	"each setting sent alone, as it already is": async (sdk) => {
+		const found = await kept(sdk)
+		if (!found) return "(not asked: nothing was kept at the start)"
+		const known = await setting(sdk)
+		const answers: Record<string, unknown> = {}
+		for (const name of UPDATABLE) answers[name] = await asked(async () => (await here(sdk)).updateSettings({ [name]: found.settings[name] }), known)
+		await wait(1500)
+		return { answers, "what moved": moved(found, await here(sdk), known) }
 	},
 	...steps(0, 2),
 }

@@ -16,10 +16,20 @@ through `updateSettings`, and pass now.
   what it's told to change (wrapper types, so what isn't set isn't sent), Reddit's `PATCH
   /api/v1/subreddit/update_settings`, and may now change `allowedMediaInComments` as well. It no longer sends
   `wikiEnabled`, `over18` or the name. **Done:** both calls are answered by `settingsChanged` in
-  `src/plugins/reddit.ts`, which leaves alone what isn't sent, and otherwise takes what `SiteAdmin` was recorded
-  taking. **Open:** what Reddit takes from the new call may not be what it took from the old one, a partial update
-  being the point of it. Record the settings suites (`node tools/record.ts --setup`) with the probe on a Devvit
-  that has it, and hold the emulator to that.
+  `src/plugins/reddit.ts`. Recorded with the probe on this `next` the same day (`node tools/record.ts --setup`):
+  Reddit refused every change the probe asked, "INVALID_OPTION: that option is not valid: allow_chat_post_creation",
+  since the cases passed back all the settings read, with `allowChatPostCreation: false`, on a subreddit without
+  chat posts. So the cases leave it out now, and a new one sends each setting alone. Recorded again: only that one is
+  refused. Reddit took `restrictCommenting` and `restrictPosting` besides the five `SiteAdmin` took, left the title,
+  `crosspostable`, `allowImages` and `allowVideos`, refused another type with "VALIDATION_ERRORS: Go to new Reddit or
+  the Reddit app to change your community type.: sr", and refused a type there isn't as `3 INVALID_ARGUMENT`, not
+  `2 UNKNOWN`. The emulator answers each call as it was answered, and the records made on 0.15.7 are kept in
+  `test/fixtures/on-reddit/before-0.15.9`, which `recordFor` in `test/on-reddit.ts` holds older Devvits to.
+  **Open:** the settings not asked to change (`acceptFollowers`, `allowDiscovery`, `allowTalks`, the predictions,
+  `allowedMediaInComments`, `headerTitle`, `keyColor` and the rest) are left, as `SiteAdmin` left them, which the new
+  call may not. Add them to `ORDER` in `test/cases/setup.ts` to ask. And all of it is a pre-release's: record
+  `--setup` again on 0.15.9 when it's out. Refusing `allowChatPostCreation` as it already is looks like something
+  Reddit may change by then.
 - **Modmail, found while recording, on Reddit's side**, since `next` changed nothing of the SDK's modmail: twice
   running, `createConversation` to the app itself failed with a 500, a conversation the app wrote to the moderators
   read `isRepliable: false`, and `lastUpdated` was gone again from the subreddits listed. **Done:** in
@@ -28,8 +38,13 @@ through `updateSettings`, and pass now.
 - **Community status: `Subreddits.GetCommunityStatus`, `SetCommunityStatus` and `DeleteCommunityStatus`**, reached by
   `subreddit.getCommunityStatus()`, `setCommunityStatus({ emojiName, text | richtext, expiresAt })` and
   `clearCommunityStatus()`. An emoji with a short description shown with the subreddit, set as the app's account.
-  **Open:** not emulated, so each throws "isn't emulated yet". It's something an app changes that Reddit shows, so
-  the shell has to draw it where Reddit does, and the playground use it.
+  **Done:** answered in `src/plugins/reddit.ts`, kept as `World.communityStatus`, and drawn under the subreddit's name
+  in the shell (`ui/src/stage/subreddit.tsx`). `triggers.test.ts` holds the SDK and the shell to it, `testing.test.ts`
+  the test platform, and the playground's Gatekeeper sets one at each catch. On a Devvit without the methods, the
+  tests ask the platform as `next`'s `Subreddit.js` does (`communityStatusOf` in `test/support.ts`). **Open:** what
+  Reddit refuses (an emoji there isn't, over 250 characters, a past `expiresAt`) and in what words, whether one can be
+  set or read on another subreddit, and how Reddit draws the emoji. The emulator refuses the two the protos name, in
+  words of its own. Ask once the probe can be on a release that has it.
 - **`scheduler_migration.proto` is gone from `@devvit/protos`.** Nothing: no SDK package reached it.
 - **`app_publish_request_review.proto`**: the developer portal's. Nothing.
 - **`client-meta.min.json`**, and the Subreddit mocks in `@devvit/reddit`. Nothing.

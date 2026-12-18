@@ -57,6 +57,9 @@ async function caught(what: Caught): Promise<void> {
 	await redis.zAdd("caught", { member: JSON.stringify(what), score: what.at })
 	await redis.hIncrBy("stats", "caught", 1)
 	await realtime.send("board", { caught: what })
+	// Said beside the subreddit's name for a day, which Devvit can from the release after 0.15.8.
+	const subreddit = (await reddit.getCurrentSubreddit()) as unknown as { setCommunityStatus?: (status: { emojiName: string; text: string; expiresAt: Date }) => Promise<void> }
+	await subreddit.setCommunityStatus?.({ emojiName: "snoo_shrug", text: `Gatekeeper caught u/${what.name} at the door`, expiresAt: new Date(Date.now() + 86_400_000) })
 	const { userIds } = await notifications.listOptedInUsers({})
 	if (userIds.length) await notifications.enqueue({ title: "Gatekeeper caught someone", body: `u/${what.name}'s ${what.kind}: ${what.why}`, recipients: userIds.map((userId) => ({ userId: userId as `t2_${string}`, link: what.id as `t1_${string}` | `t3_${string}`, data: { name: what.name } })) })
 }

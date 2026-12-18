@@ -1,0 +1,12 @@
+{
+	"about": "What Reddit answered for each case in test/cases, in the settings-two suite, run from the probe app in a playtest. `npm run record` writes this file. Kept for Devvit before 0.15.9, whose `updateSettings` calls Reddit another way.",
+	"recorded": "2026-12-09",
+	"devvit": "0.15.7",
+	"appVersion": "0.0.1.152",
+	"answers": {
+		"one more setting changed: allowGalleries": "\"<undefined>\"",
+		"one more setting changed: spoilersEnabled": "\"<undefined>\"",
+		"one more setting changed: restrictCommenting": "\"<undefined>\"",
+		"one more setting changed: crosspostable": "\"<undefined>\""
+	}
+}

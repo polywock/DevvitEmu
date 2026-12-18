@@ -5,7 +5,7 @@ import { after, before, test } from "node:test"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import type { PostInfo } from "../src/config.ts"
 import { startEmulator, type Emulator } from "../src/emulator.ts"
-import { ask } from "./support.ts"
+import { ask, communityStatusOf } from "./support.ts"
 
 /**
  * Triggers: each is sent when the thing it's about happens, whether the app did it through the SDK or someone did
@@ -397,6 +397,34 @@ test("what the app changes through the SDK is in the shell, the parts it has no 
 	const shown = state.posts.find((one: Sent) => one.id === made.id)
 	assert.deepEqual([shown.removed, shown.removalReason, shown.suggestedSort, shown.crowdControl, shown.snoozedReports, shown.ignoreReports], [true, "Spam", "NEW", "MEDIUM", ["Spam"], true])
 	await act({ type: "moderate", kind: "approve", targetId: made.id, userId: mod })
+})
+
+test("the app's community status is drawn under the subreddit's name, reads back, and is gone once it's cleared", async () => {
+	const until = Date.now() + 3 * 3_600_000
+	const read = await emulator.emu.as().run(async () => {
+		const status = communityStatusOf(sdk, await sdk.reddit.getCurrentSubreddit())
+		const before = await status.get()
+		await status.set({ emojiName: "snoo_smile", text: "Game day thread is live", expiresAt: new Date(until) })
+		const refused = await Promise.all([status.set({ emojiName: "snoo_smile", text: "x".repeat(251) }), status.set({ emojiName: "snoo_smile", text: "Late", expiresAt: new Date(Date.now() - 1000) })].map((one) => one.then(() => "taken", (error: Error) => error.message)))
+		return { before, after: await status.get(), refused }
+	})
+	assert.equal(read.before, undefined)
+	assert.deepEqual([read.after.emojiName, read.after.expiresAt.getTime()], ["snoo_smile", Math.floor(until / 1000) * 1000])
+	assert.match(read.after.richtext, /Game day thread is live/)
+	assert.match(read.refused[0], /250 letters at most/)
+	assert.match(read.refused[1], /only in the future/)
+	const shown = (await ask(shell, "/__emu/state")).body.communityStatus
+	assert.deepEqual([shown.emojiName, shown.expiresAt, JSON.stringify(shown.rich)], ["snoo_smile", Math.floor(until / 1000) * 1000, JSON.stringify([{ kind: "paragraph", children: ["Game day thread is live"] }])])
+
+	const cleared = await emulator.emu.as().run(async () => {
+		const status = communityStatusOf(sdk, await sdk.reddit.getCurrentSubreddit())
+		await status.clear()
+		// Clearing what isn't there is nothing, and nothing's refused.
+		await status.clear()
+		return status.get()
+	})
+	assert.equal(cleared, undefined)
+	assert.equal((await ask(shell, "/__emu/state")).body.communityStatus, undefined)
 })
 
 test("a game badge, notifications and a post's colours are kept where the shell shows them, and read back", async () => {

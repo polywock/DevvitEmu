@@ -211,9 +211,39 @@ img.sub-icon {
 	border-width: 0;
 	font-size: 18px;
 }
-.sub-name {
+.sub-titles {
 	min-width: 0;
 	flex: 1;
+}
+/* An emoji and a few words, quieter than the name, on one line. */
+.sub-status {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--muted);
+	font-size: 14px;
+	line-height: 20px;
+}
+.sub-status .md,
+.sub-status .md p {
+	min-width: 0;
+	margin: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.sub-status-emoji {
+	display: grid;
+	flex: none;
+	place-items: center;
+}
+.sub-status-emoji svg {
+	width: 16px;
+	height: 16px;
+}
+.sub-name {
+	display: block;
+	min-width: 0;
 	overflow: hidden;
 	color: var(--text);
 	font-size: 32px;

@@ -126,12 +126,24 @@ somebody, with `runAs: "USER"`, is held to it, which here it isn't.
 
 Each was asked of Reddit on a subreddit given to be changed, and answers here as it answered there.
 
-- **`subreddit.updateSettings` takes five settings and leaves the rest.** Of thirteen it was asked to change, Reddit
-  took the description, `allowPolls`, `allowGalleries`, `spoilersEnabled` and `allowedPostType`, and silently left
-  the rest. So does the emulator, and the activity log names what was left. A type there isn't is the one thing
-  refused. That was Devvit 0.15.8 and before. Its pre-release of 0.15.9 sends only the settings it's told to change,
-  by another call, which hasn't been asked of Reddit yet: the emulator answers it as the old one was answered, and
-  leaves alone what isn't sent.
+- **`subreddit.updateSettings` takes some settings and silently leaves the rest**, and which depends on the Devvit.
+  The emulator does the same, and the activity log names what was left.
+  - **Up to 0.15.8** the client sends every setting each time. Of thirteen it was asked to change, Reddit took the
+    description, `allowPolls`, `allowGalleries`, `spoilersEnabled` and `allowedPostType`. A type there isn't is the
+    one thing refused.
+  - **After 0.15.8**, as Devvit's pre-release of 0.15.9 has it, it sends only what it's given, by another call.
+    This was asked of Reddit from the pre-release in December 2026, and will be again when 0.15.9 is out. Reddit
+    took `restrictCommenting` and `restrictPosting` as well, and left the title, `crosspostable`, `allowImages` and
+    `allowVideos`. It refuses another type, "Go to new Reddit or the Reddit app to change your community type", and
+    refuses `allowChatPostCreation`, even as it already is, on a subreddit without chat posts, which is "that option
+    is not valid: allow_chat_post_creation". A refused call changes nothing. So passing back what
+    `subreddit.settings` read, which has `allowChatPostCreation` in it, is refused: name only what's to change.
+- **A community status**, from Devvit's pre-release of 0.15.9, which may change before the release:
+  `subreddit.setCommunityStatus`, `getCommunityStatus` and `clearCommunityStatus`. An emoji's name and a few words, shown under the subreddit's name in the shell, which
+  `getCommunityStatus` reads back until `expiresAt`, on the emulator's clock, and then reads as none. Clearing none
+  is nothing. Only the request's own subreddit's can be set. Not asked of Reddit yet: what's refused is what its
+  API says it refuses, in the emulator's own words, an `expiresAt` that's past and more than 250 letters, and any
+  emoji name is taken, as one there isn't may not be there.
 - **On Reddit a change is a few seconds in reading back.** Up to 0.15.8, Devvit's client sends every setting as it
   last read them, so a second call soon after a first can undo the first. Here a change reads back at once, so
   that's one to try on Reddit.

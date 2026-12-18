@@ -1,11 +1,11 @@
 {
 	"about": "What Reddit answered for each case in test/cases, in the settings-four suite, run from the probe app in a playtest. `npm run record` writes this file.",
-	"recorded": "2026-12-09",
-	"devvit": "0.15.7",
-	"appVersion": "0.0.1.152",
+	"recorded": "2026-12-18",
+	"devvit": "0.15.9-next-2026-12-17-23-34-14-700bfb20c2.0",
+	"appVersion": "0.0.1.162",
 	"answers": {
 		"one more setting changed: restrictPosting": "\"<undefined>\"",
 		"one more setting changed: title": "\"<undefined>\"",
-		"one more setting changed: type": "\"<undefined>\""
+		"one more setting changed: type": "\"REFUSED 3 INVALID_ARGUMENT: Errors: / VALIDATION_ERRORS: Go to new Reddit or the Reddit app to change your community type.: sr\""
 	}
 }

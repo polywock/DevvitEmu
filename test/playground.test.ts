@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import fs from "node:fs"
 import { createRequire } from "node:module"
 import path from "node:path"
 import { after, before, test } from "node:test"
@@ -54,6 +55,9 @@ test("the playground seeds both subreddits with no errors, and fills every panel
 	assert.deepEqual(state.posts.find((post: any) => post.title.startsWith("Free crypto")).removedBy, "mod_mia")
 	// The board is badged in the games drawer and tinted, and a moderator who asked hears of each catch.
 	assert.equal(state.gameBadge?.postId, state.posts[0].id)
+	// Its last catch beside the subreddit's name, on a Devvit that can say it.
+	const sdkReddit = path.dirname(createRequire(path.join(here, "../playground/package.json")).resolve("@devvit/reddit/package.json"))
+	if (fs.readFileSync(path.join(sdkReddit, "models/Subreddit.js"), "utf8").includes("setCommunityStatus")) assert.match(JSON.stringify(state.communityStatus?.rich), /Gatekeeper caught u\//)
 	assert.deepEqual(state.posts[0].background, { light: "#EEF0FFFF", dark: "#15172BFF" })
 	const mia = state.users.find((user: any) => user.name === "mod_mia").id
 	assert.ok(state.notificationOptIns.includes(mia))

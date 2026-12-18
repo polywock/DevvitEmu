@@ -96,6 +96,11 @@ anything.
 
 - **Everything is put back**, but for what can't be taken away: the conversations stay in its modmail, and one wiki
   page.
+- **What's sent of the settings is all of them but `allowChatPostCreation`** (`sendable`). Devvit's client after
+  0.15.8 sends only what it's given, and Reddit refuses that one on a subreddit without chat posts, even as it
+  already is, and then changes nothing. "each setting sent alone, as it already is" asks each setting by itself, so
+  a recording names every one Reddit refuses. What the client before 0.15.8 was answered is kept in
+  `test/fixtures/on-reddit/before-0.15.9`.
 - **Reddit is a while in reading a setting back**, and reads back the old one meanwhile, a few seconds or a quarter
   of a minute. Devvit's client sends every setting each time, as it last read them. So a case that changed one
   thing and then put it back from what it had just read left the subreddit changed, twice, before these were

@@ -1,11 +1,13 @@
-import { Bot, Cake, Ellipsis, Globe, Lock, Plus } from "lucide-react"
+import { Bot, Cake, Ellipsis, Globe, Lock, Plus, Smile } from "lucide-react"
 import { Avatar } from "@/components/avatar"
+import { StandardTooltip } from "@/components/standard-tooltip"
 import { askForm, createPost, go, runMenuItem, toast } from "@/actions"
 import { act } from "@/emu"
 import { Menu } from "@/overlay/menu"
 import { feedOf, menuItemsFor, modOf, pageOf, topRoute, useShell, viewerUser, type Shell } from "@/store"
 import type { SidebarWidget } from "@/types"
 import { FlairChip } from "./post"
+import { Rich } from "./rich"
 
 /** A colour of the subreddit's own, from its name, for the round icon a subreddit without one is given. */
 const hue = (name: string): number => [...name].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 360, 7)
@@ -42,7 +44,20 @@ export function SubredditHeader({ s }: { s: Shell }) {
 			<div className={data.subreddit.banner ? "sub-banner" : "sub-banner is-plain"} style={{ ...(data.subreddit.bannerBackgroundColor ? { backgroundColor: data.subreddit.bannerBackgroundColor } : {}), ...(data.subreddit.banner ? { backgroundImage: `url("${data.subreddit.banner}")` } : {}) }} />
 			<div className="sub-identity">
 				<SubredditIcon name={data.subreddit.name} />
-				<h1 className="sub-name">r/{data.subreddit.name}</h1>
+				<div className="sub-titles">
+					<h1 className="sub-name">r/{data.subreddit.name}</h1>
+					{/* What the app has said of the subreddit, under its name as Reddit puts it, until it runs out. */}
+					{data.communityStatus && (data.communityStatus.expiresAt === undefined || data.communityStatus.expiresAt > Date.now() + data.clock) && (
+						<div className="sub-status" aria-label="Community status">
+							<StandardTooltip text={`:${data.communityStatus.emojiName}:`}>
+								<span className="sub-status-emoji" aria-label={data.communityStatus.emojiName}>
+									<Smile />
+								</span>
+							</StandardTooltip>
+							<Rich of={data.communityStatus.rich} />
+						</div>
+					)}
+				</div>
 				<div className="sub-buttons">
 					{me && (
 						<button type="button" className="rd-button is-bordered" onClick={() => void createPost()}>

@@ -4,7 +4,7 @@ import { after, test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { startEmulator } from "../src/emulator.ts"
 import { setup, type Given } from "./cases/index.ts"
-import { heldToReddit } from "./on-reddit.ts"
+import { heldToReddit, installedBefore } from "./on-reddit.ts"
 
 /**
  * The probe app, asked about what changes how a subreddit is set up: its settings, the widgets in its sidebar, and
@@ -46,7 +46,9 @@ test("a subreddit the probe wasn't given is left alone", async () => {
 
 test("the settings an app changes are the ones Reddit took, and the log names the rest", async () => {
 	const { log } = (await (await fetch(`${emulator.url}/__emu/log`)).json()) as { log: { text: string; detail?: string }[] }
-	// The last change of the lot asked for a new title and another type, with everything before them.
 	const lines = log.filter((entry) => /changed the subreddit's settings, and Reddit would have left/.test(entry.text))
-	assert.ok(lines.some((entry) => /Left as they were.*: title, type, .*\bcrosspostable\b.*\brestrictPosting\b/s.test(entry.detail ?? "")), lines.map((entry) => entry.detail).join("\n"))
+	// The last change of the lot asked for a new title and another type, with everything before them. The client
+	// after 0.15.8 is refused another type, so its last is the title, and Reddit takes the posting rules from it.
+	const left = installedBefore("0.15.9") ? /Left as they were.*: title, type, .*\bcrosspostable\b.*\brestrictPosting\b/s : /Left as they were.*: title, allowImages, crosspostable, allowVideos\.\n/
+	assert.ok(lines.some((entry) => left.test(entry.detail ?? "")), lines.map((entry) => entry.detail).join("\n"))
 })
