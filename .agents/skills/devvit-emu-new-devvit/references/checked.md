@@ -20,6 +20,11 @@ through `updateSettings`, and pass now.
   taking. **Open:** what Reddit takes from the new call may not be what it took from the old one, a partial update
   being the point of it. Record the settings suites (`node tools/record.ts --setup`) with the probe on a Devvit
   that has it, and hold the emulator to that.
+- **Modmail, found while recording, on Reddit's side**, since `next` changed nothing of the SDK's modmail: twice
+  running, `createConversation` to the app itself failed with a 500, a conversation the app wrote to the moderators
+  read `isRepliable: false`, and `lastUpdated` was gone again from the subreddits listed. **Done:** in
+  `src/plugins/reddit-modmail.ts`, and the exception for `lastUpdated` in `probe-setup.test.ts` is taken out.
+  **Open:** the 500 may be a fault of the moment: record `--setup` again on another day.
 - **Community status: `Subreddits.GetCommunityStatus`, `SetCommunityStatus` and `DeleteCommunityStatus`**, reached by
   `subreddit.getCommunityStatus()`, `setCommunityStatus({ emojiName, text | richtext, expiresAt })` and
   `clearCommunityStatus()`. An emoji with a short description shown with the subreddit, set as the app's account.

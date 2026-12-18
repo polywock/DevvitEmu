@@ -148,10 +148,13 @@ Each was asked of Reddit on a subreddit given to be changed, and answers here as
   - Starting one answers with `ModmailConversation_` and an id. Every other call takes that or the id alone.
   - A conversation among moderators can't be archived or muted, and isn't listed under `all`, only under `mod`.
   - Reddit's own answer to `reply` is sometimes a message behind. The emulator's isn't.
-  - Written to the app itself with `createConversation`, a conversation is one of the moderators' own. Written to
-    anybody else, a moderator or not, it's with them: AutoModerator, which moderated the subreddit it was asked on,
-    was written to so. Whoever it's with is first in `authors`, modmail says who they are as of anybody, and its
-    first message has a `legacyFirstMessageId`, which Reddit makes up for its chat.
+  - Written to the app itself with `createConversation`, Reddit fails with a 500, as it has since December 2026,
+    when it had made one of the moderators' own. Written to anybody else, a moderator or not, it's with them:
+    AutoModerator, which moderated the subreddit it was asked on, was written to so. Whoever it's with is first in
+    `authors`, modmail says who they are as of anybody, and its first message has a `legacyFirstMessageId`, which
+    Reddit makes up for its chat.
+  - One the app writes to the moderators, with nobody else in it, isn't `isRepliable`, as Reddit has said since
+    December 2026. One with somebody in it, and one among the moderators, is.
   - A conversation that isn't there is a bad request to read, a 404 to reply to, a 500 to archive.
   - Not asked: a conversation with a person who isn't a moderator, which takes somebody. Muting, approving and
     banning them from one do here what Reddit's documentation says, and a message to them lands in their inbox.

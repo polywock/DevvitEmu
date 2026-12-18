@@ -57,7 +57,9 @@ export function createModmail({ world }: RedditKit) {
 			conversationType: conversation.type,
 			isInternal: conversation.type === "internal",
 			isAuto: conversation.auto,
-			isRepliable: true,
+			// One the app wrote to the moderators, with nobody else in it, can't be answered, as Reddit said of it in
+			// December 2026, having said it could before. One with somebody in it can.
+			isRepliable: conversation.type !== "sr_user" || conversation.participantId !== undefined,
 			isHighlighted: conversation.highlighted,
 			state: conversation.state,
 			numMessages: conversation.messages.length,
@@ -211,14 +213,16 @@ export function createModmail({ world }: RedditKit) {
 			const conversation = start({ subject: String(req.subject ?? ""), body: String(req.bodyMarkdown ?? ""), type: internal ? "internal" : "sr_user", internal, as: internal ? "moderator" : "participant_user", auto: !internal && String(req.subject ?? "").startsWith("[notification]") })
 			return { conversationId: `ModmailConversation_${conversation.id}` }
 		},
-		// The older way: from the subreddit to somebody, or among the moderators when it's to nobody. Written to the
-		// app itself, it's one of the moderators' own, as Reddit made it. Written to a moderator, it's to somebody as
-		// any other is: AutoModerator, a moderator where it was asked, was written to as a person is.
+		// The older way: from the subreddit to somebody, or among the moderators when it's to nobody. Written to a
+		// moderator, it's to somebody as any other is: AutoModerator, a moderator where it was asked, was written to as a
+		// person is. Written to the app itself, Reddit made it one of the moderators' own until December 2026, and since
+		// then fails, twice running.
 		async CreateConversation(req) {
 			if (String(req.srName ?? "").toLowerCase() !== world.subreddit.name.toLowerCase()) throw new Error("7 PERMISSION_DENIED: grpc invocation failed with status 7; 403 Forbidden")
 			const to = req.to ? world.userByName(String(req.to).replace(/^u\//, "")) : undefined
 			if (req.to && !to) throw new Error("5 NOT_FOUND: USER_DOESNT_EXIST: that user doesn't exist")
-			const amongModerators = !to || to.id === world.appUser.id
+			if (to?.id === world.appUser.id) throw new Error("13 INTERNAL: grpc invocation failed with status 13; 500 Internal Server Error")
+			const amongModerators = !to
 			const conversation = start({ subject: String(req.subject ?? ""), body: String(req.body ?? ""), type: amongModerators ? "internal" : "sr_user", participantId: to?.id, internal: !to, as: "moderator" })
 			// It reaches whoever it's to as a message from the subreddit.
 			if (to && !amongModerators) world.sendMessage({ from: `r/${world.subreddit.name}`, to: to.name, subject: conversation.subject, body: conversation.messages[0]!.body, conversationId: conversation.id })
