@@ -129,10 +129,12 @@ Each was asked of Reddit on a subreddit given to be changed, and answers here as
 - **`subreddit.updateSettings` takes five settings and leaves the rest.** Of thirteen it was asked to change, Reddit
   took the description, `allowPolls`, `allowGalleries`, `spoilersEnabled` and `allowedPostType`, and silently left
   the rest. So does the emulator, and the activity log names what was left. A type there isn't is the one thing
-  refused.
-- **On Reddit a change is a few seconds in reading back.** Since Devvit's client sends every setting as it last read
-  them, a second call soon after a first can undo the first. Here a change reads back at once, so that's one to try
-  on Reddit.
+  refused. That was Devvit 0.15.8 and before. Its pre-release of 0.15.9 sends only the settings it's told to change,
+  by another call, which hasn't been asked of Reddit yet: the emulator answers it as the old one was answered, and
+  leaves alone what isn't sent.
+- **On Reddit a change is a few seconds in reading back.** Up to 0.15.8, Devvit's client sends every setting as it
+  last read them, so a second call soon after a first can undo the first. Here a change reads back at once, so
+  that's one to try on Reddit.
 - **An app isn't held to `allowedPostType`.** With only links allowed, the app's text post, its link and its own
   kind of post all went up.
 - **Widgets** are the sidebar's: `getWidgets`, `addWidget`, `updateWidget`, `reorderWidgets` and `deleteWidget`. A

@@ -617,6 +617,29 @@ export function createReddit(world: World, limits: Limits = REDDIT_LIMITS) {
 		},
 	}
 
+	/**
+	 * A subreddit's settings changed, by whichever call the SDK makes. What isn't sent is left alone: SiteAdmin's
+	 * client sends everything, and UpdateSubredditSettings's only what changes.
+	 */
+	const settingsChanged = async (req: any): Promise<object> => {
+		if (req.type !== undefined && !["public", "private", "restricted"].includes(String(req.type))) throw new Error("2 UNKNOWN: Errors:\nINVALID_OPTION: that option is not valid: type")
+		const left: string[] = []
+		const leave = (name: string, sent: unknown, held: unknown) => void (sent !== undefined && JSON.stringify(sent) !== JSON.stringify(held) && left.push(name))
+		if (req.description !== undefined) world.subreddit.description = String(req.description)
+		if (typeof req.allowPolls === "boolean") world.settings.allowPolls = req.allowPolls
+		if (typeof req.allowGalleries === "boolean") world.settings.allowGalleries = req.allowGalleries
+		if (typeof req.spoilersEnabled === "boolean") world.settings.spoilersEnabled = req.spoilersEnabled
+		if (["any", "link", "self"].includes(String(req.linkType))) world.settings.submissionType = String(req.linkType)
+		leave("title", req.title, world.subreddit.name)
+		leave("type", req.type, world.subreddit.type)
+		const names: Record<string, keyof typeof world.settings> = { allowPostCrossposts: "isCrosspostableSubreddit" }
+		for (const name of ["acceptFollowers", "allOriginalContent", "allowChatPostCreation", "allowDiscovery", "allowImages", "allowPostCrossposts", "allowPredictionContributors", "allowPredictions", "allowPredictionsTournament", "allowTalks", "allowVideos", "originalContentTagEnabled", "restrictCommenting", "restrictPosting", "shouldArchivePosts", "wikiEnabled"])
+			leave(name === "allowPostCrossposts" ? "crosspostable" : name, req[name], world.settings[names[name] ?? (name as keyof typeof world.settings)])
+		world.record("reddit", `The app changed the subreddit's settings${left.length ? `, and Reddit would have left ${left.length} of them as they were` : ""}`, left.length ? `Left as they were, as Reddit left them when it was asked: ${left.join(", ")}.\nIt takes the description, polls, galleries, spoilers and which kind of post is allowed.` : undefined)
+		world.changed()
+		return {}
+	}
+
 	const Subreddits: Service = {
 		/** A subreddit's rules, in order. Any subreddit's can be read. */
 		async SubredditAboutRules(req, metadata) {
@@ -679,27 +702,13 @@ export function createReddit(world: World, limits: Limits = REDDIT_LIMITS) {
 			world.changed()
 			return {}
 		},
-		// `subreddit.updateSettings`. The client sends every setting each time, changed or not. Of those Reddit was
-		// asked to change, it took five and left the rest as they were, a minute later too, and said nothing either
-		// way. So does this, but for a line in the log naming what was left.
-		async SiteAdmin(req) {
-			if (!["public", "private", "restricted"].includes(String(req.type))) throw new Error("2 UNKNOWN: Errors:\nINVALID_OPTION: that option is not valid: type")
-			const left: string[] = []
-			const leave = (name: string, sent: unknown, held: unknown) => void (sent !== undefined && JSON.stringify(sent) !== JSON.stringify(held) && left.push(name))
-			world.subreddit.description = String(req.description ?? "")
-			if (typeof req.allowPolls === "boolean") world.settings.allowPolls = req.allowPolls
-			if (typeof req.allowGalleries === "boolean") world.settings.allowGalleries = req.allowGalleries
-			if (typeof req.spoilersEnabled === "boolean") world.settings.spoilersEnabled = req.spoilersEnabled
-			if (["any", "link", "self"].includes(String(req.linkType))) world.settings.submissionType = String(req.linkType)
-			leave("title", req.title, world.subreddit.name)
-			leave("type", req.type, world.subreddit.type)
-			const names: Record<string, keyof typeof world.settings> = { allowPostCrossposts: "isCrosspostableSubreddit" }
-			for (const name of ["acceptFollowers", "allOriginalContent", "allowChatPostCreation", "allowDiscovery", "allowImages", "allowPostCrossposts", "allowPredictionContributors", "allowPredictions", "allowPredictionsTournament", "allowTalks", "allowVideos", "originalContentTagEnabled", "restrictCommenting", "restrictPosting", "shouldArchivePosts", "wikiEnabled"])
-				leave(name === "allowPostCrossposts" ? "crosspostable" : name, req[name], world.settings[names[name] ?? (name as keyof typeof world.settings)])
-			world.record("reddit", `The app changed the subreddit's settings${left.length ? `, and Reddit would have left ${left.length} of them as they were` : ""}`, left.length ? `Left as they were, as Reddit left them when it was asked: ${left.join(", ")}.\nIt takes the description, polls, galleries, spoilers and which kind of post is allowed.` : undefined)
-			world.changed()
-			return {}
-		},
+		// `subreddit.updateSettings`, up to 0.15.8. The client sends every setting each time, changed or not. Of those
+		// Reddit was asked to change, it took five and left the rest as they were, a minute later too, and said nothing
+		// either way. So does this, but for a line in the log naming what was left.
+		SiteAdmin: (req) => settingsChanged(req),
+		// `subreddit.updateSettings` after 0.15.8, which sends only what it's told to change. Reddit hasn't been asked
+		// about this one yet, so it's answered as SiteAdmin was recorded, for what's sent.
+		UpdateSubredditSettings: (req) => settingsChanged(req),
 		async SubredditAbout(req, metadata) {
 			const name = String(req.subreddit ?? world.subreddit.name).replace(/^r\//, "")
 			const place = placeNamed(name, metadata)

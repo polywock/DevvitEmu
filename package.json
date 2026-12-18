@@ -76,8 +76,8 @@
 	},
 	"devDependencies": {
 		"@aws-sdk/client-s3": "^3.1184.0",
-		"@devvit/blob": "^0.15.7",
-		"@devvit/web": "^0.15.7",
+		"@devvit/blob": "^0.15.8",
+		"@devvit/web": "^0.15.8",
 		"@types/node": "^24.13.3",
 		"eslint": "^10.16.0",
 		"eslint-plugin-react-hooks": "^7.1.1",

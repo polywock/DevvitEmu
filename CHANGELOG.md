@@ -3,6 +3,18 @@
 What changed in each release, newest first. Versions before 1.0 follow the README's rule: a patch for fixes and
 additions, a minor for anything a project has to change for.
 
+## Unreleased
+
+### Fixed
+
+- **`subreddit.updateSettings` works on Devvit's pre-release of 0.15.9**, which changes a subreddit's settings by a
+  new call that sends only what's to change. It threw "isn't emulated yet". What it doesn't send is left as it was,
+  and what it does is taken as Reddit took the same settings from the call before.
+
+### Changed
+
+- Tested with Devvit 0.15.8.
+
 ## 0.4.0
 
 ### Changed

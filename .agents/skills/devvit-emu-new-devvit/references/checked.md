@@ -7,6 +7,38 @@ release when you check it, `next` builds included, with the date and what it was
 Each change is in one of three places: **done** (what was changed, and where), **nothing** (read, and why it doesn't
 reach the emulator), or **open** (what isn't known yet, and how to find out).
 
+## 0.15.9-next-2026-12-17-23-34-14-700bfb20c2.0 (`next`)
+
+Checked 2026-12-17, against 0.15.8, after the nightly failed on the `next` of 2026-12-17. 23 tests failed on it, all
+through `updateSettings`, and pass now.
+
+- **`subreddit.updateSettings` calls `Subreddits.UpdateSubredditSettings`**, no longer `SiteAdmin`. It sends only
+  what it's told to change (wrapper types, so what isn't set isn't sent), Reddit's `PATCH
+  /api/v1/subreddit/update_settings`, and may now change `allowedMediaInComments` as well. It no longer sends
+  `wikiEnabled`, `over18` or the name. **Done:** both calls are answered by `settingsChanged` in
+  `src/plugins/reddit.ts`, which leaves alone what isn't sent, and otherwise takes what `SiteAdmin` was recorded
+  taking. **Open:** what Reddit takes from the new call may not be what it took from the old one, a partial update
+  being the point of it. Record the settings suites (`node tools/record.ts --setup`) with the probe on a Devvit
+  that has it, and hold the emulator to that.
+- **Community status: `Subreddits.GetCommunityStatus`, `SetCommunityStatus` and `DeleteCommunityStatus`**, reached by
+  `subreddit.getCommunityStatus()`, `setCommunityStatus({ emojiName, text | richtext, expiresAt })` and
+  `clearCommunityStatus()`. An emoji with a short description shown with the subreddit, set as the app's account.
+  **Open:** not emulated, so each throws "isn't emulated yet". It's something an app changes that Reddit shows, so
+  the shell has to draw it where Reddit does, and the playground use it.
+- **`scheduler_migration.proto` is gone from `@devvit/protos`.** Nothing: no SDK package reached it.
+- **`app_publish_request_review.proto`**: the developer portal's. Nothing.
+- **`client-meta.min.json`**, and the Subreddit mocks in `@devvit/reddit`. Nothing.
+
+## 0.15.8
+
+`latest` from 2026-12-14. Checked 2026-12-17, against 0.15.7. It's the `next` checked below, as released: the same
+protos and the same changes to `@devvit/client` and `@devvit/reddit`. The repository and the probe moved to it that
+day, and the `devvit` matrix holds it in place of 0.15.7.
+
+- **`navigateTo` writes `devvitshare` with `%20` for a space, not `+`**, since iOS doesn't read `+` as one. Nothing:
+  the shell reads it with `URLSearchParams`, which takes either.
+- **`get-form-values.js` and `transform-form.js` lose an empty import.** Nothing.
+
 ## 0.15.8-next-2026-12-08-23-05-05-d8fe03c597.0 (`next`)
 
 Checked 2026-12-09, against 0.15.7. All the tests pass on it, here and in the probe.
