@@ -573,6 +573,12 @@ export type State = {
         postId: string;
         expiresAt: number | undefined;
     } | undefined;
+    /** What the app has said of the subreddit beside its name, while it lasts: an emoji, by its name, and a few words. */
+    communityStatus: {
+        emojiName: string;
+        rich: Block[];
+        expiresAt: number | undefined;
+    } | undefined;
     /** The name of the app's own account. */
     appUser: string;
     posts: Post[];

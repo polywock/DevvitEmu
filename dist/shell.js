@@ -201,6 +201,7 @@ export function createShell(p) {
         notifications: p.world.notifications,
         notificationOptIns: [...p.world.notificationOptIns],
         gameBadge: p.world.gameBadge && (p.world.gameBadge.expiresAt === undefined || p.world.gameBadge.expiresAt > Date.now()) ? { postId: p.world.gameBadge.post, expiresAt: p.world.gameBadge.expiresAt } : undefined,
+        communityStatus: ((status) => status && { emojiName: status.emojiName, rich: status.richtext ? fromRichtext(status.richtext, mediaAt) : [], expiresAt: status.expiresAt })(p.world.statusNow()),
         appUser: p.world.appUser.name,
         posts: p.world.feed(true).map((post) => ({
             id: post.id,

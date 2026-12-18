@@ -608,6 +608,60 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
             return {};
         },
     };
+    /**
+     * What Reddit was recorded taking from each call `subreddit.updateSettings` makes, a minute later too. Whatever
+     * else is sent is left as it was, and nothing's said of it.
+     */
+    const TAKEN = {
+        SiteAdmin: ["description", "allowPolls", "allowGalleries", "spoilersEnabled", "linkType"],
+        UpdateSubredditSettings: ["description", "allowPolls", "allowGalleries", "spoilersEnabled", "linkType", "restrictCommenting", "restrictPosting"],
+    };
+    /** What a setting is called where it's sent, and where the world keeps it, where those differ. */
+    const KEPT_AS = { allowPostCrossposts: "isCrosspostableSubreddit", linkType: "submissionType" };
+    /** Each setting's name in the SDK, where the call names it otherwise. */
+    const SDK_NAME = { allowPostCrossposts: "crosspostable", linkType: "allowedPostType" };
+    const SENT = ["acceptFollowers", "allOriginalContent", "allowChatPostCreation", "allowDiscovery", "allowGalleries", "allowImages", "allowPolls", "allowPostCrossposts", "allowPredictionContributors", "allowPredictions", "allowPredictionsTournament", "allowTalks", "allowVideos", "linkType", "originalContentTagEnabled", "restrictCommenting", "restrictPosting", "shouldArchivePosts", "spoilersEnabled", "wikiEnabled"];
+    /**
+     * A subreddit's settings changed, by whichever call the SDK makes: SiteAdmin's client sends everything, and
+     * UpdateSubredditSettings's only what it's given. What isn't sent is left alone. What's refused, and what's taken,
+     * is as Reddit answered each.
+     */
+    const settingsChanged = async (call, req) => {
+        const refused = (code, what) => new Error(`${code}: Errors:\n${what}`);
+        if (call === "SiteAdmin") {
+            if (!["public", "private", "restricted"].includes(String(req.type)))
+                throw refused("2 UNKNOWN", "INVALID_OPTION: that option is not valid: type");
+        }
+        else {
+            // Even as it already is, and before anything else is looked at. Nothing of the request is taken.
+            if (req.allowChatPostCreation !== undefined && !world.settings.isChatPostFeatureEnabled)
+                throw refused("3 INVALID_ARGUMENT", "INVALID_OPTION: that option is not valid: allow_chat_post_creation");
+            if (req.type !== undefined && !["public", "private", "restricted"].includes(String(req.type)))
+                throw refused("3 INVALID_ARGUMENT", "INVALID_OPTION: that option is not valid: type");
+            if (req.type !== undefined && req.type !== world.subreddit.type)
+                throw refused("3 INVALID_ARGUMENT", "VALIDATION_ERRORS: Go to new Reddit or the Reddit app to change your community type.: sr");
+        }
+        const taken = TAKEN[call];
+        if (req.description !== undefined)
+            world.subreddit.description = String(req.description);
+        const left = [];
+        const leave = (name, sent, held) => void (sent !== undefined && JSON.stringify(sent) !== JSON.stringify(held) && left.push(name));
+        leave("title", req.title, call === "SiteAdmin" ? world.subreddit.name : world.subreddit.title || world.subreddit.name);
+        if (call === "SiteAdmin")
+            leave("type", req.type, world.subreddit.type);
+        for (const name of SENT) {
+            const kept = KEPT_AS[name] ?? name;
+            const sent = req[name];
+            if (!taken.includes(name))
+                leave(SDK_NAME[name] ?? name, sent, world.settings[kept]);
+            else if (name === "linkType" ? ["any", "link", "self"].includes(String(sent)) : typeof sent === "boolean")
+                world.settings[kept] = name === "linkType" ? String(sent) : sent;
+        }
+        const takes = taken.map((name) => SDK_NAME[name] ?? name).join(", ");
+        world.record("reddit", `The app changed the subreddit's settings${left.length ? `, and Reddit would have left ${left.length} of them as they were` : ""}`, left.length ? `Left as they were, as Reddit left them when it was asked: ${left.join(", ")}.\nIt takes ${takes}.` : undefined);
+        world.changed();
+        return {};
+    };
     const Subreddits = {
         /** A subreddit's rules, in order. Any subreddit's can be read. */
         async SubredditAboutRules(req, metadata) {
@@ -677,32 +731,51 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
             world.changed();
             return {};
         },
-        // `subreddit.updateSettings`. The client sends every setting each time, changed or not. Of those Reddit was
-        // asked to change, it took five and left the rest as they were, a minute later too, and said nothing either
-        // way. So does this, but for a line in the log naming what was left.
-        async SiteAdmin(req) {
-            if (!["public", "private", "restricted"].includes(String(req.type)))
-                throw new Error("2 UNKNOWN: Errors:\nINVALID_OPTION: that option is not valid: type");
-            const left = [];
-            const leave = (name, sent, held) => void (sent !== undefined && JSON.stringify(sent) !== JSON.stringify(held) && left.push(name));
-            world.subreddit.description = String(req.description ?? "");
-            if (typeof req.allowPolls === "boolean")
-                world.settings.allowPolls = req.allowPolls;
-            if (typeof req.allowGalleries === "boolean")
-                world.settings.allowGalleries = req.allowGalleries;
-            if (typeof req.spoilersEnabled === "boolean")
-                world.settings.spoilersEnabled = req.spoilersEnabled;
-            if (["any", "link", "self"].includes(String(req.linkType)))
-                world.settings.submissionType = String(req.linkType);
-            leave("title", req.title, world.subreddit.name);
-            leave("type", req.type, world.subreddit.type);
-            const names = { allowPostCrossposts: "isCrosspostableSubreddit" };
-            for (const name of ["acceptFollowers", "allOriginalContent", "allowChatPostCreation", "allowDiscovery", "allowImages", "allowPostCrossposts", "allowPredictionContributors", "allowPredictions", "allowPredictionsTournament", "allowTalks", "allowVideos", "originalContentTagEnabled", "restrictCommenting", "restrictPosting", "shouldArchivePosts", "wikiEnabled"])
-                leave(name === "allowPostCrossposts" ? "crosspostable" : name, req[name], world.settings[names[name] ?? name]);
-            world.record("reddit", `The app changed the subreddit's settings${left.length ? `, and Reddit would have left ${left.length} of them as they were` : ""}`, left.length ? `Left as they were, as Reddit left them when it was asked: ${left.join(", ")}.\nIt takes the description, polls, galleries, spoilers and which kind of post is allowed.` : undefined);
+        /** The subreddit's community status, where it has one that hasn't run out. Any subreddit's can be read. */
+        async GetCommunityStatus(req) {
+            const place = world.placeById(String(req.subredditId ?? "")) ?? world;
+            const status = place.statusNow();
+            return { status: status && { emojiName: status.emojiName, richtextJson: status.richtext, expiresAt: status.expiresAt === undefined ? undefined : Math.floor(status.expiresAt / 1000) } };
+        },
+        /**
+         * Sets the community status, in place of any there was. What's refused is what Reddit's API says it refuses,
+         * in words of the emulator's own, since Reddit hasn't been asked yet: a time that's past, and more than 250
+         * letters.
+         */
+        async SetCommunityStatus(req) {
+            if (req.subredditId && req.subredditId !== world.subreddit.id)
+                throw onlyHere(world.subreddit.id);
+            const emojiName = String(req.emojiName ?? "");
+            if (!emojiName)
+                throw new Error("devvit-emu: a community status needs an emoji, by its name, such as snoo_smile. Reddit shows one beside the subreddit's name.");
+            const text = richtextToText(req.richtextJson);
+            if (text.length > 250)
+                throw new Error(`devvit-emu: a community status's words can be 250 letters at most on Reddit, and these are ${text.length}. Say it in fewer.`);
+            const expiresAt = req.expiresAt == null ? undefined : Number(req.expiresAt) * 1000;
+            if (expiresAt !== undefined && expiresAt <= Date.now())
+                throw new Error("devvit-emu: a community status can't run out in the past: Reddit takes an expiresAt only in the future. Leave it out for one that lasts until it's changed.");
+            world.communityStatus = { emojiName, richtext: req.richtextJson ?? undefined, expiresAt };
+            world.record("reddit", `The app set r/${world.subreddit.name}'s community status${text ? `: ${text}` : ""}`, expiresAt ? `Until ${new Date(expiresAt).toLocaleString()}` : undefined);
             world.changed();
             return {};
         },
+        /** Clears the community status. With none, nothing happens, and nothing's refused. */
+        async DeleteCommunityStatus(req) {
+            if (req.subredditId && req.subredditId !== world.subreddit.id)
+                throw onlyHere(world.subreddit.id);
+            if (world.communityStatus)
+                world.record("reddit", `The app cleared r/${world.subreddit.name}'s community status`);
+            world.communityStatus = undefined;
+            world.changed();
+            return {};
+        },
+        // `subreddit.updateSettings`, up to 0.15.8. The client sends every setting each time, changed or not. Of those
+        // Reddit was asked to change, it took five and left the rest as they were, a minute later too, and said nothing
+        // either way. So does this, but for a line in the log naming what was left.
+        SiteAdmin: (req) => settingsChanged("SiteAdmin", req),
+        // `subreddit.updateSettings` after 0.15.8, which sends only what it's given. Reddit took two settings more
+        // from it, refused a change of type, and refused chat posts on a subreddit without them, whatever was asked.
+        UpdateSubredditSettings: (req) => settingsChanged("UpdateSubredditSettings", req),
         async SubredditAbout(req, metadata) {
             const name = String(req.subreddit ?? world.subreddit.name).replace(/^r\//, "");
             const place = placeNamed(name, metadata);

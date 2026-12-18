@@ -154,6 +154,11 @@ export class World extends EventEmitter {
     notifications = [];
     /** The post the app has badged in Reddit's games drawer, and until when, where it has: one at a time. */
     gameBadge;
+    /**
+     * What the app has said of the subreddit beside its name, where it has: an emoji's name, and a few words as rich
+     * text, until `expiresAt`, in milliseconds. `subreddit.setCommunityStatus` sets it.
+     */
+    communityStatus;
     /** The activity log: the app's, so one for every subreddit it's installed on. */
     log;
     /** The runs of the app's server, which are the app's too. */
@@ -311,6 +316,7 @@ export class World extends EventEmitter {
         this.modLog.length = 0;
         this.notifications.length = 0;
         this.gameBadge = undefined;
+        this.communityStatus = undefined;
         this.realtime.length = 0;
         this.#dress();
         this.#ownAccounts();
@@ -1011,6 +1017,11 @@ export class World extends EventEmitter {
      * The posts that are highlighted now, which are the stickied ones. One whose time has run out, or that's gone,
      * isn't any more, and stops being stickied here.
      */
+    /** The subreddit's community status, while it lasts. */
+    statusNow() {
+        const status = this.communityStatus;
+        return status && (status.expiresAt === undefined || status.expiresAt > Date.now()) ? status : undefined;
+    }
     highlighted() {
         const still = this.highlights.filter((one) => (one.expiresAt === undefined || one.expiresAt * 1000 > Date.now()) && this.posts.get(one.postId) && !this.posts.get(one.postId).deleted);
         if (still.length !== this.highlights.length) {

@@ -640,6 +640,15 @@ export declare class World extends EventEmitter<WorldEvents> {
         post: string;
         expiresAt: number | undefined;
     } | undefined;
+    /**
+     * What the app has said of the subreddit beside its name, where it has: an emoji's name, and a few words as rich
+     * text, until `expiresAt`, in milliseconds. `subreddit.setCommunityStatus` sets it.
+     */
+    communityStatus: {
+        emojiName: string;
+        richtext: string | undefined;
+        expiresAt: number | undefined;
+    } | undefined;
     /** The activity log: the app's, so one for every subreddit it's installed on. */
     readonly log: LogEntry[];
     /** The runs of the app's server, which are the app's too. */
@@ -906,6 +915,8 @@ export declare class World extends EventEmitter<WorldEvents> {
      * The posts that are highlighted now, which are the stickied ones. One whose time has run out, or that's gone,
      * isn't any more, and stops being stickied here.
      */
+    /** The subreddit's community status, while it lasts. */
+    statusNow(): World["communityStatus"];
     highlighted(): World["highlights"];
     /** A rule by its name, which is how Reddit knows one. */
     rule(shortName: string): Rule | undefined;
