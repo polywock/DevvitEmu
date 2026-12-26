@@ -3,6 +3,14 @@
 What changed in each release, newest first. Versions before 1.0 follow the README's rule: a patch for fixes and
 additions, a minor for anything a project has to change for.
 
+## Unreleased
+
+### Added
+
+- **`frameAllow` in the config** gives a post's page what Reddit's frame doesn't, for a tool of the app's own that's
+  only there in development: `frameAllow: ["microphone"]` lets one record notes. Left out, a page has what it has on
+  Reddit.
+
 ## 0.4.1
 
 ### Added

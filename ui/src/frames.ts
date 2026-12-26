@@ -79,7 +79,7 @@ export async function mountFrame(holder: HTMLElement, postId: string, mode: Mode
 	if (!holder.isConnected) return undefined
 	const frame = document.createElement("iframe")
 	frame.title = "Post"
-	frame.allow = "clipboard-write; gamepad"
+	frame.allow = ["clipboard-write", "gamepad", ...(answer.allow ?? [])].join("; ")
 	// The page's Devvit script reads its context from the frame's name, so it has to be set before the page loads.
 	frame.name = answer.name
 	frame.style.colorScheme = get().theme

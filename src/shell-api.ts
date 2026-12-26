@@ -635,8 +635,11 @@ export type ActionName = keyof Actions
 /** GET /__emu/find?post=: where a post is, by its id or the name the seed gave it, on whichever subreddit it's on. */
 export type Found = { permalink: string | undefined }
 
-/** GET /__emu/bridge: what a page is to be loaded with. `name` is the context Reddit would hand it in the frame's name. */
-export type Bridge = { name: string; src: string; height: number }
+/**
+ * GET /__emu/bridge: what a page is to be loaded with. `name` is the context Reddit would hand it in the frame's name,
+ * and `allow` what its frame gives it beyond what Reddit's does (`frameAllow` in the config).
+ */
+export type Bridge = { name: string; src: string; height: number; allow?: readonly string[] | undefined }
 
 /** GET /__emu/log: the activity log by itself, which changes far more often than the rest of how things stand. */
 export type LogLines = { log: LogEntry[]; runs: RunListed[] }

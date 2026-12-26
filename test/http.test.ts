@@ -40,6 +40,7 @@ test("a page's request reaches the app as its viewer, looking at its post", asyn
 	// The shell hands each frame a context, and Devvit's script sends its token with every request.
 	const bridge = (await ask(shell, `/__emu/bridge?${new URLSearchParams({ post: post.id, user: "t2_player_two", mode: "inline" })}`)).body
 	assert.equal(bridge.src, `${pages.origin}/index.html`)
+	assert.equal(bridge.allow, undefined, "its frame gives it what Reddit's does, and no more")
 	const context = JSON.parse(bridge.name)
 	assert.equal(context.webViewContext.postId, post.id)
 	const authorization = `Bearer ${context.webbitToken}`

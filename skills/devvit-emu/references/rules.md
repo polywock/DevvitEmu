@@ -168,7 +168,8 @@ Files are served with `X-Content-Type-Options: nosniff`, so a script or a styles
 On Reddit's site, the frame a page is shown in may write to the clipboard, use a gamepad, and show
 picture-in-picture. It may not go fullscreen, play sound before anything is pressed, or use the camera, the
 microphone, the device's place, its sensors, the clipboard to read, a wake lock, the browser's share sheet, payments,
-USB or MIDI. The browser refuses those here as it does there.
+USB or MIDI. The browser refuses those here as it does there. `frameAllow` in the config gives a page some of them, for
+a tool that's only there while the app is being worked on.
 
 In Reddit's app the page isn't in a frame, and whether it's given those wasn't tried. The policy on what it loads
 and runs is the same everywhere. The emulator keeps to the site's rules, since a page has to work everywhere.

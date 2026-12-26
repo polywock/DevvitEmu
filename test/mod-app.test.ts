@@ -27,6 +27,8 @@ test("an app with only a server gets a thread to work on, and reads it as a tree
 		assert.equal(state.posts[0].kind, "self")
 		assert.equal(state.comments.length, 4)
 		assert.deepEqual(state.entrypoints, {})
+		// What the config has frames give a page beyond what Reddit's do, for the shell to put on them.
+		assert.deepEqual((await ask(base, "/__emu/bridge")).body.allow, ["microphone"])
 		const top = state.comments.find((comment: any) => comment.parentId === state.posts[0].id)
 		const mod = state.users.find((user: any) => user.moderator).id
 

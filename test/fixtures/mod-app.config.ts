@@ -6,6 +6,7 @@ export default {
 	appUserId: "t2_1cvehhb668",
 	// Its external endpoints, which Reddit has to enable.
 	granted: { externalEndpoints: true },
+	frameAllow: ["microphone"],
 	users: [
 		{ name: "dev_mod", moderator: true },
 		{ name: "dev_user" },

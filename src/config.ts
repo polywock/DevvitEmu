@@ -499,6 +499,12 @@ export type EmuConfig = {
 	 */
 	pagePolicy?: boolean
 	/**
+	 * What a post's page may use that Reddit's frame doesn't give one, by the names in an iframe's `allow`:
+	 * `["microphone"]`. For a tool of the app's own that's only there while it's being worked on, such as one that
+	 * records notes. On Reddit the page still won't have it.
+	 */
+	frameAllow?: readonly string[]
+	/**
 	 * How long the app waits for what it asks, as a share of how long Reddit takes: `1` has each of a page's requests
 	 * to its server, and each call the server makes of Redis, the Reddit API and the rest, wait as long as it does on
 	 * Reddit, as recorded there, `0.5` half that, and `2` twice. Left out, or `0`, everything is answered as quickly
@@ -582,7 +588,7 @@ export const everyKey =
 	<const K extends readonly (keyof T & string)[]>(keys: K & ([Exclude<keyof T, K[number]>] extends [never] ? unknown : { missing: Exclude<keyof T, K[number]> })): readonly string[] =>
 		keys
 
-export const CONFIG_KEYS = everyKey<EmuConfig>()(["subreddit", "subreddits", "subredditType", "elsewhere", "users", "settings", "server", "port", "cron", "installTrigger", "freshStorage", "alongside", "built", "quiet", "keepServerMemory", "pagePolicy", "latency", "experiments", "approved", "granted", "sites", "limits", "beforeInstall", "seed", "appUserId"])
+export const CONFIG_KEYS = everyKey<EmuConfig>()(["subreddit", "subreddits", "subredditType", "elsewhere", "users", "settings", "server", "port", "cron", "installTrigger", "freshStorage", "alongside", "built", "quiet", "keepServerMemory", "pagePolicy", "frameAllow", "latency", "experiments", "approved", "granted", "sites", "limits", "beforeInstall", "seed", "appUserId"])
 export const BASE_KEYS = everyKey<EmuBase>()(["subreddit", "subreddits", "subredditType", "elsewhere", "users", "settings", "experiments", "limits", "approved", "granted", "sites", "appUserId"])
 export const GRANTED_KEYS = everyKey<Granted>()(["notifications", "blob", "externalEndpoints", "globalRedis"])
 export const USER_KEYS = everyKey<EmuUserConfig>()(["name", "id", "moderator", "owner", "snoovatar", "createdAt", "linkKarma", "commentKarma", "displayName", "about", "nsfw", "socialLinks", "verifiedEmail", "premium", "admin", "suspended", "shadowbanned", "deleted"])
