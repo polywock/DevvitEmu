@@ -20,7 +20,7 @@ export function defineBase(base) {
  * leaves a key out doesn't compile, and says which.
  */
 export const everyKey = () => (keys) => keys;
-export const CONFIG_KEYS = everyKey()(["subreddit", "subreddits", "subredditType", "elsewhere", "users", "settings", "server", "port", "cron", "installTrigger", "freshStorage", "alongside", "built", "quiet", "keepServerMemory", "pagePolicy", "latency", "experiments", "approved", "granted", "sites", "limits", "beforeInstall", "seed", "appUserId"]);
+export const CONFIG_KEYS = everyKey()(["subreddit", "subreddits", "subredditType", "elsewhere", "users", "settings", "server", "port", "cron", "installTrigger", "freshStorage", "alongside", "built", "quiet", "keepServerMemory", "pagePolicy", "frameAllow", "latency", "experiments", "approved", "granted", "sites", "limits", "beforeInstall", "seed", "appUserId"]);
 export const BASE_KEYS = everyKey()(["subreddit", "subreddits", "subredditType", "elsewhere", "users", "settings", "experiments", "limits", "approved", "granted", "sites", "appUserId"]);
 export const GRANTED_KEYS = everyKey()(["notifications", "blob", "externalEndpoints", "globalRedis"]);
 export const USER_KEYS = everyKey()(["name", "id", "moderator", "owner", "snoovatar", "createdAt", "linkKarma", "commentKarma", "displayName", "about", "nsfw", "socialLinks", "verifiedEmail", "premium", "admin", "suspended", "shadowbanned", "deleted"]);

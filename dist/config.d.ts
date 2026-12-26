@@ -548,6 +548,12 @@ export type EmuConfig = {
      */
     pagePolicy?: boolean;
     /**
+     * What a post's page may use that Reddit's frame doesn't give one, by the names in an iframe's `allow`:
+     * `["microphone"]`. For a tool of the app's own that's only there while it's being worked on, such as one that
+     * records notes. On Reddit the page still won't have it.
+     */
+    frameAllow?: readonly string[];
+    /**
      * How long the app waits for what it asks, as a share of how long Reddit takes: `1` has each of a page's requests
      * to its server, and each call the server makes of Redis, the Reddit API and the rest, wait as long as it does on
      * Reddit, as recorded there, `0.5` half that, and `2` twice. Left out, or `0`, everything is answered as quickly

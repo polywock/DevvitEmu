@@ -574,7 +574,7 @@ export function createShell(p) {
                         const { viewer, context } = bridgeFor(url.searchParams);
                         const entry = url.searchParams.get("entry") ?? viewer.post?.entry ?? "default";
                         const urls = entrypointUrls();
-                        return sendJson(res, 200, { name: JSON.stringify(context), src: url.searchParams.get("src") ?? urls[entry] ?? urls.default, height: viewer.post ? postHeight(viewer.post) : 512 });
+                        return sendJson(res, 200, { name: JSON.stringify(context), src: url.searchParams.get("src") ?? urls[entry] ?? urls.default, height: viewer.post ? postHeight(viewer.post) : 512, allow: p.config.frameAllow });
                     }
                     if (pathname === "/__emu/act" && req.method === "POST") {
                         try {
