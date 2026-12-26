@@ -302,7 +302,8 @@ To move a file over, see "From `@devvit/test`" in [references/migrating.md](refe
 
 ## More
 
-- [references/config.md](references/config.md): every config option, and the seed's `emu` API.
+- [references/config.md](references/config.md): every config option, the seed's `emu` API, and how to give an app a tool
+  that's only there in development.
 - [references/shell.md](references/shell.md): what the page in the browser shows and does.
 - [references/runs.md](references/runs.md): finding out why the app did something, from the runs of its server.
 - [references/emulated.md](references/emulated.md): what's emulated, when each trigger is sent, and what isn't there.

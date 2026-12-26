@@ -50,6 +50,54 @@ can `export default { ... }`.
 | `beforeInstall` | `(emu) => void`, for what was there before the app was installed and its `onAppInstall` reads: a flair template, a wiki page, something kept in `redis.global` for every installation. Runs before any subreddit is sent `onAppInstall`, and again on Reset. Gets the same `emu` as `seed`. |
 | `seed` | `(emu) => void`, which fills the subreddit. Runs after `onAppInstall`. |
 
+## A tool of the app's own, for development only
+
+A debug panel, a recorder for notes, a button that runs a script on this machine: a page can have tools that are there
+while it's being worked on and never reach Reddit. It takes two halves, and the emulator needs telling about neither.
+
+**In the page**, load it behind `import.meta.env.DEV`, which is `false` in a build, so the build leaves out the import
+and everything only it brings:
+
+```ts
+if (import.meta.env.DEV) void import("./dev/notes")
+```
+
+**On this machine**, for what a page can't do, such as writing a file or running a command, answer the page from a Vite
+plugin. The emulator serves the pages with the project's Vite config, so the plugin's routes are on the page's own
+address. `apply: "serve"` keeps it out of a build:
+
+```ts
+import fs from "node:fs"
+import type { Plugin } from "vite"
+
+export const notes = (): Plugin => ({
+	name: "notes",
+	apply: "serve",
+	configureServer(server) {
+		server.middlewares.use("/__notes", async (req, res) => {
+			if (req.method !== "POST") return void res.writeHead(405).end()
+			const parts: Buffer[] = []
+			for await (const part of req) parts.push(part as Buffer)
+			fs.appendFileSync("notes.txt", `${Buffer.concat(parts)}\n`)
+			res.writeHead(204).end()
+		})
+	},
+})
+```
+
+Add `notes()` to `plugins` in `vite.config.ts`, and the page can `fetch("/__notes", { method: "POST", body: "…" })`.
+Name the route anything but `/api/…`, which goes to the app's server, `/internal/…` and `/__emu/…`. Another
+site's page can't ask it (see "Who the emulator answers" in [rules.md](rules.md)). A change to the plugin needs the
+emulator restarted.
+
+- For the microphone, the camera or anything else Reddit's frame keeps from a page, say so in `frameAllow`. The browser
+  asks the first time.
+- `freshStorage: false` keeps what the tool has in `localStorage` when the emulator restarts, along with the rest of
+  what the pages keep there.
+- Put what it writes somewhere git ignores. `devvit upload` leaves that out of the source it sends too.
+
+To be sure none of it ships, build, and search `dist` for a word only the tool has.
+
 ## What Reddit has to let an app have
 
 Some of what an app asks for in `devvit.json`, Reddit has to agree to. The emulator refuses each as Reddit does, in

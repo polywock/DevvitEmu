@@ -3,6 +3,13 @@
 What changed in each release, newest first. Versions before 1.0 follow the README's rule: a patch for fixes and
 additions, a minor for anything a project has to change for.
 
+## Unreleased
+
+### Added
+
+- **How to give an app a tool that's only there in development**, in the skill's `config.md`: a debug panel or a
+  recorder in the page, what it needs of this machine from a Vite plugin, and none of it in a build.
+
 ## 0.4.2
 
 ### Added
