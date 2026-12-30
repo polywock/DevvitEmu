@@ -2,6 +2,7 @@ import type { Emu } from "./config.ts";
 export { defineBase, defineConfig } from "./config.ts";
 export type { Emu, EmuActor, EmuAnswer, EmuBase, EmuConfig, EmuElsewhere, EmuPerson, EmuUser, EmuSubredditConfig, EmuUserConfig, SubredditDress, ModmailInput, NewCommentInput, NewPostInput, PostInfo, PostRef, SubmitInput, ThingRef, UserChanges, UserRef, When } from "./config.ts";
 export type { Limits } from "./limits.ts";
+export type { Probe, ProbeGiven } from "./probe.ts";
 export type { RunFilter } from "./runs.ts";
 export type { ModerationKind, ModmailConversation, Run, RunCall, RunKey, RunKeyRead, RunKind, RunSaid } from "./shell-api.ts";
 export type { Comment, FlairTemplate, NewFlairTemplate, Post, SubredditType, User, UserProfile } from "./world.ts";

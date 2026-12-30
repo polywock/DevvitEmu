@@ -1,4 +1,5 @@
 import { startEmulator } from "./emulator.js";
+import { probeMain } from "./probe.js";
 const HELP = `devvit-emu: a local Reddit for a Devvit Web app
 
 Run it from the project (where devvit.json is):
@@ -14,8 +15,14 @@ Run it from the project (where devvit.json is):
   --from <file>    Takes up a snapshot in place of seeding, and sends the app onAppUpgrade.
   --save <file>    Sets up, saves a snapshot to <file>, and stops. No browser is opened.
   -h, --help       This.
+
+Or, to ask Reddit itself what a few calls come to:
+
+  devvit-emu probe <file>   See devvit-emu probe --help.
 `;
 export async function main(args) {
+    if (args[0] === "probe")
+        return probeMain(args.slice(1));
     const options = { open: !!process.stdout.isTTY, envFiles: [] };
     let saveTo;
     for (let i = 0; i < args.length; i++) {
