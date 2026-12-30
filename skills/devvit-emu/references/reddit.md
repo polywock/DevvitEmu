@@ -59,6 +59,17 @@ There's more, with the error each one throws, in [redis.md](redis.md).
 - **A deleted post can still be read**, and only its `[deleted]` author says it's gone. This and the rest of what
   `reddit` hands back are in [emulated.md](emulated.md).
 
+`media.upload`, asked with `devvit-emu probe` in December 2026:
+
+- A GIF is taken with `type: "image"`, from a web address or a `data:` one, and gets an address on `i.redd.it` ending in
+  `.gif`. With `type: "gif"` it isn't known: nothing asked that way got through, but nearly everything was failing then.
+- It can fail for reasons of Reddit's own. That day 32 uploads of 34 threw `2 UNKNOWN: grpc invocation failed with
+  status 2; unable to notify media service…`, PNGs too, and the same upload tried again went through. So catch it, and
+  try again later.
+- An address that answers Reddit with something else, an error page say, is refused: `3 INVALID_ARGUMENT: unable to get
+  media lease (url bytes: 82): unsupported mime type "text/plain"`. The emulator doesn't refuse one it can't fetch: it
+  says so in the activity log and carries on with the address it was given.
+
 ## A page
 
 - **`requestExpandedMode` needs a real click.** Called from a timer or on load, it's refused.

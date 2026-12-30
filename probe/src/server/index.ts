@@ -9,6 +9,7 @@ import { acrossFrom, ARRIVED, arriving, BANNED, every, GONE, LAID_PAGE, LAID_TEX
 import { asked } from "../../../test/cases/api.ts"
 import { called, plain, setting, tried, type Known } from "../../../test/cases/run.ts"
 import { THEIRS } from "../../../test/cases/tail.ts"
+import { answerLines } from "../../../src/probe-log.ts"
 
 /**
  * devvit-emu's probe: an app whose only job is to run lists of cases on Reddit and say what came back. It runs them
@@ -89,8 +90,6 @@ acrossFrom(() => {
 type Report = { suite: string; recorded: string; appVersion: string; why: string; seconds: number; answers: Record<string, string> }
 
 const LAUNCH = "probe:launchPost"
-/** How much of an answer goes on one line of the log. */
-const PIECE = 300
 const last = (suite: string) => `probe:last:${suite}`
 /** The suites this installation runs: every usual one, or only the ones it was built for. */
 const names = () => (onlyOne() ? [onlyOne()!] : across()?.other ? ["across"] : givenToChange() ? Object.keys(setup) : askingFor() ? [askingFor()!] : Object.keys(suites))
@@ -104,11 +103,7 @@ async function runSuite(name: string, why: string): Promise<Report> {
 	console.log(`@@PROBE-BEGIN ${JSON.stringify({ run, suite: name, why, appVersion: context.appVersion })}`)
 	const answers = await runCases(suite, subject, {
 		prefix: `probe:${run}`,
-		report: (caseName, answer) => {
-			// A long line doesn't always make it through Reddit's logs, so a long answer goes in pieces.
-			const pieces = Math.max(1, Math.ceil(answer.length / PIECE))
-			for (let piece = 0; piece < pieces; piece++) console.log(`@@PROBE ${JSON.stringify({ run, name: caseName, piece: piece + 1, of: pieces, answer: answer.slice(piece * PIECE, (piece + 1) * PIECE) })}`)
-		},
+		report: (caseName, answer) => answerLines(run, caseName, answer).forEach((line) => console.log(line)),
 	})
 	const report: Report = { suite: name, recorded: new Date().toISOString(), appVersion: context.appVersion, why, seconds: Math.round((Date.now() - started) / 100) / 10, answers }
 	await redis.set(last(name), JSON.stringify(report))

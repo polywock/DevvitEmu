@@ -131,6 +131,7 @@ any devvit-emu has to be read by every later one:
 | `src/installation.ts` | What the app is on a subreddit, which both of those make: how devvit.json is read, the plugins and what it asks for of them, its settings, and selling something. Change it here and both answer alike. |
 | `src/triggers.ts` | What each trigger carries and what sets it off, and the rules Reddit's bridge takes an answer by. Both of those send triggers with it. |
 | `src/testing.ts` | `devvit-emu/testing`: the same platform with no shell or HTTP. |
+| `src/probe.ts`, `probe-app.ts`, `probe-log.ts` | `devvit-emu probe`, with which a project asks Reddit something once: the command, the server of the app it uploads, and how answers are written to Reddit's log and read back. The last is `tools/record.ts`'s and `probe/`'s too. Not `probe/`, which is this repository's own. |
 | `src/config.ts`, `limits.ts`, `latency.ts`, `guard.ts`, `clock.ts`, `tested.ts` | The config's types, Reddit's limits, how long Reddit takes to answer, who gets answered, the movable clock, and the Devvit releases the emulator is tested with, which it and the test platform warn outside of. |
 | `ui/` | The shell's source: the page in the browser, in React, TypeScript, Tailwind and shadcn's components. An npm workspace with its own `package.json`, never published. See "The shell" below. |
 | `shell/` | What `ui/` builds to, which is what the emulator serves and the package ships. Committed. Don't edit it. |
@@ -191,6 +192,8 @@ The tests run small apps in [test/fixtures](test/fixtures) on the real `@devvit/
   is there all the same.
 - `probe-setup.test.ts` runs it on a subreddit it may change, for the suites about settings, widgets and modmail.
 - `shell.test.ts` holds `shell/` to what `ui/` builds to.
+- `probe-command.test.ts` runs `devvit-emu probe` with a stand-in for Devvit's CLI, which runs what it's given to upload
+  in an emulator. Nothing in it reaches Reddit.
 - `playground.test.ts` starts the playground, and holds it to seeding cleanly and filling every panel.
 - `side-by-side.test.ts` starts three emulators at the same moment on the first fixture, a process each, as a
   project's test files start theirs, and holds each to ports and a Vite cache of its own.

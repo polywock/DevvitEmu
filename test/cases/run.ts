@@ -3,8 +3,12 @@
  * as text. The probe app (probe/) runs them on Reddit, `npm run record` writes down what Reddit answered
  * (test/fixtures/on-reddit), and the tests have the emulator answer the same cases and compare.
  *
- * These files import nothing but each other, so the probe's build takes them as they are.
+ * These files import nothing but each other and how an answer is written down (src/probe-log.ts), so the probe's build
+ * takes them as they are.
  */
+import { refusal, shown } from "../../src/probe-log.ts"
+
+export { refusal, shown }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Case = (subject: any, key: string) => unknown
@@ -30,28 +34,6 @@ export type Suite = {
  * about triggers read it back: they do something, and look for what Reddit sent the app about it.
  */
 export const SEEN = "probe:seen"
-
-/** An answer as text, with what JSON would lose kept: `undefined` apart from `null`, and bytes. */
-export const shown = (value: unknown): string =>
-	JSON.stringify(value, (_key, held) => {
-		if (held === undefined) return "<undefined>"
-		if (typeof held === "bigint") return `${held}n`
-		if (held instanceof Uint8Array) return { bytes: [...held] }
-		if (held && typeof held === "object" && held.type === "Buffer" && Array.isArray(held.data)) return { bytes: held.data }
-		// Keys in order, so two objects that say the same thing read the same.
-		if (held && typeof held === "object" && !Array.isArray(held)) return Object.fromEntries(Object.entries(held).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
-		return held
-	}) ?? "<undefined>"
-
-/** The first line of what something threw, which is what a case answers with when it's the refusal that's being asked about. */
-export const refusal = (error: unknown): string =>
-	String((error as Error)?.message ?? error)
-		.trim()
-		// What the emulator adds to Reddit's words, to say what to change, isn't Reddit's.
-		.replace(/ \(devvit-emu: [^]*\)$/, "")
-		// On one line, whatever it came on: Reddit sometimes puts the heart of it on the second.
-		.replace(/\s*\n\s*/g, " / ")
-		.slice(0, 400)
 
 /** Runs something, and answers "ok" or what it was refused with. */
 export const tried = async (run: () => unknown): Promise<string> => {

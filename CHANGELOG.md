@@ -7,6 +7,10 @@ additions, a minor for anything a project has to change for.
 
 ### Added
 
+- **`devvit-emu probe <file>`** asks Reddit itself what a few calls come to, for when the question is whether something
+  works there at all: a throwaway file of cases, run in the emulator and, with `--reddit`, in a playtest, with both
+  answers shown. It's uploaded as an app and to a subreddit you name, never the project's own app, and it asks first.
+  See the skill's `probe.md`.
 - **How to give an app a tool that's only there in development**, in the skill's `config.md`: a debug panel or a
   recorder in the page, what it needs of this machine from a Vite plugin, and none of it in a build.
 

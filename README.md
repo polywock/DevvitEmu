@@ -121,6 +121,7 @@ The skill is the full reference, written to be read by people too:
 - [Unit tests](skills/devvit-emu/references/testing.md)
 - [Why the app did that](skills/devvit-emu/references/runs.md)
 - [Snapshots](skills/devvit-emu/references/snapshots.md)
+- [Asking Reddit itself](skills/devvit-emu/references/probe.md): trying a few calls on real Reddit, with `devvit-emu probe`
 - [Moving off your own mock](skills/devvit-emu/references/migrating.md)
 
 [Changelog](CHANGELOG.md). BSD 3-Clause licensed.

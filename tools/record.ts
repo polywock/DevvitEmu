@@ -2,6 +2,7 @@ import { spawn, spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { plainText, probeLines, wholeAnswers } from "../src/probe-log.ts"
 import { arriving, every, setup, suites, type Places } from "../test/cases/index.ts"
 
 /**
@@ -59,9 +60,7 @@ type Run = { run: string; appVersion: string | undefined; answers: Record<string
  * before then.
  */
 function finishedRuns(output: string, since = 0, version?: string): { found: Record<string, Run>; short: string[] } {
-	// A terminal's colours and spinners are in there too.
-	const text = output.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "")
-	const lines = [...text.matchAll(/@@PROBE(-BEGIN|-END|-FAILED|-DONE)? (\{.*\})/g)].map((match) => ({ kind: match[1] ?? "", data: JSON.parse(match[2]!) as Record<string, any> }))
+	const lines = probeLines(output)
 	const failed = lines.find((line) => line.kind === "-FAILED")
 	if (failed) throw new Error(`The ${failed.data.suite} suite failed on Reddit: ${failed.data.error}`)
 	const found: Record<string, Run> = {}
@@ -73,11 +72,7 @@ function finishedRuns(output: string, since = 0, version?: string): { found: Rec
 	const ours = (line: (typeof lines)[number]) => line.kind === "-END" && parseInt(line.data.run, 36) >= since && (!version || began(line.data.run) === version)
 	for (const ended of lines.filter(ours)) {
 		const { run, cases, suite } = ended.data
-		// A long answer comes in pieces, a line each, and is whole only when every piece is there.
-		const pieces: Record<string, string[]> = {}
-		for (const line of lines) if (line.kind === "" && line.data.run === run) ((pieces[line.data.name] ??= [])[(line.data.piece ?? 1) - 1] = line.data.answer)
-		const whole = (name: string) => lines.some((line) => line.kind === "" && line.data.run === run && line.data.name === name && pieces[name]!.filter((piece) => piece !== undefined).length === (line.data.of ?? 1))
-		const answers = Object.fromEntries(Object.keys(pieces).filter(whole).map((name) => [name, pieces[name]!.join("")]))
+		const answers = wholeAnswers(lines, run)
 		if (Object.keys(answers).length !== cases) {
 			short.push(`The log has ${Object.keys(answers).length} of the ${suite} run's ${cases} answers whole.`)
 			continue
@@ -286,7 +281,7 @@ async function layOutTheOther(other: string, elsewhere: string, lent: string | u
 			const heard = (chunk: Buffer) => {
 				log.write(chunk)
 				output += chunk.toString()
-				const laid = [...output.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "").matchAll(/@@PROBE-LAID (\{.*\})/g)].flatMap((match) => {
+				const laid = [...plainText(output).matchAll(/@@PROBE-LAID (\{.*\})/g)].flatMap((match) => {
 					try {
 						return [JSON.parse(match[1]!) as Places & { run?: string }]
 					} catch {
@@ -373,7 +368,7 @@ const heard = (chunk: Buffer) => {
 	output += chunk.toString()
 	if (byHand) {
 		// Up, and a moment for Reddit to put it on the subreddit. The rest is someone's to do.
-		const version = /Version: (v[\d.]+)|✓ (v[\d.]+) /.exec(output.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, ""))
+		const version = /Version: (v[\d.]+)|✓ (v[\d.]+) /.exec(plainText(output))
 		if (!version || upAt) return
 		upAt = Date.now()
 		if (paymentsOnly)
@@ -397,7 +392,7 @@ const heard = (chunk: Buffer) => {
 	try {
 		// The version this upload was given, once the playtest has said it. Until then there's nothing of this
 		// upload's to read, whatever of the last one's is going by.
-		const said = /Version: v([\d.]+)|✓ v([\d.]+) /.exec(output.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, ""))
+		const said = /Version: v([\d.]+)|✓ v([\d.]+) /.exec(plainText(output))
 		const uploaded = said?.[1] ?? said?.[2]
 		// A minute's allowance, for a clock on Reddit that isn't quite this one.
 		const read = uploaded ? finishedRuns(output, started - 60_000, uploaded) : { found: {}, short: [] }
@@ -438,7 +433,7 @@ const heard = (chunk: Buffer) => {
  */
 const refusedTheUpload = (): boolean => {
 	if (!granted) return false
-	const said = output.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "").replace(/\n\s*›\s*/g, " ")
+	const said = plainText(output).replace(/\n\s*›\s*/g, " ")
 	const failed = /Error: (Your app bundle failed to link:) +- (No plugin typed "[^"]+")/.exec(said)
 	if (!failed) return false
 	const refusal = `${failed[1]} ${failed[2]}.`

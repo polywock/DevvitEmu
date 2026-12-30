@@ -1,6 +1,6 @@
 ---
 name: devvit-emu
-description: Run, seed and test Reddit Devvit Web apps locally with devvit-emu, which runs an app's real client and server on the real @devvit/web SDK against an in-memory Reddit. Use when a project has a devvit.json and you need to start the app without a subreddit, fill it with posts and users, open or drive it in a browser, write unit tests with createTestPlatform from devvit-emu/testing, replace a hand-written @devvit/web mock, or make sense of an error the emulator raised (a Reddit limit, a missing permission, a refused fetch, a call that isn't emulated).
+description: Run, seed and test Reddit Devvit Web apps locally with devvit-emu, which runs an app's real client and server on the real @devvit/web SDK against an in-memory Reddit. Use when a project has a devvit.json and you need to start the app without a subreddit, fill it with posts and users, open or drive it in a browser, write unit tests with createTestPlatform from devvit-emu/testing, replace a hand-written @devvit/web mock, or make sense of an error the emulator raised (a Reddit limit, a missing permission, a refused fetch, a call that isn't emulated). Also when you need to find out what real Reddit does with a call, such as whether it takes a GIF upload, with devvit-emu probe.
 license: BSD-3-Clause
 ---
 
@@ -312,5 +312,6 @@ To move a file over, see "From `@devvit/test`" in [references/migrating.md](refe
 - [references/redis.md](references/redis.md): where Reddit's Redis differs from Redis, as recorded on Reddit.
 - [references/testing.md](references/testing.md): the test platform.
 - [references/snapshots.md](references/snapshots.md): saving everything to a file, and starting a new version from it.
+- [references/probe.md](references/probe.md): asking real Reddit what a few calls come to, with `devvit-emu probe <file>`.
 - [references/migrating.md](references/migrating.md): moving a project's tests over, from its own `@devvit/web` mock or
   from `@devvit/test`, and what a mod tool runs into on the way.
