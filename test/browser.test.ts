@@ -1250,10 +1250,43 @@ test("a window as narrow as a phone's is the phone, with the tools in a sheet ov
 		assert.equal(await stage.evaluate((stage) => stage.classList.contains("is-phone")), false)
 		assert.ok((await phone.locator("#dock").boundingBox())!.x < (await stage.boundingBox())!.x)
 		assert.ok(await kept(), "the page was loaded again")
-		// Expanded in a window there, and narrowed to a phone's again, the view closes, as for a change of Device.
+		// Expanded in a window there, and narrowed to a phone's again, the view stays open with the same page in it, and
+		// is the phone's whole screen. Widened, it's a window's again.
 		await inPost.locator("#expand").click()
 		await phone.locator('.expanded[data-device]:not([data-device="phone"])').waitFor({ timeout: 8000 })
+		const expanded = phone.frameLocator(".expanded iframe").locator("body")
+		const keptExpanded = () => expanded.evaluate((body) => (body.ownerDocument.defaultView as any).kept === true)
 		await phone.setViewportSize({ width: 412, height: 915 })
+		const filling = phone.locator('.scrim:has(.expanded[data-device="phone"])')
+		await filling.waitFor({ timeout: 8000 })
+		await settles(async () => {
+			const box = (await filling.boundingBox())!
+			assert.deepEqual([box.x, box.y, box.width, box.height].map(Math.round), [0, 0, 412, 915])
+		})
+		assert.ok(await keptExpanded(), "the expanded page was loaded again")
+		await phone.setViewportSize({ width: 1280, height: 900 })
+		await phone.locator('.expanded[data-device]:not([data-device="phone"])').waitFor({ timeout: 8000 })
+		assert.ok(await keptExpanded(), "the expanded page was loaded again")
+		await phone.setViewportSize({ width: 412, height: 915 })
+		await filling.waitFor({ timeout: 8000 })
+		await phone.locator(".expanded").getByRole("button", { name: "Close" }).tap()
+		await gone(phone.locator(".expanded"))
+		await sees(inPost.locator("#mode"), "inline")
+		// Opened on the phone, a Custom size from before isn't cut down to the phone's: it's there once there's a window.
+		await phone.evaluate(() => {
+			localStorage.setItem("emu:device", "custom")
+			localStorage.setItem("emu:custom", "640x480")
+		})
+		await inPost.locator("#expand").tap()
+		await filling.waitFor({ timeout: 8000 })
+		await phone.setViewportSize({ width: 1280, height: 900 })
+		await settles(async () => {
+			const box = (await phone.locator('.expanded[data-device="custom"] .expanded-frame').boundingBox())!
+			assert.deepEqual([box.width, box.height].map(Math.round), [640, 480])
+		})
+		await phone.setViewportSize({ width: 412, height: 915 })
+		await filling.waitFor({ timeout: 8000 })
+		await phone.locator(".expanded").getByRole("button", { name: "Close" }).tap()
 		await gone(phone.locator(".expanded"))
 		assert.deepEqual(await screen(), [0, 0, 412, 915])
 		assert.ok(await kept(), "the page was loaded again")

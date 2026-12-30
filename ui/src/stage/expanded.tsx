@@ -115,17 +115,21 @@ export function ExpandedView({ expanded }: { expanded: Expanded }) {
 
 	useLayoutEffect(() => {
 		const element = holder.current!
-		if (device === "custom") {
-			const [width, height] = saved.get("custom", "").split("x").map(Number)
-			fitCustom(width || 375, height || 596)
-		}
 		const measure = new ResizeObserver(() => setSize({ width: element.offsetWidth, height: element.offsetHeight }))
 		measure.observe(element)
 		fillExpanded(element)
 		return () => measure.disconnect()
 		// Once, when the view opens: what's in it is put there then, and stays through every size.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [])
+
+	// The Custom size of last time, once the view is in a window to fit it to: a phone's has no sizes, and a window that
+	// narrow would have it remembered smaller than it was dragged to.
+	useLayoutEffect(() => {
+		if (phone || device !== "custom" || custom) return
+		const [width, height] = saved.get("custom", "").split("x").map(Number)
+		fitCustom(width || 375, height || 596)
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [phone])
 
 	const startResize = (event: PointerEvent<HTMLDivElement>, axis: Axis) => {
 		event.preventDefault()

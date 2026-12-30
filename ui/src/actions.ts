@@ -10,7 +10,7 @@ import { pickPostFlair } from "./overlay/flair"
 import { giveRemovalReason } from "./overlay/removal"
 import { closeExpanded, frames, reply, tellClock, tellTheme } from "./frames"
 import { saved } from "./saved"
-import { about, columnKey, feedOf, get, loaded, modOf, onPhone, pageOf, parseRoute, PHONE_WINDOW, sameRoute, seeding, set, shownSubreddit, viewerUser, type PurchaseAnswer, type Shell, type View } from "./store"
+import { about, columnKey, feedOf, get, loaded, modOf, pageOf, parseRoute, PHONE_WINDOW, sameRoute, seeding, set, shownSubreddit, viewerUser, type PurchaseAnswer, type Shell, type View } from "./store"
 import type { Changed, Comment, Form, Found, MenuEntry, MenuItem, ModerationKind, Post, Product, Route, ShellEvent, State, Ui, Way } from "./types"
 
 export function toast(text: string, detail?: string, appearance?: string, action?: { label: string; onClick: () => void }) {
@@ -242,16 +242,6 @@ export function setFeed(feed: Shell["feed"]) {
 	set({ feed })
 }
 
-/**
- * The window has become as narrow as a phone's screen, or stopped being. Where that changes whether it's a phone, the
- * expanded view is closed, as for a change of Device. From a phone beside the dock to the window being one, it's the
- * same phone, and stays open.
- */
-function setPhoneWindow(phoneWindow: boolean) {
-	if (onPhone({ ...get(), phoneWindow }) !== onPhone()) closeExpanded()
-	set({ phoneWindow })
-}
-
 export function setKeyboard(keyboard: boolean) {
 	saved.set("keyboard", keyboard ? "on" : "")
 	set({ keyboard })
@@ -455,7 +445,8 @@ export const isModerator = () => Boolean(viewerUser()?.moderator)
 export function start() {
 	document.documentElement.dataset.theme = get().theme
 	const narrow = matchMedia(PHONE_WINDOW)
-	narrow.addEventListener("change", () => setPhoneWindow(narrow.matches))
+	// What's expanded stays so, with its page, and is drawn as a phone's or a window's: resizing a window closes nothing.
+	narrow.addEventListener("change", () => set({ phoneWindow: narrow.matches }))
 
 	let refreshTimer: ReturnType<typeof setTimeout>
 	const told = (message: ShellEvent) => {

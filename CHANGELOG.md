@@ -10,6 +10,11 @@ additions, a minor for anything a project has to change for.
 - **How to give an app a tool that's only there in development**, in the skill's `config.md`: a debug panel or a
   recorder in the page, what it needs of this machine from a Vite plugin, and none of it in a build.
 
+### Fixed
+
+- **The expanded view stays open when the window is resized.** Made as narrow as a phone's screen, or widened from
+  that, the shell closed it. Now it's the same page, drawn as a phone's or a window's.
+
 ## 0.4.2
 
 ### Added

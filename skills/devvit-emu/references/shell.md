@@ -82,7 +82,7 @@ the tools for looking into it docked beside.
   bar shows the size the page has. On the phone it's the phone's whole screen instead, as in Reddit's app on
   Android: a bar to close it above the page, the post's vote and comments under it, and the page between, with
   nothing to pick, and in a window as narrow as a phone's, the whole window. The tools beside the phone can still be
-  used.
+  used. Resizing the window keeps it open, with the same page in it, even past where the window becomes the phone.
 - **What's written is drawn as Reddit draws it.** Markdown is read as Reddit reads it (a line's end is only a space),
   with tables, small print (`^(…)`) and spoilers. A comment written with `RichTextBuilder` is drawn from that, with
   any picture or video the app uploaded in it.
