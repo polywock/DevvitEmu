@@ -844,7 +844,7 @@ export class World extends EventEmitter {
     isHome(subreddit) {
         return subreddit.toLowerCase() === this.subreddit.name.toLowerCase();
     }
-    // The rest of Reddit: the other subreddits there are, which an app reads from this one and can't post in
+    // The rest of Reddit: the other subreddits there are, which an app reads much of from this one and can't post in
     /** A subreddit on the same Reddit, this one included, by its name however it's capitalised. */
     place(subreddit) {
         return this.#places.get(subreddit.toLowerCase());

@@ -1,6 +1,6 @@
 /** Reddit's words for a request it won't take, and the field it's about where it names one. */
 const bad = (text, field) => new Error(`3 INVALID_ARGUMENT: Bad request: ${text}${field ? `\nError in field: ${field}` : ""}`);
-export function createWidgets({ world }) {
+export function createWidgets({ world, holdHere }) {
     const styles = (req) => ({ backgroundColor: String(req.styles?.backgroundColor ?? ""), headerColor: String(req.styles?.headerColor ?? "") });
     /** A widget's name is something, and under thirty letters. Reddit says which it isn't. */
     const named = (req) => {
@@ -50,7 +50,9 @@ export function createWidgets({ world }) {
             return { text: String(req.text ?? ""), height: Number(req.height ?? 0), css: String(req.css ?? ""), imageData: req.imageData.map((image) => ({ ...image })), stylesheetUrl: "" };
         },
     };
-    const add = (kind) => async (req) => {
+    // Another subreddit's widgets can't be read or changed, and a call naming one is refused before anything else.
+    const add = (kind) => async (req, metadata) => {
+        holdHere(req.subreddit, metadata);
         const widget = { id: `widget_${world.nextId("widget")}`, kind, shortName: named(req), styles: styles(req), ...KINDS[kind](req) };
         // A new one goes below the ones there are.
         world.widgets.push(widget);
@@ -58,7 +60,8 @@ export function createWidgets({ world }) {
         world.changed();
         return widget;
     };
-    const update = (kind) => async (req) => {
+    const update = (kind) => async (req, metadata) => {
+        holdHere(req.subreddit, metadata);
         const widget = found(req.id);
         if (widget.kind !== kind)
             throw bad("that option is not valid", "kind");
@@ -83,7 +86,8 @@ export function createWidgets({ world }) {
             : {},
     });
     const Widgets = {
-        async GetWidgets() {
+        async GetWidgets(req, metadata) {
+            holdHere(req.subreddit, metadata);
             const bare = world.subreddit.id.slice(3);
             return {
                 layout: { idCardWidget: `widget_id-card-${bare}`, moderatorWidget: `widget_moderators-${bare}`, topbar: { order: [] }, sidebar: { order: world.widgets.map((widget) => widget.id) } },
@@ -104,19 +108,28 @@ export function createWidgets({ world }) {
         UpdateCommunityListWidget: update("community-list"),
         UpdatePostFlairWidget: update("post-flair"),
         UpdateCustomWidget: update("custom"),
-        async DeleteWidget(req) {
+        async DeleteWidget(req, metadata) {
+            holdHere(req.subreddit, metadata);
             const widget = found(req.id);
             world.widgets.splice(world.widgets.indexOf(widget), 1);
             world.record("reddit", `The app took a widget out of the sidebar: ${widget.shortName}`, undefined);
             world.changed();
             return {};
         },
-        async OrderWidgets(req) {
+        async OrderWidgets(req, metadata) {
             const order = (req.order ?? []);
             // Reddit wants two at least. What it makes of an order that leaves some out wasn't asked: here those keep
             // their places after the ones that were named.
             if (order.length < 2)
                 throw bad("this is too short (min: 2)");
+            // The one call about another's that isn't refused as the rest are: Reddit failed at it, naming two widgets that
+            // weren't there. Two that are weren't asked.
+            try {
+                holdHere(req.subreddit, metadata);
+            }
+            catch {
+                throw new Error(`13 INTERNAL: grpc invocation failed with status 13; 500 Internal Server Error (devvit-emu: r/${req.subreddit} isn't the subreddit this request is for, and only that one's widgets can be put in order.)`);
+            }
             const wanted = order.map(found);
             const rest = world.widgets.filter((widget) => !wanted.includes(widget));
             world.widgets.splice(0, world.widgets.length, ...wanted, ...rest);

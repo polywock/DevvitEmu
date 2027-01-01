@@ -13,12 +13,14 @@ const templateThing = (template) => ({
     flairType: template.type,
     richtext: [],
 });
-export function createPeople({ world, postThing, commentThing, listing }) {
+export function createPeople({ world, postThing, commentThing, listing, holdHere, moderated }) {
     // Any name is somebody on this Reddit, as everywhere in the emulator: one nobody has met becomes a user.
     const userNamed = (name) => world.userNamed(String(name ?? ""));
+    // Flair is read and changed only in the request's own subreddit, and a call naming another is refused.
     const Flair = {
         /** Makes a flair template, or changes the one named. */
-        async FlairTemplate(req) {
+        async FlairTemplate(req, metadata) {
+            holdHere(req.subreddit, metadata);
             const existing = req.flairTemplateId ? world.flairTemplates.get(req.flairTemplateId) : undefined;
             if (req.flairTemplateId && !existing)
                 throw new Error(`devvit-emu: r/${world.subreddit.name} has no flair template ${req.flairTemplateId} to change`);
@@ -35,33 +37,41 @@ export function createPeople({ world, postThing, commentThing, listing }) {
             });
             return templateThing(template);
         },
-        async LinkFlair() {
+        async LinkFlair(req, metadata) {
+            holdHere(req.subreddit, metadata);
             return { flair: [...world.flairTemplates.values()].filter((template) => template.type === "LINK_FLAIR").map(templateThing) };
         },
-        async UserFlair() {
+        async UserFlair(req, metadata) {
+            holdHere(req.subreddit, metadata);
             return { flair: [...world.flairTemplates.values()].filter((template) => template.type === "USER_FLAIR").map(templateThing) };
         },
-        async DeleteFlairTemplate(req) {
+        async DeleteFlairTemplate(req, metadata) {
+            holdHere(req.subreddit, metadata);
             if (!world.flairTemplates.delete(req.flairTemplateId))
                 throw new Error(`devvit-emu: no flair template ${req.flairTemplateId} in r/${req.subreddit}`);
             world.changed();
             return {};
         },
-        /** Gives a post or a user a flair, from a template or spelled out, or with nothing to give, takes it away. */
-        async SelectFlair(req) {
+        /**
+         * Gives a post or a user a flair, from a template or spelled out, or with nothing to give, takes it away. Only the
+         * subreddit that's named has to be the request's own: a post on another the app moderates is given its flair.
+         */
+        async SelectFlair(req, metadata) {
+            holdHere(req.subreddit, metadata);
             const flair = world.flairFrom(req.flairTemplateId || undefined, { text: req.text, cssClass: req.cssClass, backgroundColor: req.backgroundColor, textColor: req.textColor });
             if (req.link) {
-                const post = world.post(req.link);
-                if (!post || post.deleted)
+                const there = world.anywhere(req.link);
+                if (!there || "postId" in there.found || there.found.deleted)
                     throw new Error(`devvit-emu: no post ${req.link}`);
-                world.setPostFlair(post, flair, world.appUser);
+                moderated(there.place).setPostFlair(there.found, flair, there.place.appUser);
             }
             else
                 world.setUserFlair(userNamed(req.name), flair, world.appUser);
             return {};
         },
         /** Flair for many users at once, a line each: name, text, CSS class. */
-        async FlairCsv(req) {
+        async FlairCsv(req, metadata) {
+            holdHere(req.subreddit, metadata);
             const result = String(req.flairCsv ?? "")
                 .split("\n")
                 .filter((line) => line.trim())
@@ -76,7 +86,8 @@ export function createPeople({ world, postThing, commentThing, listing }) {
             return { result };
         },
         /** Who has flair in the subreddit, or one user's. Everyone comes in one page. */
-        async FlairList(req) {
+        async FlairList(req, metadata) {
+            holdHere(req.subreddit, metadata);
             if (req.after || req.before)
                 return { users: [] };
             const wanted = req.name ? String(req.name).toLowerCase() : undefined;

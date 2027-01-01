@@ -212,6 +212,19 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
      * its id for something done to a post or a comment and by its name for a post that's made.
      */
     const onlyHere = (current) => new Error(`2 UNKNOWN: this action is only allowed inside the current subreddit: ${current}`);
+    /** The request's own subreddit, for a call that names one, which has to be it. */
+    const holdHere = (named, metadata) => {
+        const subreddit = requestSubreddit(metadata);
+        if (named && String(named).toLowerCase() !== subreddit.name.toLowerCase())
+            throw onlyHere(`r/${subreddit.name}`);
+        return subreddit;
+    };
+    /** A subreddit the app is installed on, and so moderates, for what only moderators may do or see there. */
+    const moderated = (place) => {
+        if (place !== world && !place.app)
+            throw new Error(`7 PERMISSION_DENIED: grpc invocation failed with status 7; 403 Forbidden (devvit-emu: the app isn't installed on r/${place.subreddit.name}, so it isn't a moderator there. Reddit wasn't asked this.)`);
+        return place;
+    };
     const subredditThing = (name = world.subreddit.name, at = world) => ({
         id: (at.isHome(name) ? at.subreddit.id : subredditIdFor(name)).slice(3),
         name: at.isHome(name) ? at.subreddit.id : subredditIdFor(name),
@@ -317,9 +330,7 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
     });
     const submitCustomPost = (req, metadata) => {
         const asUser = req.runAs === RUN_AS_USER;
-        const subreddit = requestSubreddit(metadata);
-        if (req.sr && String(req.sr).toLowerCase() !== subreddit.name.toLowerCase())
-            throw onlyHere(`r/${subreddit.name}`);
+        const subreddit = holdHere(req.sr, metadata);
         holdTitle(req.title);
         holdPostData(req.postData?.developerData, false);
         const post = world.createPost({
@@ -348,9 +359,7 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
             throw new Error("2 UNKNOWN: Errors:\nTOO_LONG: Post title cannot exceed 300 characters: title");
     };
     const submit = (req, metadata) => {
-        const subreddit = requestSubreddit(metadata);
-        if (req.sr && String(req.sr).toLowerCase() !== subreddit.name.toLowerCase())
-            throw onlyHere(`r/${subreddit.name}`);
+        const subreddit = holdHere(req.sr, metadata);
         holdTitle(req.title);
         const post = world.createPost({
             title: req.title,
@@ -663,16 +672,17 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
         return {};
     };
     const Subreddits = {
-        /** A subreddit's rules, in order. Any subreddit's can be read. */
+        /** The subreddit's rules, in order. Another's can't be read, as most of a subreddit can, nor changed. */
         async SubredditAboutRules(req, metadata) {
-            const place = placeNamed(req.subreddit, metadata);
-            return { rules: place.rules.map((rule, priority) => ({ shortName: rule.shortName, description: rule.description, descriptionHtml: rule.description ? rendered(rule.description) : "", kind: rule.kind, violationReason: rule.violationReason, priority, createdUtc: seconds(rule.createdAt) })) };
+            holdHere(req.subreddit, metadata);
+            return { rules: world.rules.map((rule, priority) => ({ shortName: rule.shortName, description: rule.description, descriptionHtml: rule.description ? rendered(rule.description) : "", kind: rule.kind, violationReason: rule.violationReason, priority, createdUtc: seconds(rule.createdAt) })) };
         },
         /**
          * Makes a rule. One by a name that's taken, or of a kind there isn't, is answered as if it had been made, and
          * isn't: that Reddit said nothing against either was recorded, and that it made neither is this's reading.
          */
-        async AddSubredditRule(req) {
+        async AddSubredditRule(req, metadata) {
+            holdHere(req.r, metadata);
             const shortName = String(req.shortName ?? "");
             if (!world.rule(shortName) && KINDS.has(req.kind)) {
                 world.rules.push({ shortName, description: String(req.description ?? ""), kind: req.kind, violationReason: String(req.violationReason || shortName), createdAt: Date.now() });
@@ -681,7 +691,8 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
             return {};
         },
         /** Changes a rule. What's sent empty is left as it was, which is how Devvit sends what isn't to change. */
-        async UpdateSubredditRule(req) {
+        async UpdateSubredditRule(req, metadata) {
+            holdHere(req.r, metadata);
             const rule = world.rule(String(req.oldShortName ?? ""));
             if (!rule)
                 throw noSuchRule();
@@ -696,7 +707,8 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
             world.changed();
             return {};
         },
-        async RemoveSubredditRule(req) {
+        async RemoveSubredditRule(req, metadata) {
+            holdHere(req.r, metadata);
             const at = world.rules.findIndex((rule) => rule.shortName === String(req.shortName ?? ""));
             if (at < 0)
                 throw noSuchRule();
@@ -705,7 +717,8 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
             return {};
         },
         /** Puts the rules in the order they're named in. One that isn't named keeps its place after those that are. */
-        async ReorderSubredditRules(req) {
+        async ReorderSubredditRules(req, metadata) {
+            holdHere(req.r, metadata);
             const wanted = String(req.newRuleOrder ?? "").split(",");
             const place = (rule) => (wanted.includes(rule.shortName) ? wanted.indexOf(rule.shortName) : wanted.length);
             world.rules.sort((a, b) => place(a) - place(b));
@@ -794,9 +807,18 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
             return {};
         },
     };
+    /** An account is the whole of Reddit's, so somebody met only on another subreddit is found there. */
+    const account = (find) => {
+        for (const place of new Set([world, ...world.places()])) {
+            const found = find(place);
+            if (found)
+                return found;
+        }
+        return undefined;
+    };
     const Users = {
         async UserAbout(req) {
-            const user = world.userByName(String(req.username ?? ""));
+            const user = account((place) => place.userByName(String(req.username ?? "")));
             // The SDK takes these words to mean there's nobody by that name, and answers with nothing. So did Reddit of an
             // account it had banned, asked itself, and of one that had been deleted. A shadowbanned account is nobody too.
             if (!user || user.profile?.shadowbanned || user.profile?.deleted || user.profile?.suspended)
@@ -806,7 +828,7 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
         async UserDataByAccountIds(req) {
             const users = {};
             for (const id of String(req.ids).split(",")) {
-                const user = world.userById(id.trim());
+                const user = account((place) => place.userById(id.trim()));
                 if (!user || user.profile?.shadowbanned || user.profile?.suspended || user.profile?.deleted)
                     continue;
                 users[id] = { name: user.name, createdUtc: seconds(user.createdAt), linkKarma: user.profile?.linkKarma ?? 1, commentKarma: user.profile?.commentKarma ?? 1, profileOver18: user.profile?.nsfw ?? false };
@@ -961,7 +983,7 @@ export function createReddit(world, limits = REDDIT_LIMITS) {
         },
     };
     // The rest of the API is in files of its own, by what it's about. Where one adds to a service above, it joins it.
-    const kit = { world, postThing, commentThing, userThing, listing, actor, target, placeNamed };
+    const kit = { world, postThing, commentThing, userThing, listing, actor, target, placeNamed, holdHere, moderated };
     const people = createPeople(kit);
     const moderation = createModeration(kit);
     Object.assign(Users, people.Users, moderation.Users);

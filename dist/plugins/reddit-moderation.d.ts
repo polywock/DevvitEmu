@@ -5,7 +5,7 @@ import type { Metadata } from "./redis.ts";
  * banned, muted or approved, removal reasons, the notes moderators keep about people, and the log of what they did.
  */
 type Service = Record<string, (req: any, metadata?: Metadata) => Promise<unknown>>;
-export declare function createModeration({ world, postThing, commentThing, listing, target, placeNamed }: RedditKit): {
+export declare function createModeration({ world, postThing, commentThing, listing, target, placeNamed, holdHere, moderated }: RedditKit): {
     Moderation: Service;
     Users: Service;
     Subreddits: Service;

@@ -8,7 +8,7 @@ import type { Metadata } from "./redis.ts";
  * documentation says of them.
  */
 type Service = Record<string, (req: any, metadata?: Metadata) => Promise<unknown>>;
-export declare function createModmail({ world }: RedditKit): {
+export declare function createModmail({ world, holdHere }: RedditKit): {
     NewModmail: Service;
 };
 export {};
