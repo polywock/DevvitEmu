@@ -1,14 +1,14 @@
 import { useState } from "react"
-import { setFeed, setKeyboard, setPages, setViewer, showSubreddit, toggleTheme } from "@/actions"
-import { Row, Rule, Switch, ValueButton } from "@/components/reddit"
+import { setDevOption, setFeed, setKeyboard, setPages, setViewer, showSubreddit, toggleTheme } from "@/actions"
+import { PillButton, Row, Rule, Switch, TextValue, ValueButton } from "@/components/reddit"
 import { StandardTooltip } from "@/components/standard-tooltip"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { act } from "@/emu"
 import { many } from "@/format"
-import { WAYS } from "@/frames"
+import { tellDevAction, WAYS } from "@/frames"
 import { Menu } from "@/overlay/menu"
-import { ahead, emuNow, useShell, viewerId, type Shell } from "@/store"
-import type { Latency, LatencyFigures, Way } from "@/types"
+import { ahead, devValues, emuNow, useShell, viewerId, type Shell } from "@/store"
+import type { DevOption, Latency, LatencyFigures, Way } from "@/types"
 import type { PanelProps } from "../dock"
 import { InboxButton } from "../inbox"
 
@@ -150,6 +150,16 @@ export function Inspector({ errors, show }: PanelProps) {
 				<Switch id="theme" aria-label="Dark mode" checked={s.theme === "dark"} onChange={toggleTheme} />
 			</Row>
 
+			{/* The project's own, from its config: what its debug panels and the like are turned on and off by. */}
+			{data.devOptions.length > 0 && (
+				<>
+					<Rule />
+					{data.devOptions.map((option) => (
+						<DevRow key={option.name} option={option} />
+					))}
+				</>
+			)}
+
 			<Rule />
 
 			<div className="-ml-3 flex">
@@ -189,5 +199,66 @@ export function Inspector({ errors, show }: PanelProps) {
 				</AlertDialogContent>
 			</AlertDialog>
 		</>
+	)
+}
+
+/** One of the project's own options, or a button for one of its actions. */
+function DevRow({ option }: { option: DevOption }) {
+	const s = useShell()
+	const id = `dev-${option.name}`
+	if (option.type === "action") {
+		const heard = [...s.listening.values()].some((names) => names.includes(option.name))
+		return (
+			<Row label={option.label} labelId={`${id}-label`} tip={option.helpText}>
+				{/* A button that can't be pressed says nothing under the pointer, so what's around it does. */}
+				<StandardTooltip text="Nothing in the app's pages is listening for this now." quiet={heard}>
+					<span className="mr-2 inline-flex">
+						<PillButton id={id} aria-labelledby={`${id}-label ${id}`} disabled={!heard} onClick={() => tellDevAction(option.name)} className="disabled:pointer-events-none disabled:opacity-50">
+							Run
+						</PillButton>
+					</span>
+				</StandardTooltip>
+			</Row>
+		)
+	}
+	const value = devValues(s)[option.name]
+	if (option.type === "boolean") {
+		return (
+			<Row label={option.label} labelId={`${id}-label`} tip={option.helpText}>
+				<Switch id={id} aria-labelledby={`${id}-label`} checked={value === true} onChange={(on) => setDevOption(option.name, on)} />
+			</Row>
+		)
+	}
+	if (option.type === "string") {
+		return (
+			<Row label={option.label} labelId={`${id}-label`} tip={option.helpText}>
+				<TextValue id={id} aria-labelledby={`${id}-label`} value={String(value)} onChange={(text) => setDevOption(option.name, text)} />
+			</Row>
+		)
+	}
+	const at = option.options.findIndex((one) => one.value === value)
+	return (
+		<Row label={option.label} labelId={`${id}-label`} tip={option.helpText}>
+			<Menu
+				trigger={
+					<ValueButton
+						id={id}
+						aria-labelledby={`${id}-label ${id}`}
+						data-value={value}
+						// Up and down go through a long list without opening it, as they do in a browser's own select.
+						onKeyDown={(event) => {
+							const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0
+							if (!step) return
+							event.preventDefault()
+							;(event as typeof event & { preventBaseUIHandler?(): void }).preventBaseUIHandler?.()
+							setDevOption(option.name, option.options[(at + step + option.options.length) % option.options.length]!.value)
+						}}
+					>
+						{option.options[at]?.label}
+					</ValueButton>
+				}
+				entries={() => option.options.map((one) => ({ label: one.label, chosen: one.value === value, run: () => setDevOption(option.name, one.value), data: { value: one.value } }))}
+			/>
+		</Row>
 	)
 }

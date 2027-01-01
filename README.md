@@ -2,8 +2,8 @@
 
 [![npm](https://img.shields.io/npm/v/devvit-emu)](https://www.npmjs.com/package/devvit-emu)
 
-A local Reddit for prototyping and testing Devvit games and mod tools. Your app is up in your browser in under a
-second, with no upload or playtest, and reloads as you edit.
+A local Reddit emulator for building and testing Devvit apps: games, mod tools and interactive posts. Your app is up
+in your browser in under a second, with no upload or playtest, and reloads as you edit.
 
 **Emulation**
 
@@ -18,6 +18,7 @@ second, with no upload or playtest, and reloads as you edit.
 - Vite's hot reload for the pages. The server reloads when you edit it, and the data stays.
 - A seed fills the subreddit with people, posts and comments, from code.
 - Move the clock, run scheduled jobs by hand, and send triggers.
+- Your own debug switches, menus, text boxes and buttons beside the app, from a few lines of config, with React hooks.
 
 **The shell**
 
@@ -33,8 +34,7 @@ second, with no upload or playtest, and reloads as you edit.
 - Act as anyone, send triggers, and move the clock, running what comes due on the way.
 - Snapshots: test a new version's migration on what the old one left.
 
-*Devvit Emu is unofficial: it isn't made by Reddit. Use it to develop, and keep `devvit playtest` as the last check
-before a release.*
+Use it to develop, and keep `devvit playtest` as the last check before a release.
 
 ## Install
 
@@ -74,6 +74,32 @@ export default defineConfig({
 })
 ```
 
+## Your own debug switches
+
+Optional. Name your debug tools in the config, and the emulator's main panel has a control for each:
+
+```ts
+export default defineConfig({
+	devOptions: {
+		debugPanel: { type: "boolean", label: "Debug panel" },
+		look: { type: "select", label: "Look", options: [{ label: "Plain", value: "plain" }, { label: "Snow", value: "snow" }] },
+		playerName: { type: "string", label: "Player's name" },
+		audit: { type: "action", label: "Audit the board" },
+	},
+})
+```
+
+```tsx
+import { useDevAction, useDevOption } from "devvit-emu/dev-react"
+
+const look = useDevOption("look")
+useDevAction("audit", () => audit(board))
+```
+
+The page hears of a change without reloading, and on Reddit every option is `undefined`. There's a version without React,
+`devvit-emu/dev`. To keep the tools themselves out of your build, see
+[Switches for them in the shell](skills/devvit-emu/references/config.md#switches-for-them-in-the-shell).
+
 ## In unit tests
 
 The same Reddit without the browser, for tests that call your code directly:
@@ -112,7 +138,7 @@ on it and reading its errors. It also ships in the package, for `npx skills sync
 The skill is the full reference, written to be read by people too:
 
 - [Guide](skills/devvit-emu/SKILL.md): starting the app, checking on it, and what catches people out
-- [Config and seed](skills/devvit-emu/references/config.md)
+- [Config, seed and debug switches](skills/devvit-emu/references/config.md)
 - [The shell](skills/devvit-emu/references/shell.md)
 - [What's emulated](skills/devvit-emu/references/emulated.md), and what isn't
 - [How Reddit behaves](skills/devvit-emu/references/reddit.md), where apps are most often caught out

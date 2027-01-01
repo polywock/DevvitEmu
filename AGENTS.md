@@ -134,6 +134,7 @@ any devvit-emu has to be read by every later one:
 | `src/installation.ts` | What the app is on a subreddit, which both of those make: how devvit.json is read, the plugins and what it asks for of them, its settings, and selling something. Change it here and both answer alike. |
 | `src/triggers.ts` | What each trigger carries and what sets it off, and the rules Reddit's bridge takes an answer by. Both of those send triggers with it. |
 | `src/testing.ts` | `devvit-emu/testing`: the same platform with no shell or HTTP. |
+| `src/dev.ts`, `dev-react.ts` | `devvit-emu/dev` and `devvit-emu/dev-react`, for an app's page: reading and hearing the config's `devOptions`. What they ask is left in the page by `bootstrapScript` in `src/emulator.ts`, and the shell keeps what's chosen. `dev-react.ts` is type-checked with `test/fixtures/dev-app`, since React's types spoil the browser's for the rest. |
 | `src/probe.ts`, `probe-app.ts`, `probe-log.ts` | `devvit-emu probe`, with which a project asks Reddit something once: the command, the server of the app it uploads, and how answers are written to Reddit's log and read back. The last is `tools/record.ts`'s and `probe/`'s too. Not `probe/`, which is this repository's own. |
 | `src/config.ts`, `limits.ts`, `latency.ts`, `guard.ts`, `clock.ts`, `tested.ts` | The config's types, Reddit's limits, how long Reddit takes to answer, who gets answered, the movable clock, and the Devvit releases the emulator is tested with, which it and the test platform warn outside of. |
 | `ui/` | The shell's source: the page in the browser, in React, TypeScript, Tailwind and shadcn's components. An npm workspace with its own `package.json`, never published. See "The shell" below. |
@@ -182,6 +183,8 @@ The tests run small apps in [test/fixtures](test/fixtures) on the real `@devvit/
   `page` records. `http.test.ts` holds the emulator to waiting it.
 - `rich.test.ts` holds the reading of Markdown and rich text that the shell draws comments from.
 - `tone.test.ts` holds the colours the shell gives a subreddit's page to the ones Reddit's page was sent.
+- `dev-options.test.ts` starts one on a fixture with switches and the like of its own (`devOptions`), presses them in
+  Chrome, and builds the fixture's page to see that what's behind `import.meta.env.DEV` isn't in it.
 - `hidden-user.test.ts` starts an emulator on a fixture that hides its user and names an experiment.
 - `shop.test.ts` starts one on a fixture that sells things, and buys from it: from a seed, from the shell's own
   endpoint, and by pressing the page's button in Chrome.

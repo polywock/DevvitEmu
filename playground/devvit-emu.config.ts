@@ -4,6 +4,7 @@
 
 import { notifications, reddit, scheduler } from "@devvit/web/server"
 import type { EmuConfig } from "../src/index.ts"
+import { devOptions } from "./dev-options.ts"
 
 export default {
 	subreddits: [
@@ -27,6 +28,8 @@ export default {
 	granted: { notifications: true, blob: true },
 	// The board answers as slowly as it would on Reddit, so it shows what a mod tool feels like there.
 	latency: 1,
+	// Switches and the like for whoever is working on the board, in General.
+	devOptions,
 	users: [
 		{ name: "mod_mia", moderator: true, createdAt: "8 years ago", linkKarma: 18_400, commentKarma: 52_000, about: "Moderating since forever.", premium: true },
 		{ name: "regular_rae", createdAt: "3 years ago", linkKarma: 5400, commentKarma: 1200, about: "Here for the puzzles." },

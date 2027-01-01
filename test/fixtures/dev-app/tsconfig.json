@@ -1,0 +1,13 @@
+{
+	// The fixture's page, and dev-react.ts with it, whose React types the emulator's own files are better off without:
+	// they declare the browser's elements again, with nothing in them.
+	"extends": "../../../tsconfig.json",
+	"compilerOptions": {
+		"lib": ["es2023", "dom"],
+		"types": [],
+		"module": "esnext",
+		"moduleResolution": "bundler"
+	},
+	"include": ["src/client/**/*.ts", "dev-options.ts"],
+	"exclude": []
+}

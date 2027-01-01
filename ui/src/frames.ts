@@ -6,7 +6,7 @@
 // box a page goes in, with nothing inside, and what's inside is put there, moved and taken away here.
 
 import { bridge, note } from "./emu"
-import { get, set, shownSubreddit, topRoute, viewerId, type Expanded } from "./store"
+import { devValues, get, set, shownSubreddit, topRoute, viewerId, type Expanded } from "./store"
 import type { Way } from "./types"
 
 export const IMMERSIVE = { inline: 1, expanded: 2 } as const
@@ -81,7 +81,7 @@ export async function mountFrame(holder: HTMLElement, postId: string, mode: Mode
 	frame.title = "Post"
 	frame.allow = ["clipboard-write", "gamepad", ...(answer.allow ?? [])].join("; ")
 	// The page's Devvit script reads its context from the frame's name, so it has to be set before the page loads.
-	frame.name = answer.name
+	frame.name = get().data?.devOptions.length ? JSON.stringify({ ...(JSON.parse(answer.name) as object), emuDevOptions: devValues() }) : answer.name
 	frame.style.colorScheme = get().theme
 	frame.src = answer.src
 	dropFrames(holder)
@@ -100,6 +100,8 @@ function tellMode(frame: HTMLIFrameElement, mode: Mode) {
 /** Forgets every frame inside `root`, which is about to go. */
 export function dropFrames(root: Element) {
 	for (const frame of frames.keys()) if (root.contains(frame)) frames.delete(frame)
+	const { listening } = get()
+	if ([...listening.keys()].some((frame) => !frames.has(frame))) set({ listening: new Map([...listening].filter(([frame]) => frames.has(frame))) })
 }
 
 // Only to the app's own pages: a frame that has wandered off to another site gets no answers.
@@ -112,6 +114,18 @@ export const reply = (frame: HTMLIFrameElement, payload: unknown) => {
 export function tellClock(offset: number) {
 	const origin = get().data?.webviewOrigin
 	if (origin) for (const frame of frames.keys()) frame.contentWindow?.postMessage({ type: "devvit-emu-clock", offset }, origin)
+}
+
+/** Tells a page, or every page here, what the app's own options are set to. */
+export function tellDevOptions(to: Iterable<HTMLIFrameElement> = frames.keys()) {
+	const origin = get().data?.webviewOrigin
+	if (origin) for (const frame of to) frame.contentWindow?.postMessage({ type: "devvit-emu-dev-options", values: devValues() }, origin)
+}
+
+/** Has every page with something listening for one of the app's own actions do it. */
+export function tellDevAction(name: string) {
+	const { data, listening } = get()
+	if (data) for (const [frame, names] of listening) if (names.includes(name)) frame.contentWindow?.postMessage({ type: "devvit-emu-dev-action", name }, data.webviewOrigin)
 }
 
 export function tellTheme(theme: string) {

@@ -23,7 +23,7 @@ import type { Redis } from "./plugins/redis.ts"
 import type { Viewer } from "./runtime.ts"
 import { modmailOf } from "./seed.ts"
 import { runsThat, why, type Run, type RunFilter, type RunKind } from "./runs.ts"
-import type { ActionName, Actions, Block, Moderating, OrderResult, BlobObjects, Bridge, Changed, Found, HistoryItem, MediaUploads, WikiPageContents, WikiPages, LogLines, Phase, RedisContents, RedisKeys, RedisValue, RunListed, RunsKept, RunWhole, Setting, ShellEvent, State } from "./shell-api.ts"
+import type { ActionName, Actions, Block, DevOption, Moderating, OrderResult, BlobObjects, Bridge, Changed, Found, HistoryItem, MediaUploads, WikiPageContents, WikiPages, LogLines, Phase, RedisContents, RedisKeys, RedisValue, RunListed, RunsKept, RunWhole, Setting, ShellEvent, State } from "./shell-api.ts"
 import { STYLES_HOST, type Comment, type LogKind, type Post, type Product, type User, type World } from "./world.ts"
 import { REDDIT_LATENCY, type Latency } from "./latency.ts"
 
@@ -123,6 +123,16 @@ const filterOf = (query: URLSearchParams): RunFilter => ({
 	name: query.get("name") ?? undefined,
 	subreddit: query.get("of") ?? undefined,
 })
+
+/** The config's `devOptions`, in its order, each with what it starts as: a switch off, a menu on its first, and a text box empty. */
+export const devOptionsOf = (config: EmuConfig): DevOption[] =>
+	Object.entries(config.devOptions ?? {}).map(([name, one]): DevOption => {
+		const said = { name, label: one.label, helpText: one.helpText }
+		if (one.type === "boolean") return { ...said, type: one.type, defaultValue: one.defaultValue ?? false }
+		if (one.type === "select") return { ...said, type: one.type, options: one.options.map(({ label, value }) => ({ label, value })), defaultValue: one.defaultValue ?? one.options[0]!.value }
+		if (one.type === "string") return { ...said, type: one.type, defaultValue: one.defaultValue ?? "" }
+		return { ...said, type: one.type }
+	})
 
 export function createShell(p: ShellPlatform) {
 	const { appName, appConfig, redis, limits, products, refunds, productIcon, purchase, refund, menuItems, tasks, triggers, entrypointConfigs, saveSetting, settingFields, settingValuesIn, settingNow, webviewOrigin, entrypointUrls, defaultUser, bridgeFor, serveMedia, callInternal, runTask, handSent, fireTrigger, reset, advanceClock } = p
@@ -267,6 +277,7 @@ export function createShell(p: ShellPlatform) {
 		// How far ahead of the real time the emulator's clock is.
 		clock: clock.offset,
 		latency: { now: p.latency.get(), figures: { ...REDDIT_LATENCY } },
+		devOptions: devOptionsOf(p.config),
 		takenUpFrom: p.snapshotFile && path.basename(p.snapshotFile),
 		// The settings devvit.json declares, each with what it's set to. A secret says only whether it's set.
 		settings: (["subreddit", "global"] as const).flatMap((scope) => {

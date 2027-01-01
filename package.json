@@ -1,7 +1,7 @@
 {
 	"name": "devvit-emu",
 	"version": "0.4.4",
-	"description": "A local Reddit for Devvit Web apps: run the real client and server against an emulated platform, in a browser or in unit tests. Unofficial.",
+	"description": "A local Reddit for Devvit Web apps: run the real client and server against an emulated platform, in a browser or in unit tests.",
 	"keywords": [
 		"devvit",
 		"reddit",
@@ -37,6 +37,14 @@
 			"types": "./dist/emulator.d.ts",
 			"default": "./dist/emulator.js"
 		},
+		"./dev": {
+			"types": "./dist/dev.d.ts",
+			"default": "./dist/dev.js"
+		},
+		"./dev-react": {
+			"types": "./dist/dev-react.d.ts",
+			"default": "./dist/dev-react.js"
+		},
 		"./package.json": "./package.json"
 	},
 	"files": [
@@ -51,7 +59,7 @@
 		"build:ui": "npm run build -w ui",
 		"dev": "tsc -p tsconfig.build.json --watch",
 		"dev:ui": "npm run dev -w ui",
-		"check": "tsc -p . && tsc -p test/fixtures/app && tsc -p playground && npm run check -w ui && npm run lint",
+		"check": "tsc -p . && tsc -p test/fixtures/app && tsc -p test/fixtures/dev-app && tsc -p playground && npm run check -w ui && npm run lint",
 		"lint": "eslint .",
 		"test": "node --test test/*.test.ts",
 		"record": "node tools/record.ts",
@@ -69,7 +77,13 @@
 		"node": ">=22"
 	},
 	"peerDependencies": {
-		"@devvit/web": ">=0.14.0"
+		"@devvit/web": ">=0.14.0",
+		"react": ">=18"
+	},
+	"peerDependenciesMeta": {
+		"react": {
+			"optional": true
+		}
 	},
 	"dependencies": {
 		"vite": "^6.0.0 || ^7.0.0 || ^8.0.0"

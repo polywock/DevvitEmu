@@ -85,6 +85,10 @@ export interface Shell {
 	keyboard: boolean
 	/** The page with a field being typed into, and where the field is in it, while one has focus. */
 	typing?: { frame: HTMLIFrameElement; top: number; bottom: number }
+	/** What's been chosen of each app's own `devOptions`, by the app's name and the option's. One not chosen is as its config starts it. */
+	dev: Record<string, Record<string, boolean | string>>
+	/** The actions of `devOptions` that something in each page is listening for. A page with none isn't here. */
+	listening: ReadonlyMap<HTMLIFrameElement, readonly string[]>
 	/** Moves on every minute, so that times like "5 min. ago" are drawn again. */
 	tick: number
 	/**
@@ -133,6 +137,16 @@ export function parseRoute(where: { pathname: string; search: string } = locatio
 const sameName = (a?: string, b?: string) => a?.toLowerCase() === b?.toLowerCase()
 export const sameRoute = (a?: Route, b?: Route) => a?.name === b?.name && (a as { id?: string } | undefined)?.id === (b as { id?: string } | undefined)?.id && sameName(a?.subreddit, b?.subreddit)
 
+/** What's been chosen of the apps' own options, which one browser keeps for every project whose shell is at this address. */
+export function savedDev(): Shell["dev"] {
+	try {
+		const kept: unknown = JSON.parse(saved.get("dev", "{}"))
+		return kept && typeof kept === "object" ? (kept as Shell["dev"]) : {}
+	} catch {
+		return {}
+	}
+}
+
 const way = saved.get("pages", "")
 let shell: Shell = {
 	// Who an address names, by name or id, or else whoever this tab viewed as last.
@@ -144,6 +158,8 @@ let shell: Shell = {
 	sort: (["best", "hot", "new", "top"] as const).find((one) => one === saved.get("sort", "new")) ?? "new",
 	way: way === "fresh" || way === "stacked" ? way : "kept",
 	keyboard: saved.get("keyboard", "") === "on",
+	dev: savedDev(),
+	listening: new Map(),
 	tick: 0,
 	kept: { redis: 0, blob: 0, wiki: 0, media: 0 },
 }
@@ -218,6 +234,19 @@ export function about(pathname: string, query: Record<string, string> = {}, subr
  */
 export const columnKey = (view: View, s: Shell = shell): string =>
 	`${s.data?.subreddit.id}|${s.data?.runId}|${viewerId(s)}|${view.route.name}|${"id" in view.route ? view.route.id : ""}|${view.route.name === "post" ? (view.route.share?.userData ?? "") : ""}`
+
+/** What each of the app's own options is set to: what was chosen, where the config still has it, or what it starts as. */
+export function devValues(s: Shell = shell): Record<string, boolean | string> {
+	const chosen = (s.data && s.dev[s.data.app.name]) ?? {}
+	const values: Record<string, boolean | string> = {}
+	for (const one of s.data?.devOptions ?? []) {
+		if (one.type === "action") continue
+		const value = chosen[one.name]
+		const fits = one.type !== "select" ? typeof value === one.type : one.options.some((option) => option.value === value)
+		values[one.name] = fits ? value! : one.defaultValue
+	}
+	return values
+}
 
 // Small pieces
 

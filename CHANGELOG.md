@@ -3,6 +3,15 @@
 What changed in each release, newest first. Versions before 1.0 follow the README's rule: a patch for fixes and
 additions, a minor for anything a project has to change for.
 
+## Unreleased
+
+### Added
+
+- **`devOptions` in the config** puts a project's own switches, menus, text boxes and buttons in the shell's General
+  tab, for its debug panels and the like. Its pages read them with `devvit-emu/dev`, or with the hooks in
+  `devvit-emu/dev-react`, and hear of a change without being loaded again. See "Switches for them in the shell" in the
+  skill's `config.md`, which also says how to keep what they turn on out of a build.
+
 ## 0.4.4
 
 ### Fixed

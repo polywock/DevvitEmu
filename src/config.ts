@@ -1,4 +1,5 @@
 import type { When } from "./clock.ts"
+import type { DevOption, DevOptions } from "./dev.ts"
 import type { Limits } from "./limits.ts"
 import type { RunFilter } from "./runs.ts"
 import type { Sites } from "./runtime.ts"
@@ -505,6 +506,12 @@ export type EmuConfig = {
 	 */
 	frameAllow?: readonly string[]
 	/**
+	 * The project's own switches, menus, text boxes and buttons, for its debug panels and the like, by name. They're in the shell's
+	 * General tab, and the app's pages read them with `devvit-emu/dev`. What's chosen is kept by the browser, through
+	 * restarts and Reset. Nothing on Reddit has them.
+	 */
+	devOptions?: DevOptions
+	/**
 	 * How long the app waits for what it asks, as a share of how long Reddit takes: `1` has each of a page's requests
 	 * to its server, and each call the server makes of Redis, the Reddit API and the rest, wait as long as it does on
 	 * Reddit, as recorded there, `0.5` half that, and `2` twice. Left out, or `0`, everything is answered as quickly
@@ -588,7 +595,7 @@ export const everyKey =
 	<const K extends readonly (keyof T & string)[]>(keys: K & ([Exclude<keyof T, K[number]>] extends [never] ? unknown : { missing: Exclude<keyof T, K[number]> })): readonly string[] =>
 		keys
 
-export const CONFIG_KEYS = everyKey<EmuConfig>()(["subreddit", "subreddits", "subredditType", "elsewhere", "users", "settings", "server", "port", "cron", "installTrigger", "freshStorage", "alongside", "built", "quiet", "keepServerMemory", "pagePolicy", "frameAllow", "latency", "experiments", "approved", "granted", "sites", "limits", "beforeInstall", "seed", "appUserId"])
+export const CONFIG_KEYS = everyKey<EmuConfig>()(["subreddit", "subreddits", "subredditType", "elsewhere", "users", "settings", "server", "port", "cron", "installTrigger", "freshStorage", "alongside", "built", "quiet", "keepServerMemory", "pagePolicy", "frameAllow", "devOptions", "latency", "experiments", "approved", "granted", "sites", "limits", "beforeInstall", "seed", "appUserId"])
 export const BASE_KEYS = everyKey<EmuBase>()(["subreddit", "subreddits", "subredditType", "elsewhere", "users", "settings", "experiments", "limits", "approved", "granted", "sites", "appUserId"])
 export const GRANTED_KEYS = everyKey<Granted>()(["notifications", "blob", "externalEndpoints", "globalRedis"])
 export const USER_KEYS = everyKey<EmuUserConfig>()(["name", "id", "moderator", "owner", "snoovatar", "createdAt", "linkKarma", "commentKarma", "displayName", "about", "nsfw", "socialLinks", "verifiedEmail", "premium", "admin", "suspended", "shadowbanned", "deleted"])
@@ -615,7 +622,33 @@ export function refuseUnknownKeys(given: unknown, known: readonly string[], what
 		const are = unknown.length > 1 ? "aren't" : "isn't"
 		throw new Error(`${what}: ${said} ${are} read there, so ${unknown.length > 1 ? "they'd" : "it would"} do nothing. ${moved.length ? moved.join(" ") : `What's read there is ${known.join(", ")}.`}`)
 	}
+	if (known.includes("devOptions")) refuseBadDevOptions(held.devOptions, `${what}, in \`devOptions\``)
 	if (known.includes("granted")) refuseUnknownKeys(held.granted, GRANTED_KEYS, `${what}, in \`granted\``)
 	if (known.includes("limits") && held.limits !== false) refuseUnknownKeys(held.limits, LIMIT_KEYS, `${what}, in \`limits\``)
 	if (known.includes("users") && Array.isArray(held.users)) for (const user of held.users) refuseUnknownKeys(user, USER_KEYS, `${what}, user ${JSON.stringify((user as { name?: unknown })?.name)}`)
+}
+
+const DEV_OPTION_KEYS: Record<DevOption["type"], readonly string[]> = {
+	boolean: ["type", "label", "helpText", "defaultValue"],
+	select: ["type", "label", "helpText", "options", "defaultValue"],
+	string: ["type", "label", "helpText", "defaultValue"],
+	action: ["type", "label", "helpText"],
+}
+
+/** Refuses an option the shell couldn't draw, or that would start as something it can't be. */
+function refuseBadDevOptions(given: unknown, what: string): void {
+	for (const [name, one] of Object.entries((given ?? {}) as Record<string, Record<string, unknown> | undefined>)) {
+		const named = `${what}, \`${name}\``
+		const keys = DEV_OPTION_KEYS[one?.type as DevOption["type"]]
+		if (!one || !keys) throw new Error(`${named}: its \`type\` is ${JSON.stringify(one?.type)}, and it can be ${Object.keys(DEV_OPTION_KEYS).map((type) => `"${type}"`).join(", ")}.`)
+		refuseUnknownKeys(one, keys, named)
+		if (typeof one.label !== "string" || !one.label) throw new Error(`${named}: it needs a \`label\`, which is what the shell calls it.`)
+		if (one.type === "boolean" && one.defaultValue !== undefined && typeof one.defaultValue !== "boolean") throw new Error(`${named}: its \`defaultValue\` is ${JSON.stringify(one.defaultValue)}, and a boolean's is \`true\` or \`false\`.`)
+		if (one.type === "string" && one.defaultValue !== undefined && typeof one.defaultValue !== "string") throw new Error(`${named}: its \`defaultValue\` is ${JSON.stringify(one.defaultValue)}, and a string's is text.`)
+		if (one.type !== "select") continue
+		const values = Array.isArray(one.options) ? one.options.map((option: { value?: unknown } | undefined) => option?.value) : []
+		if (!values.length || values.some((value) => typeof value !== "string")) throw new Error(`${named}: a select needs \`options\`, each \`{ label, value }\`, with a string for its value.`)
+		if (new Set(values).size !== values.length) throw new Error(`${named}: two of its \`options\` have the same \`value\`.`)
+		if (one.defaultValue !== undefined && !values.includes(one.defaultValue)) throw new Error(`${named}: its \`defaultValue\` is ${JSON.stringify(one.defaultValue)}, which isn't one of its options: ${values.join(", ")}.`)
+	}
 }

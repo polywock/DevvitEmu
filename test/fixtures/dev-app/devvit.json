@@ -1,0 +1,8 @@
+{
+	"$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+	"name": "emu-dev-fixture",
+	"permissions": { "reddit": true },
+	"post": { "dir": "dist/client", "entrypoints": { "default": { "entry": "index.html" } } },
+	"server": { "dir": "dist/server", "entry": "index.cjs" },
+	"dev": { "subreddit": "emu_dev_test" }
+}

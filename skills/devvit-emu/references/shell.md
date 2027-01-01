@@ -161,6 +161,8 @@ underline says more when the pointer rests on it:
 - **Behavior: Web-like, Android-like or iOS-like.** See "What a page keeps" below, where the three are kept,
   fresh and stacked.
 - **Dark mode.**
+- **The project's own**, where its config has `devOptions`: switches, menus, text boxes and buttons for its debug tools,
+  kept through a restart and Start over. See "Switches for them in the shell" in [config.md](config.md).
 - **Save snapshot**, which downloads everything this Reddit holds, for `devvit-emu --from` to start from again. See
   [snapshots.md](snapshots.md).
 - **Start over**, which asks first, then empties Reddit and Redis, puts the clock back and runs the seed again. Started

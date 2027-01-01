@@ -3,7 +3,7 @@
 
 import { askForm, askPurchase, navigate, toast } from "./actions"
 import { act, bridge, note } from "./emu"
-import { closeExpanded, frames, IMMERSIVE, openExpanded, reply } from "./frames"
+import { closeExpanded, frames, IMMERSIVE, openExpanded, reply, tellDevOptions } from "./frames"
 import { get, set, viewerId } from "./store"
 import type { FormField } from "./types"
 
@@ -80,6 +80,16 @@ async function onMessage(event: MessageEvent) {
 		if (said.on) set({ typing: { frame, top: Number(said.top) || 0, bottom: Number(said.bottom) || 0 } })
 		else if (get().typing?.frame === frame) set({ typing: undefined })
 		return
+	}
+	// Which of the app's own actions something in the page is listening for, said as it loads and whenever that changes.
+	// It's answered with what the options are set to, since they may have changed while it was loading.
+	if (frame && data && event.origin === data.webviewOrigin && (event.data as { type?: unknown })?.type === "devvit-emu-dev") {
+		const names = (event.data as { listening?: unknown }).listening
+		const listening = new Map(get().listening)
+		if (Array.isArray(names) && names.length) listening.set(frame, names.map(String))
+		else listening.delete(frame)
+		set({ listening })
+		return tellDevOptions([frame])
 	}
 	// A frame only speaks for the app while it's still showing one of the app's pages.
 	if (!frame || !data || event.origin !== data.webviewOrigin || message?.type !== "devvit-internal") return

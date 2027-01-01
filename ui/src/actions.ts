@@ -8,9 +8,9 @@ import { toast as show } from "sonner"
 import { act, fetchLog, fetchState } from "./emu"
 import { pickPostFlair } from "./overlay/flair"
 import { giveRemovalReason } from "./overlay/removal"
-import { closeExpanded, frames, reply, tellClock, tellTheme } from "./frames"
+import { closeExpanded, frames, reply, tellClock, tellDevOptions, tellTheme } from "./frames"
 import { saved } from "./saved"
-import { about, columnKey, feedOf, get, loaded, modOf, pageOf, parseRoute, PHONE_WINDOW, sameRoute, seeding, set, shownSubreddit, viewerUser, type PurchaseAnswer, type Shell, type View } from "./store"
+import { about, columnKey, feedOf, get, loaded, modOf, pageOf, parseRoute, PHONE_WINDOW, sameRoute, savedDev, seeding, set, shownSubreddit, viewerUser, type PurchaseAnswer, type Shell, type View } from "./store"
 import type { Changed, Comment, Form, Found, MenuEntry, MenuItem, ModerationKind, Post, Product, Route, ShellEvent, State, Ui, Way } from "./types"
 
 export function toast(text: string, detail?: string, appearance?: string, action?: { label: string; onClick: () => void }) {
@@ -245,6 +245,17 @@ export function setFeed(feed: Shell["feed"]) {
 export function setKeyboard(keyboard: boolean) {
 	saved.set("keyboard", keyboard ? "on" : "")
 	set({ keyboard })
+}
+
+/** Sets one of the app's own options, which its pages are told of where they are. */
+export function setDevOption(name: string, value: boolean | string) {
+	const app = get().data!.app.name
+	// Read again first, for what another tab has chosen since.
+	const kept = savedDev()
+	const dev = { ...kept, [app]: { ...kept[app], ...get().dev[app], [name]: value } }
+	saved.set("dev", JSON.stringify(dev))
+	set({ dev })
+	tellDevOptions()
 }
 
 export function setPages(way: Way) {

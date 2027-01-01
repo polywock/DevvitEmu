@@ -49,6 +49,15 @@ async function load() {
 	narrow()
 }
 
+// The board's own tools, which a build has none of: `import.meta.env.DEV` is false there, and the import goes with it.
+if (import.meta.env.DEV)
+	void import("./dev.ts").then(({ pretend }) =>
+		pretend((name) => {
+			el("list").prepend(item({ name, why: "pretend, for the look of it", kind: "post", permalink: "", at: Date.now() }, true))
+			narrow()
+		}),
+	)
+
 const showMode = (mode: string) => {
 	el("mode").textContent = mode
 	document.body.classList.toggle("expanded", mode === "expanded")

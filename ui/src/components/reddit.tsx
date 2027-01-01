@@ -74,6 +74,30 @@ export function Switch({ checked, onChange, className, ...props }: { checked: bo
 	)
 }
 
+/**
+ * A value that's typed, in a box on the page's secondary colour. It's given once it's left or Enter is pressed, and
+ * not at every key, and Escape puts back what was there.
+ */
+export function TextValue({ value, onChange, className, ...props }: { value: string; onChange(value: string): void } & Omit<React.ComponentProps<"input">, "value" | "onChange">) {
+	return (
+		<input
+			// What's typed is the box's own until it's given. Made again when the value is another.
+			key={value}
+			type="text"
+			defaultValue={value}
+			spellCheck={false}
+			autoComplete="off"
+			onBlur={(event) => event.currentTarget.value !== value && onChange(event.currentTarget.value)}
+			onKeyDown={(event) => {
+				if (event.key === "Escape") event.currentTarget.value = value
+				if (event.key === "Escape" || (event.key === "Enter" && !event.nativeEvent.isComposing)) event.currentTarget.blur()
+			}}
+			className={cn("mr-2 h-8 w-40 min-w-0 rounded-full bg-(--surface-2) px-3 text-sm text-(--text) outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}
+			{...props}
+		/>
+	)
+}
+
 /** A button as Reddit's secondary ones are: a pill on the page's secondary colour. */
 export function PillButton({ className, ...props }: React.ComponentProps<"button">) {
 	return <button type="button" className={cn("inline-flex h-8 items-center rounded-full bg-(--surface-2) px-3 text-sm font-semibold text-(--text) outline-none hover:bg-(--surface-2-hover) focus-visible:ring-2 focus-visible:ring-ring", className)} {...props} />

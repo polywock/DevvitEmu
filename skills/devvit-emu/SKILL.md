@@ -1,6 +1,6 @@
 ---
 name: devvit-emu
-description: Run, seed and test Reddit Devvit Web apps locally with devvit-emu, which runs an app's real client and server on the real @devvit/web SDK against an in-memory Reddit. Use when a project has a devvit.json and you need to start the app without a subreddit, fill it with posts and users, open or drive it in a browser, write unit tests with createTestPlatform from devvit-emu/testing, replace a hand-written @devvit/web mock, or make sense of an error the emulator raised (a Reddit limit, a missing permission, a refused fetch, a call that isn't emulated). Also when you need to find out what real Reddit does with a call, such as whether it takes a GIF upload, with devvit-emu probe.
+description: Run, seed and test Reddit Devvit Web apps locally with devvit-emu, which runs an app's real client and server on the real @devvit/web SDK against an in-memory Reddit. Use when a project has a devvit.json and you need to start the app without a subreddit, fill it with posts and users, open or drive it in a browser, write unit tests with createTestPlatform from devvit-emu/testing, replace a hand-written @devvit/web mock, add a debug panel or a development-only tool with switches for it (devOptions, useDevOption), or make sense of an error the emulator raised (a Reddit limit, a missing permission, a refused fetch, a call that isn't emulated). Also when you need to find out what real Reddit does with a call, such as whether it takes a GIF upload, with devvit-emu probe.
 license: BSD-3-Clause
 ---
 
@@ -16,7 +16,7 @@ the scheduler, triggers, realtime, media uploads and blob storage, all in memory
   emulator server to start, for unit tests.
 
 Both start empty on every run, and need no subreddit or login. It's for Devvit Web apps (`@devvit/web` 0.14 or
-newer), not Blocks apps (`@devvit/public-api`). It's unofficial, so `devvit playtest` is still the last check before a
+newer), not Blocks apps (`@devvit/public-api`). `devvit playtest` is still the last check before a
 release.
 
 ## Start the app
@@ -178,6 +178,44 @@ storage isn't installed at all. Say what Reddit has let the real app have with `
 `granted: { notifications, blob, externalEndpoints, globalRedis }`. What each one changes is in
 [references/config.md](references/config.md).
 
+## Give the app's debug tools switches
+
+When an app needs a debug panel, a way to try other looks, or a button that runs a check, don't build the switch into
+the page, over the app, or turn it on by editing the code. Name it in the config, and the shell's General tab has it:
+
+```ts
+import { defineConfig, defineDevOptions } from "devvit-emu"
+
+const devOptions = defineDevOptions({
+	debugPanel: { type: "boolean", label: "Debug panel" },
+	look: { type: "select", label: "Look", options: [{ label: "Plain", value: "plain" }, { label: "Snow", value: "snow" }] },
+	playerName: { type: "string", label: "Player's name", defaultValue: "somebody" },
+	audit: { type: "action", label: "Audit the board" },
+})
+
+export default defineConfig({ devOptions })
+```
+
+```tsx
+import { useDevAction, useDevOption } from "devvit-emu/dev-react" // or devOption, onDevOption, onDevAction from "devvit-emu/dev"
+
+const DebugPanel = import.meta.env.DEV ? lazy(() => import("./dev/DebugPanel")) : null
+
+const on = useDevOption("debugPanel")
+useDevAction("audit", () => audit(board)) // while this is mounted
+return <Suspense>{DebugPanel && on && <DebugPanel />}</Suspense>
+```
+
+- **Keep `import.meta.env.DEV` around the import.** The switch alone doesn't keep a tool out of a build, and it would be
+  uploaded with the app.
+- A change reaches the page without loading it again, and is kept through a restart and Reset.
+- On Reddit, in a build and in unit tests, an option is `undefined` and an action never comes.
+- From a browser tool, each control in General has the id `dev-<name>`: `#dev-debugPanel`, `#dev-audit`. A page opened
+  with `?expanded=isolated` has no General beside it, and has what was last chosen in that browser.
+
+They're for the developer's tools. What a moderator sets is a setting in `devvit.json`. See "A tool of the app's own, for
+development only" in [references/config.md](references/config.md).
+
 ## Try a change on what the old version left
 
 A snapshot is everything the emulated Reddit holds, saved to a file. Taking it up starts from there in place of the
@@ -303,7 +341,7 @@ To move a file over, see "From `@devvit/test`" in [references/migrating.md](refe
 ## More
 
 - [references/config.md](references/config.md): every config option, the seed's `emu` API, and how to give an app a tool
-  that's only there in development.
+  that's only there in development, with switches for it in the shell.
 - [references/shell.md](references/shell.md): what the page in the browser shows and does.
 - [references/runs.md](references/runs.md): finding out why the app did something, from the runs of its server.
 - [references/emulated.md](references/emulated.md): what's emulated, when each trigger is sent, and what isn't there.

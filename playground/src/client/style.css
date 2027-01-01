@@ -187,3 +187,8 @@ body.expanded .only-inline,
 body:not(.expanded) .only-expanded {
 	display: none;
 }
+
+/* "Outline boxes" in the shell's General tab. */
+.dev-outlines body * {
+	outline: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+}

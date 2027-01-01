@@ -39,6 +39,7 @@ can `export default { ... }`.
 | `built` | `true` runs the bundle the project's build makes of its server, in place of its source: the file devvit.json's `server` names, `dist/server/index.cjs` unless it says otherwise, kept built by devvit.json's `dev` script, which runs beside the emulator. It's what Reddit runs, and [reddit.md](reddit.md) says where it differs from the source. |
 | `quiet` | `true` keeps what the app writes to the console out of the terminal. It's kept with the run it was written in, and printed for a run that fails. For tests, where a busy app's lines bury the results: `startEmulator({ quiet: true })` says it for one run. |
 | `keepServerMemory` | `true` keeps the server's memory for the whole run. By default it's dropped after two idle seconds, so an app that leans on it fails here every time and not now and then, as on Reddit. |
+| `devOptions` | The project's own switches, menus, text boxes and buttons for its debug tools, shown in the shell's General tab and read by its pages. See "Switches for them in the shell" below. |
 | `latency` | How long the app waits for what it asks, as a share of how long Reddit takes. `1` has each of a page's requests, and each call the server makes of Redis, the Reddit API and the rest, wait as long as on Reddit, as recorded there, `0.5` half as long, and `2` twice. Left out, or `0`, everything is answered at once. The shell's General tab changes it while the emulator runs. The seed never waits. See "How long things take" in [reddit.md](reddit.md). |
 | `pagePolicy` | `false` has the browser only report what Reddit's policy for a page would block, and block nothing. See [rules.md](rules.md). |
 | `frameAllow` | What a post's page may use that Reddit's frame doesn't give one, by the names in an iframe's `allow`: `["microphone"]`. For a tool of the app's own that's only there in development, such as one that records notes: on Reddit the page still won't have it. |
@@ -97,6 +98,77 @@ emulator restarted.
 - Put what it writes somewhere git ignores. `devvit upload` leaves that out of the source it sends too.
 
 To be sure none of it ships, build, and search `dist` for a word only the tool has.
+
+### Switches for them in the shell
+
+A debug panel's own switch covers the app it's there to help with, and a tool turned on by a line in the code is turned
+off by changing the code. `devOptions` in the config puts them in the shell's General tab instead:
+
+```ts
+import { defineConfig, defineDevOptions } from "devvit-emu"
+
+const devOptions = defineDevOptions({
+	debugPanel: { type: "boolean", label: "Debug panel", defaultValue: true },
+	fontLab: { type: "boolean", label: "Font lab", helpText: "Tries other fonts on the question card." },
+	look: { type: "select", label: "Look", options: [{ label: "Own look", value: "own" }, { label: "Snow", value: "snow" }] },
+	playerName: { type: "string", label: "Player's name", defaultValue: "somebody" },
+	audit: { type: "action", label: "Audit the board" },
+})
+
+export default defineConfig({ devOptions })
+```
+
+| `type` | In General | In the page |
+| --- | --- | --- |
+| `boolean` | A switch, off unless `defaultValue` is `true` | `true` or `false` |
+| `select` | A menu, on its first option unless `defaultValue` names another's `value`. With it focused, the up and down arrows go through a long list without opening it | The `value` chosen |
+| `string` | A text box. Leaving it, or Enter, gives the page what's typed, and Escape puts back what was there | The text |
+| `action` | A **Run** button, which can't be pressed while nothing in a page is listening | Nothing to read: whatever is listening does it |
+
+Each needs a `label`. `helpText` is said when the pointer rests on it. What has a value is an option, and what only
+happens is an action. In React:
+
+```tsx
+import { useDevAction, useDevOption } from "devvit-emu/dev-react"
+
+const look = useDevOption("look")
+useDevAction("audit", () => audit(board))
+```
+
+Without it, `devvit-emu/dev` has `devOption(name)` to read one, and `onDevOption(name, listen)` and `onDevAction(name,
+act)`, which each give back what stops them.
+
+- A change reaches every page that's showing where it is, without loading it again. An action is done by everything
+  that's listening, so with two posts in the feed that are, it's done twice. A component listens while it's mounted.
+- What's chosen is kept by the browser, for each app, through a reload, a restart and Reset.
+- Anywhere but in the emulator, in a build, on Reddit or in a test, an option is `undefined` and an action never comes.
+  A page opened in a tab of its own, with no shell around it, has what each option starts as.
+
+**A switch doesn't keep a tool out of a build.** It's only known while the page runs, so a build has to take in
+whatever it might turn on. What leaves a tool out is `import.meta.env.DEV`, around the import itself:
+
+```tsx
+const FontLab = import.meta.env.DEV ? lazy(() => import("./dev/FontLab")) : null
+
+const on = useDevOption("fontLab")
+return <Suspense>{FontLab && on && <FontLab />}</Suspense>
+```
+
+That's also loaded only once it's turned on. With `useDevOption("fontLab") && …` alone, Font Lab would be uploaded with
+the app. The hooks themselves are a few lines and harmless in a build.
+
+To have a wrong name or value be an error as it's typed, say in the config what the options are:
+
+```ts
+declare module "devvit-emu/dev" {
+	interface Register {
+		devOptions: typeof devOptions
+	}
+}
+```
+
+Where the page is type-checked apart from the config, put the options and this in a file both take in. Import
+`defineDevOptions` from `devvit-emu/dev` there, which has nothing of Node's in it.
 
 ## What Reddit has to let an app have
 
