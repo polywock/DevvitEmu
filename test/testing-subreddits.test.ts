@@ -85,6 +85,45 @@ test("a test changes the settings every subreddit has and one subreddit's own, a
 	assert.deepEqual([await greeting("demo_home"), await greeting("demo_away")], ["Hello", "Bonjour"])
 })
 
+test("notes, lists of people and a post's flair cross between subreddits, and the rest of what moderators keep doesn't", { skip }, async () => {
+	const p = platform!
+	const away = p.in("demo_away")
+	const post = await away.as("bob").run(async () => {
+		await devvit.reddit.banUser({ subredditName: "demo_away", username: "carol", reason: "Testing" })
+		return devvit.reddit.submitCustomPost({ title: "Made there" })
+	})
+	await p.as("alice").run(async () => {
+		const names = async (subredditName: string) => (await devvit.reddit.getBannedUsers({ subredditName }).all()).map((user: { username: string }) => user.username)
+		assert.deepEqual([await names("demo_away"), await names("demo_home")], [["carol"], []])
+
+		// A note is kept on the subreddit it's written about somebody on, and read and deleted there.
+		const note = await devvit.reddit.addModNote({ subreddit: "demo_away", user: "carol", note: "Seen on both" })
+		const notes = async (subreddit: string) => (await devvit.reddit.getModNotes({ subreddit, user: "carol" }).all()).map((one: any) => [one.subreddit.name, one.userNote?.note])
+		assert.deepEqual([await notes("demo_away"), await notes("demo_home")], [[["demo_away", "Seen on both"]], []])
+		assert.equal(away.world.modNotes.length, 1)
+		assert.equal(await devvit.reddit.deleteModNote({ subreddit: "demo_away", user: "carol", noteId: note.id }), true)
+		assert.equal(away.world.modNotes.length, 0)
+
+		// It's the subreddit a call names that Reddit minds, and not where the post is.
+		await assert.rejects(() => devvit.reddit.setPostFlair({ subredditName: "demo_away", postId: post.id, text: "Seen" }), /only allowed inside the current subreddit: r\/demo_home/)
+		await devvit.reddit.setPostFlair({ subredditName: "demo_home", postId: post.id, text: "Seen" })
+		assert.equal(away.world.post(post.id)?.flair?.text, "Seen")
+
+		for (const asked of [
+			() => devvit.reddit.banUser({ subredditName: "demo_away", username: "dave" }),
+			() => devvit.reddit.getRules("demo_away"),
+			() => devvit.reddit.getWidgets("demo_away"),
+			() => devvit.reddit.getSubredditRemovalReasons("demo_away"),
+			() => devvit.reddit.getModerationLog({ subredditName: "demo_away" }).all(),
+			() => devvit.reddit.getModQueue({ subreddit: "demo_away", type: "all" }).all(),
+		])
+			await assert.rejects(asked, /only allowed inside the current subreddit: r\/demo_home/)
+		// What only moderators see isn't shown to an app that isn't there.
+		await assert.rejects(() => names("demo_elsewhere"), /403 Forbidden.*isn't installed on r\/demo_elsewhere/)
+	})
+	assert.equal(p.world.standing("banned", p.world.userNamed("dave")), undefined)
+})
+
 test("one subreddit's wiki is read from the other and written from it, the app being on both", { skip }, async () => {
 	const p = platform!
 	await p.as("alice").run(async () => {
@@ -92,7 +131,7 @@ test("one subreddit's wiki is read from the other and written from it, the app b
 	})
 	await p.in("demo_away").as("bob").run(async () => {
 		assert.equal((await devvit.reddit.getWikiPage("demo_home", "shared/words")).content, "atlas")
-		// The wiki is the one thing an app writes outside the subreddit its request is for.
+		// The wiki is one of the few things an app writes outside the subreddit its request is for.
 		await devvit.reddit.updateWikiPage({ subredditName: "demo_home", page: "shared/words", content: "basin", reason: "" })
 		// Where it isn't installed, it reads and doesn't write.
 		await assert.rejects(() => devvit.reddit.updateWikiPage({ subredditName: "demo_elsewhere", page: "shared/words", content: "mine", reason: "" }), /403 Forbidden.*isn't installed on r\/demo_elsewhere/)

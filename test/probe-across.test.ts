@@ -84,6 +84,7 @@ test("the first runs only the suite that reaches across, and every case is asked
 const why = "any name is somebody on the emulator's Reddit"
 const ANYBODY = {
 	"somebody there isn't, banned and let back here": { answer: '{"banned":"<undefined>","let back in":"<undefined>"}', why },
+	"the other's notes on somebody there isn't": { answer: '{"added":"a object","deleted":false,"read":"a list"}', why },
 	"somebody there isn't, given a moderator's permissions": { answer: '{"here":"<undefined>","in the other":"REFUSED 2 UNKNOWN: this action is only allowed inside the current subreddit: r/<subreddit>"}', why },
 }
 

@@ -21,9 +21,14 @@ hasn't moved to it.
   subreddit named is answered, and with several is refused if any is another. **Done:** `holdHere` in
   `src/plugins/reddit.ts`, used by `reddit-moderation.ts` and `reddit-modmail.ts`. The emulator hadn't read which
   subreddit `Friend`, `Unfriend` and `SetPermissions` named, and banned somebody from the request's own.
-  **Open:** the protos have the same check, enforced, on calls the emulator doesn't hold to it or lets read from
-  anywhere: flair and its templates, the mod log and the queues, removal reasons, rules and widgets. Add them to
-  `test/cases/across.ts` and record `--across`.
+- **The same check on the rest of the Reddit API, which the emulator hadn't been held to.** Asked the same day, from
+  0.15.9 (`across`). Refused, reading included: rules, widgets, flair and its templates, removal reasons, the log and
+  the queues, which the protos mark so. Let through: mod notes and the lists of people, which the protos mark
+  `validate_without_enforcement`, and flair on a post of another subreddit's where the call names the request's own.
+  **Done:** `holdHere` and `moderated` in `src/plugins/reddit.ts`. **Open:** `reorderWidgets` naming another isn't
+  refused like the rest, though its proto has the check: two widgets that weren't there came back as a 500. Asking with
+  two that are would say whether it works. And when a `next` takes `validate_without_enforcement` off a call, as it did
+  banning, expect Reddit to refuse it already.
 - **`client-meta.min.json`**, and the page scripts' version stamp. Nothing.
 
 ## 0.15.9

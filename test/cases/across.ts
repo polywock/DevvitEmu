@@ -87,6 +87,19 @@ const madeThere = async (attempt: () => Promise<any>, known: Known): Promise<unk
  */
 const NO_ONE = "probe_of_no_such_user_x9q7"
 const NO_ONE_TO_BAN = "probe_of_no_such_user_x9q8"
+/** Ids of the right shape that nothing has. */
+const NO_TEMPLATE = "00000000-0000-0000-0000-000000000000"
+const NO_WIDGET = "widget_zzzzzzzzzzzzz"
+/** As little of a list as can be asked for. */
+const ONE = { limit: 1, pageSize: 1 }
+/** That something was handed over, and what kind of thing, without what's in it. */
+const answered = async (asking: unknown): Promise<unknown> => (Array.isArray(await asking) ? "a list" : `a ${typeof (await asking)}`)
+/** Several askings in one case, one after another, each answered or refused by itself. */
+const each = async (askings: Record<string, () => Promise<unknown>>, known: Known): Promise<unknown> => {
+	const answers: Record<string, unknown> = {}
+	for (const [name, asking] of Object.entries(askings)) answers[name] = await asked(asking, known)
+	return answers
+}
 const banned = async (sdk: any, subredditName: string, known: Known): Promise<unknown> => ({
 	banned: await asked(() => sdk.reddit.banUser({ subredditName, username: NO_ONE_TO_BAN, duration: 1, reason: "A probe's ban" }), known),
 	"let back in": await asked(() => sdk.reddit.unbanUser(NO_ONE_TO_BAN, subredditName), known),
@@ -191,6 +204,89 @@ const cases: Record<string, Case> = {
 		"both at once": await asked(() => modmailOf(sdk, [sdk.context.subredditName, at.other]), known),
 		"no subreddit named": await asked(() => modmailOf(sdk), known),
 	})),
+
+	// What a subreddit's moderators keep and how it's set up, read and changed. What's read is only said to be answered,
+	// being that subreddit's business. What's changed is something there isn't, so nothing is, whatever is let through.
+	"the other's flair, read": across((sdk, at, known) =>
+		each({
+			"templates for posts": () => answered(sdk.reddit.getPostFlairTemplates(at.other)),
+			"templates for people": () => answered(sdk.reddit.getUserFlairTemplates(at.other)),
+			"who has some": async () => answered((await sdk.reddit.getSubredditByName(at.other)).getUserFlair({ limit: 1 })),
+		}, known),
+	),
+	"the other's flair, changed": across((sdk, at, known) =>
+		each({
+			"a template there isn't, edited": () => sdk.reddit.editFlairTemplate({ subredditName: at.other, id: NO_TEMPLATE, text: "A probe's" }),
+			"a template there isn't, deleted": () => sdk.reddit.deleteFlairTemplate(at.other, NO_TEMPLATE),
+			"somebody there isn't, given some": () => sdk.reddit.setUserFlair({ subredditName: at.other, username: NO_ONE_TO_BAN, text: "A probe's" }),
+			"somebody there isn't, given some with others": () => sdk.reddit.setUserFlairBatch(at.other, [{ username: NO_ONE_TO_BAN, text: "A probe's" }]),
+		}, known),
+	),
+	// The post laid out there, which is the probe's own: once naming where it is, and once naming where it's asked from.
+	"the other's post, given flair": across((sdk, at, known) => {
+		const flaired = (subredditName: string) => async () => {
+			await sdk.reddit.setPostFlair({ subredditName, postId: at.post, text: "A probe's" })
+			const given = (await sdk.reddit.getPostById(at.post)).flair?.text
+			await sdk.reddit.removePostFlair(subredditName, at.post)
+			return { given, "taken away": (await sdk.reddit.getPostById(at.post)).flair?.text }
+		}
+		return each({ "naming the other": flaired(at.other), "naming this one": flaired(sdk.context.subredditName) }, known)
+	}),
+	"the other's moderation log and queues": across((sdk, at, known) =>
+		each({
+			log: () => answered(sdk.reddit.getModerationLog({ subredditName: at.other, ...ONE }).all()),
+			...Object.fromEntries(["getModQueue", "getReports", "getSpam", "getUnmoderated", "getEdited"].map((name) => [name, () => answered(sdk.reddit[name]({ subreddit: at.other, type: "all", ...ONE }).all())])),
+		}, known),
+	),
+	"the lists of people the other's moderators keep": across((sdk, at, known) =>
+		each(Object.fromEntries(["getBannedUsers", "getMutedUsers", "getApprovedUsers", "getWikiContributors", "getBannedWikiContributors"].map((name) => [name, () => answered(sdk.reddit[name]({ subredditName: at.other, ...ONE }).all())])), known),
+	),
+	"the other's notes on somebody there isn't": across((sdk, at, known) =>
+		each({
+			read: () => answered(sdk.reddit.getModNotes({ subreddit: at.other, user: NO_ONE_TO_BAN, filter: "ALL", ...ONE }).all()),
+			added: () => answered(sdk.reddit.addModNote({ subreddit: at.other, user: NO_ONE_TO_BAN, note: "A probe's note.", label: "HELPFUL_USER" })),
+			deleted: () => sdk.reddit.deleteModNote({ subreddit: at.other, user: NO_ONE_TO_BAN, noteId: `ModNote_${NO_TEMPLATE}` }),
+		}, known),
+	),
+	// About the app itself, which is somebody there is and nobody else's business, and taken away again.
+	"the other's notes on the app, one made and read back": across(async (sdk, at, known) => {
+		const about = { subreddit: at.other, user: (await sdk.reddit.getAppUser()).username }
+		return asked(async () => {
+			const { id } = await sdk.reddit.addModNote({ ...about, note: "A probe's note.", label: "HELPFUL_USER" })
+			let read: unknown
+			try {
+				const found = (await sdk.reddit.getModNotes({ ...about, filter: "NOTE", limit: 25 }).all()).find((note: any) => note.id === id)
+				read = found ? { subreddit: found.subreddit.name, note: found.userNote?.note } : "not there"
+			} finally {
+				await sdk.reddit.deleteModNote({ ...about, noteId: id })
+			}
+			return { read, "there afterwards": (await sdk.reddit.getModNotes({ ...about, filter: "NOTE", limit: 25 }).all()).some((note: any) => note.id === id) }
+		}, known)
+	}),
+	"the other's removal reasons": across((sdk, at, known) =>
+		each({
+			read: () => answered(sdk.reddit.getSubredditRemovalReasons(at.other)),
+			"one there isn't, changed": () => sdk.reddit.updateSubredditRemovalReason(at.other, NO_TEMPLATE, { title: "A probe's", message: "Nobody's." }),
+			"one there isn't, deleted": () => sdk.reddit.deleteSubredditRemovalReason(at.other, NO_TEMPLATE),
+		}, known),
+	),
+	// A rule of a kind there isn't is answered as if it had been made, and isn't: the `tail` suite asked.
+	"the other's rules": across((sdk, at, known) =>
+		each({
+			read: () => answered(sdk.reddit.getRules(at.other)),
+			"one of no kind there is, made": () => sdk.reddit.createRule(at.other, { shortName: "A probe's", kind: "nothing" }),
+			"put in no order": () => sdk.reddit.reorderRules(at.other, []),
+		}, known),
+	),
+	"the other's widgets": across((sdk, at, known) =>
+		each({
+			read: () => answered(sdk.reddit.getWidgets(at.other)),
+			"one with no name, added": () => answered(sdk.reddit.addWidget({ subreddit: at.other, type: "textarea", shortName: "", text: "A probe's" })),
+			"one there isn't, changed": () => answered(sdk.reddit.updateWidget({ subreddit: at.other, type: "textarea", id: NO_WIDGET, shortName: "A probe's", text: "A probe's" })),
+			"one there isn't, deleted": () => sdk.reddit.deleteWidget(at.other, NO_WIDGET),
+			"two there aren't, put in order": () => sdk.reddit.reorderWidgets(at.other, [NO_WIDGET, `${NO_WIDGET}z`]),
+		}, known),
+	),
 
 	// Writing where the app isn't installed, which is asked only of a subreddit lent for it
 	"the lent subreddit, and whether the app moderates it": lent((sdk, to, known) =>

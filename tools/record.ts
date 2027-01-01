@@ -279,6 +279,8 @@ async function layOutTheOther(other: string, elsewhere: string, lent: string | u
 			let output = ""
 			const deadline = setTimeout(() => reject(new Error(`r/${other} said nothing of what it laid out in ${seconds} seconds. What the playtest said is in probe/playtest-other.log.`)), seconds * 1000)
 			const heard = (chunk: Buffer) => {
+				// What it says on its way out, once what was wanted of it has been heard and its log is closed.
+				if (log.writableEnded) return
 				log.write(chunk)
 				output += chunk.toString()
 				const laid = [...plainText(output).matchAll(/@@PROBE-LAID (\{.*\})/g)].flatMap((match) => {

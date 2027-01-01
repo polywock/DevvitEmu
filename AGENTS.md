@@ -54,9 +54,12 @@ blob storage, its plugins and its saved settings. Redis is one, keyed by subredd
   added to it is copied without being listed.
 - **What every subreddit shares** is `Reddit` in `src/world.ts`: ids, so no two posts have the same one, the
   activity log, the wikis, and `places`, every subreddit there is by name, so one can be read from another.
-- **What crosses** is what Reddit was recorded to let cross, in the `across` suite: everything is read from
-  anywhere (`World.anywhere`, `placeNamed` in the Reddit plugin), and nothing is changed outside the request's own
-  subreddit (`onlyHere`) but the wiki of one the app is installed on.
+- **What crosses** is what Reddit was recorded to let cross, in the `across` suite. Posts, comments and a
+  subreddit itself are read from anywhere (`World.anywhere`, `placeNamed` in the Reddit plugin). A call that names a
+  subreddit is mostly refused any but the request's own, reading included (`holdHere`), and so is changing a post or a
+  comment on another (`onlyHere`). What crosses where the app is installed on both (`moderated`) is the wiki, mod
+  notes, the lists of who's banned and the like, and a post's flair. A new call is one or the other, which Reddit says
+  when it's asked.
 - **A subreddit the app isn't on** (`elsewhere` in the config) is a `World` made with `app: false` and nothing
   else: no plugins, scheduler or settings, and nothing runs there. It's kept as an `Installation` only so a seed
   can be `here` in it.

@@ -45,7 +45,7 @@ same, field for field, and in Reddit's words for what it refuses. Some of it isn
   3 INVALID_ARGUMENT: ValidationErrors([(Reason="Comment cannot be empty", Field="body", ShortName="NO_TEXT", Code=400)])
   ```
 - **An app can comment on a locked post**, being a moderator.
-- **An app reads any subreddit, and changes only the one its request is for.** Reddit was asked from an app on two
+- **An app reads most of any subreddit, and changes little outside the one its request is for.** Reddit was asked from an app on two
   subreddits, about the second and about two it isn't on at all:
   - **Read from anywhere**: a post or a comment by id, a post's comments, a subreddit's listings, its moderators,
     `getSubredditByName` and `getSubredditInfoByName`, and its wiki, whether the app is installed there or not. A
@@ -54,7 +54,9 @@ same, field for field, and in Reddit's words for what it refuses. Some of it isn
     `submitCustomPost` naming another, whether or not the app is installed there and moderates it. So is anything done
     to a person in another: banning, muting, approving, inviting a moderator, a moderator's permissions, and undoing
     each. And so is its modmail: `createConversation` naming another, and `getConversations` where any subreddit it
-    lists is another:
+    lists is another.
+  - **Refused even to read**: another subreddit's rules, widgets, flair and flair templates, removal reasons, moderation
+    log and queues. Changing them is refused the same way:
 
     ```
     2 UNKNOWN: this action is only allowed inside the current subreddit: t5_abc123
@@ -63,7 +65,14 @@ same, field for field, and in Reddit's words for what it refuses. Some of it isn
 
     The first is for something done to a post or a comment, the second for a call that names a subreddit. Both name the
     subreddit the request is for, and not the one that was reached for.
-  - **The wiki is the exception.** An app writes the wiki of any subreddit it's installed on, from any other, which
+  - **Three things cross all the same**, where the app is installed on both:
+    - Mod notes: `getModNotes`, `addModNote` and `deleteModNote` work on another subreddit's.
+    - The lists its moderators keep: who's banned, muted, approved, or may or mayn't edit its wiki, to read.
+    - A post's flair: `setPostFlair` and `removePostFlair` change a post on another subreddit when `subredditName` is the
+      request's own, and are refused when it's the post's.
+
+    Where the app isn't installed none of this was asked, and here it's a 403.
+  - **The wiki crosses too.** An app writes the wiki of any subreddit it's installed on, from any other, which
     is how an app on many keeps what they share. Where it isn't installed, writing is refused:
 
     ```

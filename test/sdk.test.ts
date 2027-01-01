@@ -437,7 +437,8 @@ test("reddit: flair, for posts and for people", { skip }, async () => {
 		await reddit.deleteFlairTemplate("emu_test", winner.id)
 		assert.deepEqual(await reddit.getUserFlairTemplates("emu_test"), [])
 		// A template's own delete() hands the SDK's helper its id and subreddit the wrong way round, as of Devvit 0.15.
-		await assert.rejects(() => solved.delete(), /no flair template emu_test/)
+		// So its id is taken for another subreddit, and refused as one.
+		await assert.rejects(() => solved.delete(), /this action is only allowed inside the current subreddit: r\/emu_test/)
 	})
 })
 

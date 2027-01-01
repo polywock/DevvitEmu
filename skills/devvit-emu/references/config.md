@@ -386,8 +386,8 @@ export default defineConfig({
   scheduled jobs, blob storage and wiki. Each is sent `onAppInstall`, and its own triggers.
 - **The same people are on all of them.** Who moderates is that subreddit's `moderators`, or else whoever `users`
   says. Who it lets in is its `type`, or else `subredditType`. The `global` settings in `devvit.json` are shared.
-- **What crosses between them** is what crosses on Reddit: everything of another subreddit's can be read, and
-  nothing changed but its wiki. See [emulated.md](emulated.md).
+- **What crosses between them** is what crosses on Reddit: most of another subreddit can be read, and little
+  changed but its wiki and its mod notes. See [emulated.md](emulated.md).
 - **Reset** empties and seeds all of them.
 
 `elsewhere` is for subreddits the app isn't installed on, which an app meets when it's handed a link to a post

@@ -1,4 +1,4 @@
-import type { Comment, ModNote, Post, Standing, User } from "../world.ts"
+import type { Comment, ModNote, Post, Standing, User, World } from "../world.ts"
 import type { RedditKit } from "./reddit-people.ts"
 import type { Metadata } from "./redis.ts"
 
@@ -13,7 +13,7 @@ const seconds = (ms: number) => Math.floor(ms / 1000)
 /** `AboutWhere` asks for some lists by a plural the rest of the API doesn't use. */
 const LISTS: Record<string, Standing> = { banned: "banned", muted: "muted", contributors: "contributor", wikicontributors: "wikicontributor", wikibanned: "wikibanned" }
 
-export function createModeration({ world, postThing, commentThing, listing, target, placeNamed, holdHere }: RedditKit) {
+export function createModeration({ world, postThing, commentThing, listing, target, placeNamed, holdHere, moderated }: RedditKit) {
 	const userNamed = (name: unknown): User => world.userNamed(String(name ?? ""))
 	const thing = (found: Post | Comment) => ("postId" in found ? { kind: "t1", data: commentThing(found) } : { kind: "t3", data: postThing(found) })
 
@@ -21,7 +21,8 @@ export function createModeration({ world, postThing, commentThing, listing, targ
 	const QUEUES: Record<string, (found: Post | Comment) => boolean> = Object.fromEntries((["modqueue", "reports", "spam", "unmoderated", "edited"] as const).map((queue) => [queue, (found: Post | Comment) => world.inQueue(queue, found)]))
 
 	const Moderation: Service = {
-		async AboutLocation(req) {
+		async AboutLocation(req, metadata) {
+			holdHere(req.subreddit, metadata)
 			if (req.after || req.before) return listing([])
 			const belongs = QUEUES[String(req.location)]
 			if (!belongs) throw new Error(`devvit-emu: there's no "${req.location}" queue`)
@@ -34,7 +35,8 @@ export function createModeration({ world, postThing, commentThing, listing, targ
 			)
 		},
 		/** The moderation log, newest first, for some moderators or one kind of action if asked. */
-		async AboutLog(req) {
+		async AboutLog(req, metadata) {
+			holdHere(req.subreddit, metadata)
 			if (req.after || req.before) return listing([])
 			const mods = req.mod ? String(req.mod).toLowerCase().split(",") : undefined
 			const entries = world.modLog.filter((entry) => (!mods || mods.includes(entry.moderator.name.toLowerCase())) && (!req.type || entry.action === req.type))
@@ -112,13 +114,15 @@ export function createModeration({ world, postThing, commentThing, listing, targ
 			}
 			const kind = LISTS[String(req.where)]
 			if (!kind) throw new Error(`devvit-emu: there's no list of "${req.where}" users`)
-			const entries = [...(world.standings.get(kind) ?? [])].filter(([id]) => world.standing(kind, world.userById(id)) && named(world.userById(id)))
+			// So can another's lists, where the app moderates it, which the rest of what moderators see can't.
+			const place = moderated(placeNamed(req.subreddit, metadata))
+			const entries = [...(place.standings.get(kind) ?? [])].filter(([id]) => place.standing(kind, place.userById(id)) && named(place.userById(id)))
 			return listing(
 				entries.map(([id, details]) => ({
 					kind: "t2",
 					data: {
 						id,
-						name: world.userById(id)!.name,
+						name: place.userById(id)!.name,
 						date: seconds(details.at),
 						note: details.note ?? details.reason,
 						daysLeft: details.until === undefined ? undefined : Math.max(Math.ceil((details.until - Date.now()) / 86_400_000), 0),
@@ -127,38 +131,42 @@ export function createModeration({ world, postThing, commentThing, listing, targ
 				})),
 			)
 		},
-		async SubredditGetRemovalReasons() {
+		async SubredditGetRemovalReasons(req, metadata) {
+			holdHere(req.subreddit, metadata)
 			return { order: [...world.removalReasons.keys()], data: Object.fromEntries(world.removalReasons) }
 		},
-		async SubredditAddRemovalReason(req) {
+		async SubredditAddRemovalReason(req, metadata) {
+			holdHere(req.subreddit, metadata)
 			const id = `reason_${world.nextId("reason")}`
 			world.removalReasons.set(id, { id, title: String(req.title ?? ""), message: String(req.message ?? "") })
 			world.changed()
 			return { id }
 		},
-		async SubredditUpdateRemovalReason(req) {
+		async SubredditUpdateRemovalReason(req, metadata) {
+			holdHere(req.subreddit, metadata)
 			const reason = world.removalReasons.get(req.reasonId)
 			if (!reason) throw new Error(`devvit-emu: no removal reason ${req.reasonId}`)
 			world.removalReasons.set(reason.id, { id: reason.id, title: req.title ?? reason.title, message: req.message ?? reason.message })
 			world.changed()
 			return {}
 		},
-		async SubredditDeleteRemovalReason(req) {
+		async SubredditDeleteRemovalReason(req, metadata) {
+			holdHere(req.subreddit, metadata)
 			if (!world.removalReasons.delete(req.reasonId)) throw new Error(`devvit-emu: no removal reason ${req.reasonId}`)
 			world.changed()
 			return {}
 		},
 	}
 
-	const noteThing = (note: ModNote) => {
-		const user = world.userById(note.userId)
-		const operator = world.userById(note.operatorId)
+	const noteThing = (note: ModNote, place: World) => {
+		const user = place.userById(note.userId)
+		const operator = place.userById(note.operatorId)
 		return {
 			id: note.id,
 			createdAt: seconds(note.at),
 			type: note.type,
-			subreddit: world.subreddit.name,
-			subredditId: world.subreddit.id,
+			subreddit: place.subreddit.name,
+			subredditId: place.subreddit.id,
 			operator: operator?.name ?? "",
 			operatorId: note.operatorId,
 			user: user?.name ?? "",
@@ -167,22 +175,25 @@ export function createModeration({ world, postThing, commentThing, listing, targ
 			modActionData: {},
 		}
 	}
-	const addNote = (input: { type: string; user: User; note: string; label?: string | undefined; redditId?: string | undefined }): ModNote => world.addModNote({ ...input, by: world.appUser })
+	// Notes cross: an app reads, writes and deletes the notes of any subreddit it moderates, from any other.
 	const ModNote: Service = {
 		/** The notes about a user, newest first, of one kind if asked. */
-		async GetNotes(req) {
+		async GetNotes(req, metadata) {
 			if (req.before) return { modNotes: [], hasNextPage: false }
-			const user = userNamed(req.user)
-			const notes = world.modNotes.filter((note) => note.userId === user.id && (!req.filter || req.filter === "ALL" || note.type === req.filter))
-			return { modNotes: notes.reverse().map(noteThing), hasNextPage: false }
+			const place = moderated(placeNamed(req.subreddit, metadata))
+			const user = place.userNamed(String(req.user ?? ""))
+			const notes = place.modNotes.filter((note) => note.userId === user.id && (!req.filter || req.filter === "ALL" || note.type === req.filter))
+			return { modNotes: notes.reverse().map((note) => noteThing(note, place)), hasNextPage: false }
 		},
-		async PostNotes(req) {
-			return { created: noteThing(addNote({ type: "NOTE", user: userNamed(req.user), note: String(req.note ?? ""), label: req.label || undefined, redditId: req.redditId || undefined })) }
+		async PostNotes(req, metadata) {
+			const place = moderated(placeNamed(req.subreddit, metadata))
+			return { created: noteThing(place.addModNote({ type: "NOTE", by: place.appUser, user: place.userNamed(String(req.user ?? "")), note: String(req.note ?? ""), label: req.label || undefined, redditId: req.redditId || undefined }), place) }
 		},
-		async DeleteNotes(req) {
-			const at = world.modNotes.findIndex((note) => note.id === req.noteId)
-			if (at >= 0) world.modNotes.splice(at, 1)
-			world.changed()
+		async DeleteNotes(req, metadata) {
+			const place = moderated(placeNamed(req.subreddit, metadata))
+			const at = place.modNotes.findIndex((note) => note.id === req.noteId)
+			if (at >= 0) place.modNotes.splice(at, 1)
+			place.changed()
 			return { deleted: at >= 0 }
 		},
 		/** Says why something was removed: the reason goes on the post or comment, and a note about it on its author. */

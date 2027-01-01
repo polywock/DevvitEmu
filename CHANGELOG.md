@@ -10,6 +10,12 @@ additions, a minor for anything a project has to change for.
 - **Banning somebody in another subreddit is refused, as Reddit refuses it.** An app that named a subreddit other than
   its request's had them banned from the request's own. The same goes for muting, approving, inviting a moderator,
   changing a moderator's permissions, and undoing each.
+- **Another subreddit's rules, widgets, flair, removal reasons, moderation log and queues are refused**, to read as
+  well as to change, as Reddit refuses them. An app that asked for another's was given the request's own, or changed it.
+- **What does cross between an app's subreddits reaches the one that's named**: mod notes, which are read, written and
+  deleted there, and the lists of who's banned, muted and approved. They were the request's own before.
+- **`setPostFlair` takes a post on another of the app's subreddits**, when `subredditName` is the request's own, as
+  Reddit does.
 - **Modmail is only the request's own subreddit's.** `getConversations` listed nothing for another and is now refused,
   and `createConversation` is refused in Reddit's words.
 - **Writing to the app itself with `createConversation` works again**, as one of the moderators' own conversations. The
