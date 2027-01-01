@@ -8,7 +8,7 @@ import type { Scheduler } from "./plugins/platform.ts";
 import type { Redis } from "./plugins/redis.ts";
 import type { Viewer } from "./runtime.ts";
 import { type Run, type RunKind } from "./runs.ts";
-import type { OrderResult, Changed, Phase } from "./shell-api.ts";
+import type { DevOption, OrderResult, Changed, Phase } from "./shell-api.ts";
 import { type Comment, type Post, type Product, type User, type World } from "./world.ts";
 import { type Latency } from "./latency.ts";
 export type { Phase };
@@ -106,6 +106,8 @@ export type ShellPlatform = {
     readonly shellPort: number;
     readonly webviewPort: number;
 };
+/** The config's `devOptions`, in its order, each with what it starts as: a switch off, a menu on its first, and a text box empty. */
+export declare const devOptionsOf: (config: EmuConfig) => DevOption[];
 export declare function createShell(p: ShellPlatform): {
     server: http.Server<typeof http.IncomingMessage, typeof http.ServerResponse>;
     /** Does one of the actions, as the page asks for it: a seed's actors do what they do through here too. */

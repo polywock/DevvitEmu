@@ -31,7 +31,7 @@ import { createRedis } from "./plugins/redis.js";
 import { beginRun, during, endRun, explain, hearConsole, keysUsed, looping, outside, runNow } from "./runs.js";
 import { applyContext, bridgeContext, captureAppServer, contextHeaders, importCommonJsAsBundled, starExportsFromTheStart, installPlatform, requestMetadataOf, appWork, nativeFetch, parseViewerClaims, subredditOfToken, viewerClaims, viewerFromToken, watchServerFetch, } from "./runtime.js";
 import { seedApi } from "./seed.js";
-import { createShell } from "./shell.js";
+import { createShell, devOptionsOf } from "./shell.js";
 import { readSnapshot, takeUp, withoutSecrets, writeSnapshot } from "./snapshot.js";
 import { newReddit, redditState, resetReddit, STYLES_HOST, World } from "./world.js";
 import { REDDIT_LATENCY, serviceLatency, waitFor } from "./latency.js";
@@ -1091,6 +1091,90 @@ export async function startEmulator(options = {}) {
 			})
 		})
 	}).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["src", "srcset", "poster", "style"] })
+	// The project's own options and actions, from its config, for \`devvit-emu/dev\` in the page to read and hear. What
+	// each is set to is the shell's to say: in the frame's name as the page loads, so that the first read is right, and
+	// after that as it's changed. A page with no shell around it has what each starts as.
+	;(function () {
+		var OPTIONS = ${JSON.stringify(Object.fromEntries(devOptionsOf(config).map((one) => [one.name, one])))}
+		var has = function (name) { return Object.prototype.hasOwnProperty.call(OPTIONS, name) }
+		var chosen = {}
+		try { chosen = JSON.parse(window.name).emuDevOptions || {} } catch (e) {}
+		var read = function (name) {
+			var one = OPTIONS[name]
+			var value = chosen[name]
+			var fits = one.type !== "select" ? typeof value === one.type : one.options.some(function (option) { return option.value === value })
+			return fits ? value : one.defaultValue
+		}
+		var said = {}
+		var known = function (name, action) {
+			if (has(name) && (OPTIONS[name].type === "action") === action) return true
+			var what = action ? "action" : "option"
+			if (!said[what + name]) {
+				var names = Object.keys(OPTIONS).filter(function (one) { return (OPTIONS[one].type === "action") === action })
+				console.error("devvit-emu: there's no dev " + what + ' "' + name + '". ' + (names.length ? "The config's devOptions has " + names.join(", ") + "." : "The config's devOptions has none."))
+			}
+			said[what + name] = true
+			return false
+		}
+		var listeners = { option: [], action: [] }
+		var listen = function (kind, name, fn) {
+			var one = { name: name, fn: fn }
+			listeners[kind].push(one)
+			if (kind === "action") tell()
+			return function () {
+				var at = listeners[kind].indexOf(one)
+				if (at === -1) return
+				listeners[kind].splice(at, 1)
+				if (kind === "action") tell()
+			}
+		}
+		// One of the app's own failing is the app's, and no reason the others shouldn't hear.
+		var each = function (kind, name, value) {
+			listeners[kind].slice().forEach(function (one) {
+				if (one.name !== name) return
+				try { one.fn(value) } catch (error) { reportError(error) }
+			})
+		}
+		// Which actions something here is listening for, so the shell knows which buttons there's any use in pressing.
+		// Said a moment later, once whatever is being drawn has finished coming and going.
+		var told
+		var telling = false
+		var tell = function () {
+			if (telling || window.parent === window) return
+			telling = true
+			setTimeout(function () {
+				telling = false
+				var names = listeners.action.map(function (one) { return one.name }).filter(function (name, at, all) { return all.indexOf(name) === at }).sort()
+				if (told === names.join("\\n")) return
+				told = names.join("\\n")
+				parent.postMessage({ type: "devvit-emu-dev", listening: names }, "*")
+			})
+		}
+		window[Symbol.for("devvit-emu.dev")] = {
+			option: function (name) { return known(name, false) ? read(name) : undefined },
+			onOption: function (name, fn) { return known(name, false) ? listen("option", name, fn) : function () {} },
+			onAction: function (name, fn) { return known(name, true) ? listen("action", name, fn) : function () {} },
+		}
+		if (window.parent === window || !Object.keys(OPTIONS).length) return
+		addEventListener("message", function (event) {
+			var data = event.source === parent && event.data
+			if (!data) return
+			if (data.type === "devvit-emu-dev-action" && has(data.name)) each("action", data.name)
+			if (data.type !== "devvit-emu-dev-options") return
+			var names = Object.keys(OPTIONS).filter(function (name) { return OPTIONS[name].type !== "action" })
+			var before = names.map(read)
+			chosen = data.values || {}
+			// In its name too, for when the page is loaded again where it is.
+			try {
+				var context = JSON.parse(window.name)
+				context.emuDevOptions = chosen
+				window.name = JSON.stringify(context)
+			} catch (e) {}
+			names.forEach(function (name, at) { if (read(name) !== before[at]) each("option", name, read(name)) })
+		})
+		// Said as soon as there's a page, and answered with what's chosen now: it may have changed while this loaded.
+		tell()
+	})()
 	// In the feed a scroll is the feed's. A page can keep one, as it can on Reddit, and Reddit's review turns down an
 	// app whose post does. Whether the feed moved is the shell's to see, so the page only says that a person scrolled
 	// over it, and which way, while it's in the feed. Nothing is stopped or changed.

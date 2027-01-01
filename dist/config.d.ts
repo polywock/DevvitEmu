@@ -1,4 +1,5 @@
 import type { When } from "./clock.ts";
+import type { DevOptions } from "./dev.ts";
 import type { Limits } from "./limits.ts";
 import type { RunFilter } from "./runs.ts";
 import type { Sites } from "./runtime.ts";
@@ -553,6 +554,12 @@ export type EmuConfig = {
      * records notes. On Reddit the page still won't have it.
      */
     frameAllow?: readonly string[];
+    /**
+     * The project's own switches, menus, text boxes and buttons, for its debug panels and the like, by name. They're in the shell's
+     * General tab, and the app's pages read them with `devvit-emu/dev`. What's chosen is kept by the browser, through
+     * restarts and Reset. Nothing on Reddit has them.
+     */
+    devOptions?: DevOptions;
     /**
      * How long the app waits for what it asks, as a share of how long Reddit takes: `1` has each of a page's requests
      * to its server, and each call the server makes of Redis, the Reddit API and the rest, wait as long as it does on

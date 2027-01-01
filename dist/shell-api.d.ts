@@ -321,6 +321,27 @@ export type Message = {
     /** The modmail conversation a moderator's answer came from, which answering it writes in. */
     conversationId?: string;
 };
+/** One of the config's `devOptions`, with what it starts as. */
+export type DevOption = {
+    name: string;
+    label: string;
+    helpText: string | undefined;
+} & ({
+    type: "boolean";
+    defaultValue: boolean;
+} | {
+    type: "select";
+    options: {
+        label: string;
+        value: string;
+    }[];
+    defaultValue: string;
+} | {
+    type: "string";
+    defaultValue: string;
+} | {
+    type: "action";
+});
 /** One of the settings devvit.json declares, with what it's set to. A secret says only whether it's set. */
 export type Setting = {
     scope: "subreddit" | "global";
@@ -517,6 +538,8 @@ export type State = {
         now: Latency;
         figures: LatencyFigures;
     };
+    /** The project's own switches, menus, text boxes and buttons, as its config has them. What each is set to is the page's to keep. */
+    devOptions: DevOption[];
     /** The file of the snapshot this Reddit was taken up from, where it was, which Reset takes up again. */
     takenUpFrom: string | undefined;
     settings: Setting[];

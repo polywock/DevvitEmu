@@ -1,4 +1,5 @@
 export { defineBase, defineConfig } from "./config.js";
+export { defineDevOptions } from "./dev.js";
 /**
  * The seed's API, for whatever a seed calls to import, so it needn't be handed down to every helper:
  *

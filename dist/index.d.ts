@@ -1,5 +1,7 @@
 import type { Emu } from "./config.ts";
 export { defineBase, defineConfig } from "./config.ts";
+export { defineDevOptions } from "./dev.ts";
+export type { DevOption, DevOptions } from "./dev.ts";
 export type { Emu, EmuActor, EmuAnswer, EmuBase, EmuConfig, EmuElsewhere, EmuPerson, EmuUser, EmuSubredditConfig, EmuUserConfig, SubredditDress, ModmailInput, NewCommentInput, NewPostInput, PostInfo, PostRef, SubmitInput, ThingRef, UserChanges, UserRef, When } from "./config.ts";
 export type { Limits } from "./limits.ts";
 export type { Probe, ProbeGiven } from "./probe.ts";
