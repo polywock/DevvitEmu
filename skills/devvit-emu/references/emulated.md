@@ -51,14 +51,17 @@ same, field for field, and in Reddit's words for what it refuses. Some of it isn
     `getSubredditByName` and `getSubredditInfoByName`, and its wiki, whether the app is installed there or not. A
     private one wasn't asked.
   - **Refused**: a comment on a post in another subreddit, locking or otherwise moderating it, and `submitPost` or
-    `submitCustomPost` naming another, whether or not the app is installed there and moderates it:
+    `submitCustomPost` naming another, whether or not the app is installed there and moderates it. So is anything done
+    to a person in another: banning, muting, approving, inviting a moderator, a moderator's permissions, and undoing
+    each. And so is its modmail: `createConversation` naming another, and `getConversations` where any subreddit it
+    lists is another:
 
     ```
     2 UNKNOWN: this action is only allowed inside the current subreddit: t5_abc123
     2 UNKNOWN: this action is only allowed inside the current subreddit: r/thisone
     ```
 
-    The first is for something done to a post or a comment, the second for a post that's made. Both name the
+    The first is for something done to a post or a comment, the second for a call that names a subreddit. Both name the
     subreddit the request is for, and not the one that was reached for.
   - **The wiki is the exception.** An app writes the wiki of any subreddit it's installed on, from any other, which
     is how an app on many keeps what they share. Where it isn't installed, writing is refused:
@@ -131,14 +134,12 @@ Each was asked of Reddit on a subreddit given to be changed, and answers here as
   - **Up to 0.15.8** the client sends every setting each time. Of thirteen it was asked to change, Reddit took the
     description, `allowPolls`, `allowGalleries`, `spoilersEnabled` and `allowedPostType`. A type there isn't is the
     one thing refused.
-  - **After 0.15.8**, as Devvit's pre-release of 0.15.9 has it, it sends only what it's given, by another call.
-    This was asked of Reddit from the pre-release in December 2026, and will be again when 0.15.9 is out. Reddit
-    took `restrictCommenting` and `restrictPosting` as well, and left the title, `crosspostable`, `allowImages` and
+  - **From 0.15.9** it sends only what it's given, by another call. Reddit took `restrictCommenting` and `restrictPosting` as well, and left the title, `crosspostable`, `allowImages` and
     `allowVideos`. It refuses another type, "Go to new Reddit or the Reddit app to change your community type", and
     refuses `allowChatPostCreation`, even as it already is, on a subreddit without chat posts, which is "that option
     is not valid: allow_chat_post_creation". A refused call changes nothing. So passing back what
     `subreddit.settings` read, which has `allowChatPostCreation` in it, is refused: name only what's to change.
-- **A community status**, from Devvit's pre-release of 0.15.9, which may change before the release:
+- **A community status**, from Devvit 0.15.9:
   `subreddit.setCommunityStatus`, `getCommunityStatus` and `clearCommunityStatus`. An emoji's name and a few words, shown under the subreddit's name in the shell, which
   `getCommunityStatus` reads back until `expiresAt`, on the emulator's clock, and then reads as none. Clearing none
   is nothing. Only the request's own subreddit's can be set. Not asked of Reddit yet: what's refused is what its
@@ -160,11 +161,14 @@ Each was asked of Reddit on a subreddit given to be changed, and answers here as
   - Starting one answers with `ModmailConversation_` and an id. Every other call takes that or the id alone.
   - A conversation among moderators can't be archived or muted, and isn't listed under `all`, only under `mod`.
   - Reddit's own answer to `reply` is sometimes a message behind. The emulator's isn't.
-  - Written to the app itself with `createConversation`, Reddit fails with a 500, as it has since December 2026,
-    when it had made one of the moderators' own. Written to anybody else, a moderator or not, it's with them:
-    AutoModerator, which moderated the subreddit it was asked on, was written to so. Whoever it's with is first in
-    `authors`, modmail says who they are as of anybody, and its first message has a `legacyFirstMessageId`, which
-    Reddit makes up for its chat.
+  - Written to the app itself with `createConversation`, a conversation is one of the moderators' own. Written to
+    anybody else, a moderator or not, it's with them: AutoModerator, which moderated the subreddit it was asked on,
+    was written to so. Whoever it's with is first in `authors`, modmail says who they are as of anybody, and its
+    first message has a `legacyFirstMessageId`, which Reddit makes up for its chat. Written to somebody there isn't,
+    it's "Bad request: that user doesn't exist".
+  - **Reddit's `createConversation` fails now and then**, with a `500 Internal Server Error`: for the app itself in one
+    recording and for AutoModerator in the next, each of which it took in the other. Here it doesn't, so an app that
+    writes to people should be ready for it.
   - One the app writes to the moderators, with nobody else in it, isn't `isRepliable`, as Reddit has said since
     December 2026. One with somebody in it, and one among the moderators, is.
   - A conversation that isn't there is a bad request to read, a 404 to reply to, a 500 to archive.

@@ -25,7 +25,7 @@ const iso = (ms: number | undefined): string | undefined => (ms === undefined ? 
 /** Modmail names an account by its id as a number, where the rest of Reddit has it in letters after `t2_`. */
 const number = (id: string): number => parseInt(id.slice(3), 36) || 0
 
-export function createModmail({ world }: RedditKit) {
+export function createModmail({ world, holdHere }: RedditKit) {
 	/** Starting a conversation answers with a long id, and every call takes that or the short one inside it. */
 	const short = (id: unknown): string => String(id ?? "").replace(/^ModmailConversation_/, "")
 	const lookUp = (id: unknown): Conversation | undefined => world.modmail.find((one) => one.id === short(id))
@@ -215,14 +215,13 @@ export function createModmail({ world }: RedditKit) {
 		},
 		// The older way: from the subreddit to somebody, or among the moderators when it's to nobody. Written to a
 		// moderator, it's to somebody as any other is: AutoModerator, a moderator where it was asked, was written to as a
-		// person is. Written to the app itself, Reddit made it one of the moderators' own until December 2026, and since
-		// then fails, twice running.
-		async CreateConversation(req) {
-			if (String(req.srName ?? "").toLowerCase() !== world.subreddit.name.toLowerCase()) throw new Error("7 PERMISSION_DENIED: grpc invocation failed with status 7; 403 Forbidden")
+		// person is. Written to the app itself, it's one of the moderators' own, as Reddit made it. Reddit fails at either
+		// with a 500 now and then, which isn't done here.
+		async CreateConversation(req, metadata) {
+			holdHere(req.srName, metadata)
 			const to = req.to ? world.userByName(String(req.to).replace(/^u\//, "")) : undefined
-			if (req.to && !to) throw new Error("5 NOT_FOUND: USER_DOESNT_EXIST: that user doesn't exist")
-			if (to?.id === world.appUser.id) throw new Error("13 INTERNAL: grpc invocation failed with status 13; 500 Internal Server Error")
-			const amongModerators = !to
+			if (req.to && !to) throw bad("that user doesn't exist", "to")
+			const amongModerators = !to || to.id === world.appUser.id
 			const conversation = start({ subject: String(req.subject ?? ""), body: String(req.body ?? ""), type: amongModerators ? "internal" : "sr_user", participantId: to?.id, internal: !to, as: "moderator" })
 			// It reaches whoever it's to as a message from the subreddit.
 			if (to && !amongModerators) world.sendMessage({ from: `r/${world.subreddit.name}`, to: to.name, subject: conversation.subject, body: conversation.messages[0]!.body, conversationId: conversation.id })
@@ -233,10 +232,12 @@ export function createModmail({ world }: RedditKit) {
 			if (req.markRead) conversation.unreadSince = undefined
 			return { ...whole(conversation), participantSubreddit: { typeUrl: "", value: "" } }
 		},
-		async GetConversations(req) {
+		async GetConversations(req, metadata) {
+			// Every subreddit named has to be the request's own. With none named, it's the request's own that's listed.
+			for (const named of String(req.entity ?? "").split(",")) holdHere(named.trim(), metadata)
 			const state = String(req.state ?? "all")
 			if (!STATES.has(state)) throw bad("that option is not valid", "state")
-			const listed = (ours(req.entity) ? world.modmail.filter((one) => inState(one, state)) : []).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, Number(req.limit) || 25)
+			const listed = world.modmail.filter((one) => inState(one, state)).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, Number(req.limit) || 25)
 			return {
 				conversations: Object.fromEntries(listed.map((one) => [one.id, data(one)])),
 				messages: Object.assign({}, ...listed.map(messages)),

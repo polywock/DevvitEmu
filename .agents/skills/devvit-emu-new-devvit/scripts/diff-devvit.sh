@@ -59,7 +59,7 @@ if [ -z "$protos" ]; then echo "  none"; fi
 echo "$protos" | grep -E '^Files .* differ$' | while read -r _ left _ right _; do
 	echo "  ${right#"$b"/protos/package/schema/}"
 	diff "$left" "$right" | grep -E '^[<>] +rpc ' | sed 's/^</    removed/; s/^>/    added  /' || true
-done
+done || true
 echo "$protos" | grep '^Only in' | sed "s|$root/||; s/^/  /" || true
 
 echo

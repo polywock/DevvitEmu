@@ -13,7 +13,7 @@ const seconds = (ms: number) => Math.floor(ms / 1000)
 /** `AboutWhere` asks for some lists by a plural the rest of the API doesn't use. */
 const LISTS: Record<string, Standing> = { banned: "banned", muted: "muted", contributors: "contributor", wikicontributors: "wikicontributor", wikibanned: "wikibanned" }
 
-export function createModeration({ world, postThing, commentThing, listing, target, placeNamed }: RedditKit) {
+export function createModeration({ world, postThing, commentThing, listing, target, placeNamed, holdHere }: RedditKit) {
 	const userNamed = (name: unknown): User => world.userNamed(String(name ?? ""))
 	const thing = (found: Post | Comment) => ("postId" in found ? { kind: "t1", data: commentThing(found) } : { kind: "t3", data: postThing(found) })
 
@@ -68,7 +68,9 @@ export function createModeration({ world, postThing, commentThing, listing, targ
 
 	const Users: Service = {
 		/** Puts someone on one of the moderators' lists: banned, muted, approved to post, and the rest. */
-		async Friend(req) {
+		// Somebody can be banned, let in or made a moderator only in the request's own subreddit, wherever else the app is.
+		async Friend(req, metadata) {
+			holdHere(req.subreddit, metadata)
 			const user = userNamed(req.name)
 			if (req.type === "moderator") world.setStanding("moderator", user, true, world.appUser)
 			else {
@@ -83,11 +85,13 @@ export function createModeration({ world, postThing, commentThing, listing, targ
 			}
 			return { json: { errors: [] } }
 		},
-		async Unfriend(req) {
+		async Unfriend(req, metadata) {
+			holdHere(req.subreddit, metadata)
 			world.setStanding(req.type as Standing | "moderator", userNamed(req.name), false, world.appUser)
 			return {}
 		},
-		async SetPermissions(req) {
+		async SetPermissions(req, metadata) {
+			holdHere(req.subreddit, metadata)
 			const user = userNamed(req.name)
 			const permissions = String(req.permissions ?? "").split(",").filter((part) => part.startsWith("+")).map((part) => part.slice(1))
 			world.modPermissions.set(user.id, permissions)

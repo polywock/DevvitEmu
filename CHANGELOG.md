@@ -3,6 +3,24 @@
 What changed in each release, newest first. Versions before 1.0 follow the README's rule: a patch for fixes and
 additions, a minor for anything a project has to change for.
 
+## Unreleased
+
+### Fixed
+
+- **Banning somebody in another subreddit is refused, as Reddit refuses it.** An app that named a subreddit other than
+  its request's had them banned from the request's own. The same goes for muting, approving, inviting a moderator,
+  changing a moderator's permissions, and undoing each.
+- **Modmail is only the request's own subreddit's.** `getConversations` listed nothing for another and is now refused,
+  and `createConversation` is refused in Reddit's words.
+- **Writing to the app itself with `createConversation` works again**, as one of the moderators' own conversations. The
+  500 it was given in 0.4.1 was Reddit failing for a while, not its answer. Writing to somebody there isn't is refused in
+  Reddit's words.
+
+### Changed
+
+- **Devvit 0.15.9 is checked against Reddit.** What `subreddit.updateSettings` takes was first asked from its
+  pre-release, and Reddit answers the release the same.
+
 ## 0.4.3
 
 ### Added

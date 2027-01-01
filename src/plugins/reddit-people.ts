@@ -15,6 +15,8 @@ export type RedditKit = {
 	postThing: (post: Post, at?: World) => object
 	/** The subreddit a call names, this one where it names none, or an error saying there's none by that name. */
 	placeNamed: (named: unknown, metadata: Metadata) => World
+	/** Refuses a call that names a subreddit other than the request's own, in Reddit's words. */
+	holdHere: (named: unknown, metadata: Metadata) => unknown
 	/** A comment as Reddit hands one over, from the subreddit it's on, this one unless it says. */
 	commentThing: (comment: Comment, at?: World) => object
 	userThing: (user: User) => object

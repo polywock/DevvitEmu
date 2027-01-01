@@ -493,7 +493,7 @@ test("reddit: modmail with somebody in it, which wasn't asked of Reddit: what's 
 		assert.equal(await listed("archived"), true)
 		assert.equal((await reddit.modMail.unarchiveConversation(id)).conversation.state, "InProgress")
 		assert.equal((await reddit.modMail.getUserConversations(id)).name, "player_two")
-		await assert.rejects(() => reddit.modMail.createConversation({ subredditName: "emu_test", subject: "To nobody", body: "Hello?", to: "nobody_by_this_name" }), /USER_DOESNT_EXIST/)
+		await assert.rejects(() => reddit.modMail.createConversation({ subredditName: "emu_test", subject: "To nobody", body: "Hello?", to: "nobody_by_this_name" }), /3 INVALID_ARGUMENT: Bad request: that user doesn't exist/)
 	})
 	// What was written to them is in their inbox, from the subreddit.
 	const state = (await (await fetch(`${emulator.url}/__emu/state`)).json()) as { messages: { from: string; to: string; subject: string }[] }

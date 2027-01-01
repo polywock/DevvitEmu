@@ -148,6 +148,8 @@ That's two playtests, one after the other, and takes two or three minutes:
 - A fourth place is asked about only if there is one: `PROBE_LENT_SUBREDDIT`, a subreddit the probe isn't on whose
   owner has said it may be written to. It's the only way to ask what Reddit says to an app that writes where it
   isn't installed. Without one those cases say they weren't asked, and the record keeps what it had for them.
+- What's done to people, and the modmail, is asked about names nobody can have, longer than Reddit's twenty letters. So
+  if Reddit lets a call through, it's the name it minds, and nobody has been banned or written to.
 - A subreddit's name and ids aren't in the record: an answer calls them `<the other subreddit>`, `<elsewhere>`.
 - The probe decides what it is by the subreddit its request is for, so a version that reaches both does the right
   thing on each. In the emulator the test names the second in `globalThis.probeAcross`, where a build has `ACROSS`.

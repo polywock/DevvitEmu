@@ -81,6 +81,25 @@ const madeThere = async (attempt: () => Promise<any>, known: Known): Promise<unk
 		}
 	}, known)
 
+/**
+ * Names nobody can have, being longer than Reddit's twenty letters. There are two since the emulator makes whoever
+ * is banned, and the letter has to be to somebody there isn't there too.
+ */
+const NO_ONE = "probe_of_no_such_user_x9q7"
+const NO_ONE_TO_BAN = "probe_of_no_such_user_x9q8"
+const banned = async (sdk: any, subredditName: string, known: Known): Promise<unknown> => ({
+	banned: await asked(() => sdk.reddit.banUser({ subredditName, username: NO_ONE_TO_BAN, duration: 1, reason: "A probe's ban" }), known),
+	"let back in": await asked(() => sdk.reddit.unbanUser(NO_ONE_TO_BAN, subredditName), known),
+})
+const writtenTo = async (sdk: any, subredditName: string): Promise<unknown> => {
+	await sdk.reddit.modMail.createConversation({ subredditName, to: NO_ONE, subject: "A probe's letter", body: "To nobody." })
+	return "written"
+}
+const modmailOf = async (sdk: any, subreddits?: string[]): Promise<unknown> => {
+	const { conversationIds } = await sdk.reddit.modMail.getConversations({ ...(subreddits ? { subreddits } : {}), limit: 1, state: "all" })
+	return Array.isArray(conversationIds) ? "a list" : kinds(conversationIds)
+}
+
 const cases: Record<string, Case> = {
 	// The wiki
 	"the other's wiki page, read": across((sdk, at, known) => asked(() => sdk.reddit.getWikiPage(at.other, LAID_PAGE), known)),
@@ -152,6 +171,27 @@ const cases: Record<string, Case> = {
 	),
 	"elsewhere's info, by name": across((sdk, at, known) => asked(async () => kinds(await sdk.reddit.getSubredditInfoByName(at.elsewhere)), known)),
 
+	// A moderator's hand on people, and the modmail. Every call that would change something names somebody there isn't,
+	// so nobody is banned or written to whatever Reddit lets through, and which of the two it minds says how far the
+	// call got. The same is asked where the request is from, to set beside it.
+	"somebody there isn't, banned and let back in the other": across((sdk, at, known) => banned(sdk, at.other, known)),
+	"somebody there isn't, banned and let back here": across((sdk, _at, known) => banned(sdk, sdk.context.subredditName, known)),
+	"somebody there isn't, given a moderator's permissions": across(async (sdk, at, known) => ({
+		"in the other": await asked(() => sdk.reddit.setModeratorPermissions(NO_ONE_TO_BAN, at.other, ["wiki"]), known),
+		here: await asked(() => sdk.reddit.setModeratorPermissions(NO_ONE_TO_BAN, sdk.context.subredditName, ["wiki"]), known),
+	})),
+	"somebody there isn't, written to from the modmail": across(async (sdk, at, known) => ({
+		"the other's": await asked(() => writtenTo(sdk, at.other), known),
+		"this one's": await asked(() => writtenTo(sdk, sdk.context.subredditName), known),
+	})),
+	// Only whether it's answered: what's in a modmail is its subreddit's business.
+	"the modmail, listed": across(async (sdk, at, known) => ({
+		"the other's": await asked(() => modmailOf(sdk, [at.other]), known),
+		"this one's": await asked(() => modmailOf(sdk, [sdk.context.subredditName]), known),
+		"both at once": await asked(() => modmailOf(sdk, [sdk.context.subredditName, at.other]), known),
+		"no subreddit named": await asked(() => modmailOf(sdk), known),
+	})),
+
 	// Writing where the app isn't installed, which is asked only of a subreddit lent for it
 	"the lent subreddit, and whether the app moderates it": lent((sdk, to, known) =>
 		asked(async () => {
@@ -190,5 +230,5 @@ const cases: Record<string, Case> = {
 	}),
 }
 
-/** A few at a time: every case but one only reads what was laid out, and Reddit gives the lot thirty seconds. */
+/** A few at a time: most cases only read what was laid out, and Reddit gives the lot thirty seconds. */
 export const acrossSuite: Suite = { subject: (sdk) => sdk, cases, atOnce: 4 }

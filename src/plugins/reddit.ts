@@ -227,6 +227,12 @@ export function createReddit(world: World, limits: Limits = REDDIT_LIMITS) {
 	 * its id for something done to a post or a comment and by its name for a post that's made.
 	 */
 	const onlyHere = (current: string) => new Error(`2 UNKNOWN: this action is only allowed inside the current subreddit: ${current}`)
+	/** The request's own subreddit, for a call that names one, which has to be it. */
+	const holdHere = (named: unknown, metadata: Metadata): { name: string; id: T5 } => {
+		const subreddit = requestSubreddit(metadata)
+		if (named && String(named).toLowerCase() !== subreddit.name.toLowerCase()) throw onlyHere(`r/${subreddit.name}`)
+		return subreddit
+	}
 
 	const subredditThing = (name = world.subreddit.name, at: World = world) => ({
 		id: (at.isHome(name) ? at.subreddit.id : subredditIdFor(name)).slice(3),
@@ -333,8 +339,7 @@ export function createReddit(world: World, limits: Limits = REDDIT_LIMITS) {
 
 	const submitCustomPost = (req: Request, metadata: Metadata) => {
 		const asUser = req.runAs === RUN_AS_USER
-		const subreddit = requestSubreddit(metadata)
-		if (req.sr && String(req.sr).toLowerCase() !== subreddit.name.toLowerCase()) throw onlyHere(`r/${subreddit.name}`)
+		const subreddit = holdHere(req.sr, metadata)
 		holdTitle(req.title)
 		holdPostData(req.postData?.developerData, false)
 		const post = world.createPost({
@@ -363,8 +368,7 @@ export function createReddit(world: World, limits: Limits = REDDIT_LIMITS) {
 	}
 
 	const submit = (req: Request, metadata: Metadata) => {
-		const subreddit = requestSubreddit(metadata)
-		if (req.sr && String(req.sr).toLowerCase() !== subreddit.name.toLowerCase()) throw onlyHere(`r/${subreddit.name}`)
+		const subreddit = holdHere(req.sr, metadata)
 		holdTitle(req.title)
 		const post = world.createPost({
 			title: req.title,
@@ -944,7 +948,7 @@ export function createReddit(world: World, limits: Limits = REDDIT_LIMITS) {
 	}
 
 	// The rest of the API is in files of its own, by what it's about. Where one adds to a service above, it joins it.
-	const kit = { world, postThing, commentThing, userThing, listing, actor, target, placeNamed }
+	const kit = { world, postThing, commentThing, userThing, listing, actor, target, placeNamed, holdHere }
 	const people = createPeople(kit)
 	const moderation = createModeration(kit)
 	Object.assign(Users, people.Users, moderation.Users)

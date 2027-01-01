@@ -1,8 +1,8 @@
 {
 	"about": "What Reddit answered for each case in test/cases, in the across suite, run from the probe app in a playtest. `node tools/record.ts --across` writes this file.",
-	"recorded": "2026-12-05",
-	"devvit": "0.15.6",
-	"appVersion": "0.0.1.60",
+	"recorded": "2027-01-01",
+	"devvit": "0.15.9",
+	"appVersion": "0.0.1.170",
 	"answers": {
 		"the other's wiki page, read": "{\"content\":\"Laid out by the probe, to be read from another subreddit.\",\"contentHtml\":\"<!-- SC_OFF --><div class=\\\"md wiki\\\"><p>Laid out by the probe, to be read from another subreddit.</p>\\n</div><!-- SC_ON -->\",\"name\":\"probe/across\",\"revisionAuthor\":{\"commentKarma\":\"<a number>\",\"createdAt\":\"<a time, as text>\",\"id\":\"<app's user id>\",\"linkKarma\":\"<a number>\",\"modPermissionsBySubreddit\":{},\"nsfw\":false,\"username\":\"<app>\"},\"revisionAuthorId\":\"<app's user id>\",\"revisionDate\":\"<a time, as text>\",\"revisionId\":\"<an id>\",\"revisionReason\":\"A probe's page\",\"subredditName\":\"<the other subreddit>\"}",
 		"a page of the other's wiki that isn't there": "\"REFUSED 5 NOT_FOUND: 404 Not Found\"",
@@ -28,6 +28,11 @@
 		"the other's moderators": "{\"the app is one\":true}",
 		"elsewhere, by name": "{\"name\":\"<elsewhere>\",\"type\":\"public\"}",
 		"elsewhere's info, by name": "{\"activeCount\":\"a number\",\"allAllowedPostTypes\":\"a list\",\"allowedMediaInComments\":\"a list\",\"allowedPostCapabilities\":\"a list\",\"authorFlairSettings\":{\"isEnabled\":\"a boolean\",\"isSelfAssignable\":\"a boolean\"},\"createdAt\":\"a string\",\"description\":\"<a string>\",\"detectedLanguage\":\"a string\",\"id\":\"a string\",\"isArchivePostsEnabled\":\"a boolean\",\"isChatPostCreationAllowed\":\"a boolean\",\"isChatPostFeatureEnabled\":\"a boolean\",\"isCommentingRestricted\":\"a boolean\",\"isCrosspostingAllowed\":\"a boolean\",\"isDiscoveryAllowed\":\"a boolean\",\"isEmojisEnabled\":\"a boolean\",\"isNsfw\":\"a boolean\",\"isPostingRestricted\":\"a boolean\",\"isPredictionAllowed\":\"a boolean\",\"isPredictionContributorsAllowed\":\"a boolean\",\"isPredictionsTournamentAllowed\":\"a boolean\",\"isQuarantined\":\"a boolean\",\"isSpoilerAvailable\":\"a boolean\",\"name\":\"a string\",\"postFlairSettings\":{\"isEnabled\":\"a boolean\",\"isSelfAssignable\":\"a boolean\"},\"subscribersCount\":\"<a string>\",\"title\":\"a string\",\"type\":\"a string\",\"wikiSettings\":{\"wikiEditMode\":\"a string\"}}",
+		"somebody there isn't, banned and let back in the other": "{\"banned\":\"REFUSED 2 UNKNOWN: this action is only allowed inside the current subreddit: r/<subreddit>\",\"let back in\":\"REFUSED 2 UNKNOWN: this action is only allowed inside the current subreddit: r/<subreddit>\"}",
+		"somebody there isn't, banned and let back here": "{\"banned\":\"REFUSED 2 UNKNOWN: Errors: / USER_DOESNT_EXIST: that user doesn't exist: name\",\"let back in\":\"REFUSED 3 INVALID_ARGUMENT: 400 Bad Request\"}",
+		"somebody there isn't, given a moderator's permissions": "{\"here\":\"REFUSED 2 UNKNOWN: Errors: / USER_DOESNT_EXIST: that user doesn't exist: name\",\"in the other\":\"REFUSED 2 UNKNOWN: this action is only allowed inside the current subreddit: r/<subreddit>\"}",
+		"somebody there isn't, written to from the modmail": "{\"the other's\":\"REFUSED 2 UNKNOWN: this action is only allowed inside the current subreddit: r/<subreddit>\",\"this one's\":\"REFUSED 3 INVALID_ARGUMENT: Bad request: that user doesn't exist / Error in field: to\"}",
+		"the modmail, listed": "{\"both at once\":\"REFUSED 2 UNKNOWN: this action is only allowed inside the current subreddit: r/<subreddit>\",\"no subreddit named\":\"a list\",\"the other's\":\"REFUSED 2 UNKNOWN: this action is only allowed inside the current subreddit: r/<subreddit>\",\"this one's\":\"a list\"}",
 		"the lent subreddit, and whether the app moderates it": "{\"the app is a moderator\":false,\"type\":\"public\"}",
 		"a page of the lent subreddit's wiki, written and read back": "{\"read\":\"REFUSED 7 PERMISSION_DENIED: 403 Forbidden\",\"written\":\"REFUSED 7 PERMISSION_DENIED: grpc invocation failed with status 7; 403 Forbidden\"}",
 		"the lent subreddit's wiki pages, listed": "\"REFUSED 7 PERMISSION_DENIED: grpc invocation failed with status 7; 403 Forbidden\"",

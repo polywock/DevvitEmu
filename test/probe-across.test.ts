@@ -80,10 +80,17 @@ test("the first runs only the suite that reaches across, and every case is asked
 	for (const [name, answer] of Object.entries(answers)) assert.doesNotMatch(answer, /probe_other|probe_home|probe_lent|t5_/, name)
 })
 
+/** Any name is somebody in the emulator, so that a test needn't make everyone it names, where Reddit says there's nobody. */
+const why = "any name is somebody on the emulator's Reddit"
+const ANYBODY = {
+	"somebody there isn't, banned and let back here": { answer: '{"banned":"<undefined>","let back in":"<undefined>"}', why },
+	"somebody there isn't, given a moderator's permissions": { answer: '{"here":"<undefined>","in the other":"REFUSED 2 UNKNOWN: this action is only allowed inside the current subreddit: r/<subreddit>"}', why },
+}
+
 // What Reddit answers is recorded by someone with a second subreddit of their own. Without a record, the emulator's
 // answers here are held to nothing.
 if (fs.existsSync(path.join(here, "fixtures/on-reddit/across.json"))) {
-	heldToReddit("across", answers, {}, (name, answer) => {
+	heldToReddit("across", answers, ANYBODY, (name, answer) => {
 		// The page laid out is written again by every recording, and Reddit makes no revision of a write that changes
 		// nothing. So how long ago it was last revised is how long ago the first recording was.
 		if (name === "the other's wiki page, read") return answer.replace(/"revisionDate":"<(now|a time), as text>"/, '"revisionDate":"<whenever it was first laid out>"')

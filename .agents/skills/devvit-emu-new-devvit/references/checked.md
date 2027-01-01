@@ -7,6 +7,38 @@ release when you check it, `next` builds included, with the date and what it was
 Each change is in one of three places: **done** (what was changed, and where), **nothing** (read, and why it doesn't
 reach the emulator), or **open** (what isn't known yet, and how to find out).
 
+## 0.15.10-next-2026-12-22-20-56-13-86b453611a.0 (`next`)
+
+Checked 2027-01-01, against 0.15.9. The nightly of 2026-12-31 passed on it, and `npm run check` does. The repository
+hasn't moved to it.
+
+- **Reddit refuses more calls about another subreddit.** `Users.Friend` and `Unfriend` (banning, muting, approving,
+  inviting a moderator, and undoing each) and `NewModmail.CreateConversation` lose `validate_without_enforcement`, with
+  which a call naming a subreddit that isn't the request's was only warned of in Reddit's log, and
+  `NewModmail.GetConversations` gains the check, on `entity`. Nothing the SDK sends has changed, so it's Reddit's side
+  and every Devvit's, and it was there already: asked from 0.15.9 on 2027-01-01 (`across`), each was refused, "this
+  action is only allowed inside the current subreddit: r/…", and so was `SetPermissions`. `getConversations` with no
+  subreddit named is answered, and with several is refused if any is another. **Done:** `holdHere` in
+  `src/plugins/reddit.ts`, used by `reddit-moderation.ts` and `reddit-modmail.ts`. The emulator hadn't read which
+  subreddit `Friend`, `Unfriend` and `SetPermissions` named, and banned somebody from the request's own.
+  **Open:** the protos have the same check, enforced, on calls the emulator doesn't hold to it or lets read from
+  anywhere: flair and its templates, the mod log and the queues, removal reasons, rules and widgets. Add them to
+  `test/cases/across.ts` and record `--across`.
+- **`client-meta.min.json`**, and the page scripts' version stamp. Nothing.
+
+## 0.15.9
+
+`latest` from 2026-12-21. Checked 2027-01-01, against 0.15.8 and the `next` below. It's that `next` as released: the
+same protos and the same SDK, but for what's built. The repository and the probe moved to it that day, and the
+`devvit` matrix holds it in place of 0.15.8.
+
+- **Recorded again on it** (`--setup`, 2027-01-01): every answer about settings and widgets is the pre-release's.
+  Reddit still refuses `allowChatPostCreation` as it already is. Nothing.
+- **Modmail's 500 is a fault of the moment.** `createConversation` to the app itself, which failed on 2026-12-18, made
+  one of the moderators' own conversations again, word for word as before December, and the one to AutoModerator, which
+  hadn't failed, did. **Done:** the emulator makes the one to the app again (`src/plugins/reddit-modmail.ts`), and the
+  record keeps the answer it had for AutoModerator, put back from git.
+
 ## 0.15.9-next-2026-12-17-23-34-14-700bfb20c2.0 (`next`)
 
 Checked 2026-12-17, against 0.15.8, after the nightly failed on the `next` of 2026-12-17. 23 tests failed on it, all
@@ -27,14 +59,13 @@ through `updateSettings`, and pass now.
   `test/fixtures/on-reddit/before-0.15.9`, which `recordFor` in `test/on-reddit.ts` holds older Devvits to.
   **Open:** the settings not asked to change (`acceptFollowers`, `allowDiscovery`, `allowTalks`, the predictions,
   `allowedMediaInComments`, `headerTitle`, `keyColor` and the rest) are left, as `SiteAdmin` left them, which the new
-  call may not. Add them to `ORDER` in `test/cases/setup.ts` to ask. And all of it is a pre-release's: record
-  `--setup` again on 0.15.9 when it's out. Refusing `allowChatPostCreation` as it already is looks like something
-  Reddit may change by then.
+  call may not. Add them to `ORDER` in `test/cases/setup.ts` to ask. All of it was asked
+  again on 0.15.9 itself, and is the same.
 - **Modmail, found while recording, on Reddit's side**, since `next` changed nothing of the SDK's modmail: twice
   running, `createConversation` to the app itself failed with a 500, a conversation the app wrote to the moderators
   read `isRepliable: false`, and `lastUpdated` was gone again from the subreddits listed. **Done:** in
   `src/plugins/reddit-modmail.ts`, and the exception for `lastUpdated` in `probe-setup.test.ts` is taken out.
-  **Open:** the 500 may be a fault of the moment: record `--setup` again on another day.
+  The 500 was a fault of the moment, and is taken out again: see 0.15.9, above.
 - **Community status: `Subreddits.GetCommunityStatus`, `SetCommunityStatus` and `DeleteCommunityStatus`**, reached by
   `subreddit.getCommunityStatus()`, `setCommunityStatus({ emojiName, text | richtext, expiresAt })` and
   `clearCommunityStatus()`. An emoji with a short description shown with the subreddit, set as the app's account.
