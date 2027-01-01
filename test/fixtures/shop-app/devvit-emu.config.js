@@ -6,6 +6,7 @@ export default {
 	users: [{ name: "shop_mod", moderator: true }, { name: "shop_player" }],
 	installTrigger: false,
 	cron: false,
+	latency: 0,
 	async seed(emu) {
 		const post = emu.createPost({ title: "The shop", id: "shop" })
 		// Somebody bought something before anyone looked, which is how a seed has a buyer to show.

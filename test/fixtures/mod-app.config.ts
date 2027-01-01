@@ -3,6 +3,7 @@ import type { EmuConfig } from "../../src/config.ts"
 // The mod-app fixture as mod-app.test.ts runs it: the people a mod tool weighs up, an app account with the id it's
 // known by, and a flair template the subreddit had before the app came, which the app's onAppInstall reads.
 export default {
+	latency: 0,
 	appUserId: "t2_1cvehhb668",
 	// Its external endpoints, which Reddit has to enable.
 	granted: { externalEndpoints: true },

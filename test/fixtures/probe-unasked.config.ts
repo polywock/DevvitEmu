@@ -3,4 +3,5 @@
 export default {
 	port: 5962,
 	cron: false,
+	latency: 0,
 }

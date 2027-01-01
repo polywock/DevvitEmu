@@ -3,6 +3,7 @@
 export default {
 	port: 5934,
 	cron: false,
+	latency: 0,
 	subreddits: ["probe_home", { name: "probe_other", type: "public" }],
 	// One the probe isn't on, with a post and a wiki of its own, as the one the record read has.
 	elsewhere: ["Devvit", "probe_lent"],

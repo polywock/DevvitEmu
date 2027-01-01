@@ -11,6 +11,7 @@ export default {
 	approved: true,
 	granted: { notifications: true, blob: true, globalRedis: true },
 	cron: false,
+	latency: 0,
 	// Reddit gives a request 30 seconds. A fifth of one lets a test go over it without waiting.
 	limits: { requestSeconds: 0.2 },
 	// What answers in place of example.com, which devvit.json lets the app fetch from: a webhook, say.

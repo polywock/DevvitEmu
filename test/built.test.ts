@@ -36,7 +36,7 @@ before(async () => {
 		build: { ssr: "src/server/index.ts", outDir: out, emptyOutDir: false, minify: false, rollupOptions: { output: { format: "cjs", entryFileNames: "index.cjs", inlineDynamicImports: true } } },
 	})
 	fs.writeFileSync(devvitJson, JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(root, "devvit.json"), "utf8")), server: { dir: out, entry: "index.cjs" } }))
-	fs.writeFileSync(configFile, `export default ${JSON.stringify({ built: true, subreddit: "emu_test", users: [{ name: "mod_one", moderator: true }, { name: "player_two" }], installTrigger: false, cron: false, granted: { blob: true } })}\n`)
+	fs.writeFileSync(configFile, `export default ${JSON.stringify({ built: true, subreddit: "emu_test", users: [{ name: "mod_one", moderator: true }, { name: "player_two" }], installTrigger: false, cron: false, latency: 0, granted: { blob: true } })}\n`)
 	// Two env files, the second winning over the first, and neither over what the environment already has.
 	fs.writeFileSync(path.join(out, "one.env"), "EMU_TEST_LATER=from the first\nEMU_TEST_ALREADY=from a file\n")
 	fs.writeFileSync(path.join(out, "two.env"), "EMU_TEST_LATER=from the second\n")

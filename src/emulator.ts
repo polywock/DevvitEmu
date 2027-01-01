@@ -1860,7 +1860,7 @@ export async function startEmulator(options: StartOptions = {}) {
 	}
 	reddit.runs.quiet = options.quiet ?? config.quiet ?? false
 	// As the config starts it. The shell changes it from there, and a config loaded again with the server leaves it be.
-	latency = config.latency ?? 0
+	latency = config.latency ?? 1
 	// The subreddits the config names, or the one there's always been.
 	const named = config.subreddits?.length ? config.subreddits.map((one) => (typeof one === "string" ? { name: one } : one)) : [{ name: config.subreddit ?? devvitJson.dev?.subreddit ?? `${appName}_dev` }]
 	try {

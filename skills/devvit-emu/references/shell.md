@@ -137,8 +137,8 @@ underline says more when the pointer rests on it:
   Taken up from a snapshot, it goes on from when the snapshot was saved, and says how far behind real time that is.
 - **Latency: None, 25%, 50%, 100%, 200% or 500%** of Reddit's. At 100% each of a page's requests, and each call the
   app's server makes of Redis, the Reddit API and the rest, waits as long as it does on Reddit, as recorded there:
-  see "How long things take" in [reddit.md](reddit.md). The seed never waits. `latency` in the config says what it
-  starts as, `1` for 100%.
+  see "How long things take" in [reddit.md](reddit.md). The seed never waits. It starts at 100%, unless `latency` in the
+  config says otherwise: `0` for None.
 - **Device**: Desktop, Reddit's site, with its 756px column, which leaves an app's post 724px wide, as Reddit's are, or
   Phone, a phone's screen, 375px wide and 812px tall, or as tall as the window has room for, in a phone's body,
   where an app's page is in a box with a line round it, 16px in from either side, as in Reddit's app on Android: 341px

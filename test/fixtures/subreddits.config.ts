@@ -8,4 +8,5 @@ export default defineConfig({
 	port: 5926,
 	settings: { openaiApiKey: "sk-from-config" },
 	cron: false,
+	latency: 0,
 })

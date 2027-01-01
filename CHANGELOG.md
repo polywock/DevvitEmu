@@ -3,6 +3,14 @@
 What changed in each release, newest first. Versions before 1.0 follow the README's rule: a patch for fixes and
 additions, a minor for anything a project has to change for.
 
+## Unreleased
+
+### Changed
+
+- **Latency starts at 100%**, so an app waits for its server as it does on Reddit, and what it does meanwhile can be
+  seen. It started at None, where everything's answered at once. `latency: 0` in the config is that again, for browser
+  tests say. The seed and unit tests never wait, as before.
+
 ## 0.4.5
 
 ### Added

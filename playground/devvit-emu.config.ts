@@ -26,8 +26,6 @@ export default {
 	// has to ask Reddit for: notifications to anybody, and blob storage.
 	approved: true,
 	granted: { notifications: true, blob: true },
-	// The board answers as slowly as it would on Reddit, so it shows what a mod tool feels like there.
-	latency: 1,
 	// Switches and the like for whoever is working on the board, in General.
 	devOptions,
 	users: [

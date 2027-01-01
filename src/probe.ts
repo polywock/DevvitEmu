@@ -129,7 +129,7 @@ async function makeApp(root: string, file: string, app: string): Promise<{ dir: 
 
 /** Runs the app's cases in the emulator, each as the job it is on Reddit, and gives each one's answer. */
 async function askEmulator(dir: string, names: string[], subreddit: string): Promise<Record<string, string>> {
-	write(path.join(dir, "devvit-emu.config.mjs"), { server: "dist/server/index.cjs", subreddit, port: 5390, cron: false, installTrigger: false, keepServerMemory: true, users: [{ name: "probe_owner", moderator: true, owner: true }] })
+	write(path.join(dir, "devvit-emu.config.mjs"), { server: "dist/server/index.cjs", subreddit, port: 5390, cron: false, latency: 0, installTrigger: false, keepServerMemory: true, users: [{ name: "probe_owner", moderator: true, owner: true }] })
 	const emulator = await startEmulator({ root: dir, open: false })
 	try {
 		const { phase, error } = await emulator.ready
