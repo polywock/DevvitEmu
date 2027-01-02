@@ -4,14 +4,23 @@
 //
 // The app is one of its own and never the project's, so nothing of the project's is replaced and none of its data is
 // touched. Whose app and which subreddit is always for whoever runs it to say. There's no default for either.
+var __rewriteRelativeImportExtension = (this && this.__rewriteRelativeImportExtension) || function (path, preserveJsx) {
+    if (typeof path === "string" && /^\.\.?\//.test(path)) {
+        return path.replace(/\.(tsx)$|((?:\.d)?)((?:\.[^./]+?)?)\.([cm]?)ts$/i, function (m, tsx, d, ext, cm) {
+            return tsx ? preserveJsx ? ".jsx" : ".js" : d && (!ext || !cm) ? m : (d + ext + "." + cm.toLowerCase() + "js");
+        });
+    }
+    return path;
+};
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseEnv } from "node:util";
 import { startEmulator } from "./emulator.js";
+import { readAppConfig } from "./installation.js";
 import { complain, counted, paint, say } from "./io.js";
 import { CASE_SECONDS } from "./probe-app.js";
 import { plainText, probeLines, wholeAnswers } from "./probe-log.js";
@@ -44,6 +53,14 @@ async function bundle(entry, root, outDir, name) {
         build: { ssr: entry, outDir, emptyOutDir: false, minify: false, rollupOptions: { output: { format: "cjs", entryFileNames: name, exports: "named", ...inOne } } },
     });
     return path.join(outDir, name);
+}
+/** What the project's Devvit has against a `devvit.json`, which is what it would refuse to upload it for. */
+async function refusedFor(devvitJson, root) {
+    const load = async (specifier) => import(__rewriteRelativeImportExtension(pathToFileURL(createRequire(path.join(root, "package.json")).resolve(specifier)).href));
+    let missing = false;
+    const { problem } = await readAppConfig(devvitJson, root, (specifier) => load(specifier).catch((error) => { missing = true; throw error; }));
+    // A Devvit whose reader isn't where it's looked for has nothing against it: the emulator says so, and carries on.
+    return missing ? undefined : problem;
 }
 /**
  * Makes the app, in `.devvit-emu/probe` in the project, where its imports find the project's packages. It's made again
@@ -80,13 +97,16 @@ async function makeApp(root, file, app) {
         triggers: { ...extra.triggers, onAppInstall: "/internal/probe/arrived", onAppUpgrade: "/internal/probe/arrived" },
         scheduler: { ...extra.scheduler, tasks: { ...extra.scheduler?.tasks, case: { endpoint: "/internal/probe/case" }, cron: { endpoint: "/internal/probe/cron", cron: "* * * * *" } } },
     };
+    const refused = await refusedFor(devvitJson, root);
+    if (refused)
+        throw new Error(`Devvit won't take what ${path.relative(root, file)} asks for: ${refused}`);
     write("devvit.json", `${JSON.stringify(devvitJson, null, "\t")}\n`);
     await bundle(path.join(dir, "entry.js"), dir, path.join(dir, "dist/server"), "index.cjs");
     return { dir, ...run };
 }
 /** Runs the app's cases in the emulator, each as the job it is on Reddit, and gives each one's answer. */
 async function askEmulator(dir, names, subreddit) {
-    write(path.join(dir, "devvit-emu.config.mjs"), { server: "dist/server/index.cjs", subreddit, port: 5390, cron: false, installTrigger: false, keepServerMemory: true, users: [{ name: "probe_owner", moderator: true, owner: true }] });
+    write(path.join(dir, "devvit-emu.config.mjs"), { server: "dist/server/index.cjs", subreddit, port: 5390, cron: false, latency: 0, installTrigger: false, keepServerMemory: true, users: [{ name: "probe_owner", moderator: true, owner: true }] });
     const emulator = await startEmulator({ root: dir, open: false });
     try {
         const { phase, error } = await emulator.ready;

@@ -7,7 +7,7 @@ const header = (metadata, name) => metadata?.[name]?.values[0];
 // Media
 export const EXTENSIONS = {
     "image/png": "png",
-    "image/jpeg": "jpg",
+    "image/jpeg": "jpeg",
     "image/gif": "gif",
     "image/webp": "webp",
     "image/svg+xml": "svg",
