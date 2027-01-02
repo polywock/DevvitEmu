@@ -10,10 +10,11 @@ import fs from "node:fs"
 import { createRequire } from "node:module"
 import path from "node:path"
 import { createInterface } from "node:readline/promises"
-import { fileURLToPath } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
 import { parseEnv } from "node:util"
 import type { Plugin } from "vite"
 import { startEmulator } from "./emulator.ts"
+import { readAppConfig } from "./installation.ts"
 import { complain, counted, paint, say, type Json } from "./io.ts"
 import { CASE_SECONDS, type ProbeRun } from "./probe-app.ts"
 import { plainText, probeLines, wholeAnswers } from "./probe-log.ts"
@@ -86,6 +87,15 @@ async function bundle(entry: string, root: string, outDir: string, name: string)
 	return path.join(outDir, name)
 }
 
+/** What the project's Devvit has against a `devvit.json`, which is what it would refuse to upload it for. */
+async function refusedFor(devvitJson: Json, root: string): Promise<string | undefined> {
+	const load = async (specifier: string) => import(pathToFileURL(createRequire(path.join(root, "package.json")).resolve(specifier)).href)
+	let missing = false
+	const { problem } = await readAppConfig(devvitJson, root, (specifier) => load(specifier).catch((error) => { missing = true; throw error }))
+	// A Devvit whose reader isn't where it's looked for has nothing against it: the emulator says so, and carries on.
+	return missing ? undefined : problem
+}
+
 /**
  * Makes the app, in `.devvit-emu/probe` in the project, where its imports find the project's packages. It's made again
  * each time, and the folder keeps itself out of git.
@@ -122,6 +132,8 @@ async function makeApp(root: string, file: string, app: string): Promise<{ dir: 
 		triggers: { ...extra.triggers, onAppInstall: "/internal/probe/arrived", onAppUpgrade: "/internal/probe/arrived" },
 		scheduler: { ...extra.scheduler, tasks: { ...extra.scheduler?.tasks, case: { endpoint: "/internal/probe/case" }, cron: { endpoint: "/internal/probe/cron", cron: "* * * * *" } } },
 	}
+	const refused = await refusedFor(devvitJson, root)
+	if (refused) throw new Error(`Devvit won't take what ${path.relative(root, file)} asks for: ${refused}`)
 	write("devvit.json", `${JSON.stringify(devvitJson, null, "\t")}\n`)
 	await bundle(path.join(dir, "entry.js"), dir, path.join(dir, "dist/server"), "index.cjs")
 	return { dir, ...run }

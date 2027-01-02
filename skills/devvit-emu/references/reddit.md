@@ -69,6 +69,10 @@ There's more, with the error each one throws, in [redis.md](redis.md).
 - An address that answers Reddit with something else, an error page say, is refused: `3 INVALID_ARGUMENT: unable to get
   media lease (url bytes: 82): unsupported mime type "text/plain"`. The emulator doesn't refuse one it can't fetch: it
   says so in the activity log and carries on with the address it was given.
+- **A JPEG isn't kept as it was sent.** Asked in January 2027 with one picture at four sizes, 1280 to 4032 pixels across
+  and 0.3 to 5 MB, as `data:` addresses: what `i.redd.it` gave the app back had all its pixels in about half the bytes
+  (4.95 MB came back as 2.37), at an address ending in `.jpeg`. So making a photo smaller before it's sent saves players
+  less than its file's size says, and only its pixels are the app's to choose. The emulator gives back what it was sent.
 
 ## A page
 

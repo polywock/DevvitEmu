@@ -44,6 +44,7 @@ export default {
 )
 fs.writeFileSync(path.join(root, "unasked.js"), `export default { cases: { "a picture": ({ media }) => media.upload({ url: "data:image/gif;base64,AA==", type: "gif" }) } }\n`)
 fs.writeFileSync(path.join(root, "empty.js"), "export default {}\n")
+fs.writeFileSync(path.join(root, "misread.js"), "export default { permissions: { http: true }, cases: { one: () => 1 } }\n")
 
 const calls = path.join(root, "calls.jsonl")
 const ours = ["--app", "my-probe", "--subreddit", "r/my_probes"]
@@ -108,6 +109,15 @@ test("nothing is uploaded without somebody's say-so, or as the project's own app
 		assert.equal(code, 1, said)
 		assert.match(said, why)
 		assert.ok(!uploaded(called), said)
+	}
+})
+
+test("what Devvit would refuse to upload is said at once, and isn't uploaded", async () => {
+	for (const args of [[], ["--reddit", "--yes", ...ours]]) {
+		const { code, said, called } = await probe(["misread.js", ...args])
+		assert.equal(code, 1, said)
+		assert.match(said, /Devvit won't take what misread\.js asks for: .*permissions\.http/)
+		assert.ok(!called.some(({ command }) => command === "playtest"), said)
 	}
 })
 

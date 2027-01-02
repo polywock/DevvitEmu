@@ -27,7 +27,9 @@ export default {
   What it returns is its answer, as JSON, and so is what it throws. It may import the project's own code.
 - **`permissions`** go in the `devvit.json` the probe is uploaded with, beside Redis and the Reddit API, which are
   always there. Anything else for that file goes under `devvitJson`. Never edit the generated one. What Reddit has to
-  grant an app, blob storage say, is still refused.
+  grant an app, blob storage say, is still refused. What Devvit can't read there stops the probe before it's run.
+- **To look at what was uploaded**, `fetch` its `mediaUrl`. That takes `permissions: { http: { enable: true, domains: [] } }`:
+  an app may fetch from `i.redd.it` without naming it, and a domain that's named is one Reddit is asked to approve.
 - **A picture, video or sound that's imported** is a `data:` address holding the whole file.
   If TypeScript says it can't find the module, put `/// <reference types="vite/client" />` at the top of the file. The
   probe runs either way.

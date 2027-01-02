@@ -16,7 +16,7 @@ const header = (metadata: Metadata, name: string) => metadata?.[name]?.values[0]
 
 export const EXTENSIONS: Record<string, string> = {
 	"image/png": "png",
-	"image/jpeg": "jpg",
+	"image/jpeg": "jpeg",
 	"image/gif": "gif",
 	"image/webp": "webp",
 	"image/svg+xml": "svg",
